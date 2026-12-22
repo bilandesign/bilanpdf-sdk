@@ -1,0 +1,39 @@
+package com.bilandesgin.bilanpdf
+
+/**
+ * Base exception for all BilanPDF errors.
+ */
+open class BilanPdfException @JvmOverloads constructor(
+    message: String,
+    cause: Throwable? = null
+) : Exception(message, cause)
+
+/**
+ * Thrown when an operation is attempted on a document that has already been closed.
+ */
+class DocumentClosedException(
+    message: String = "The document is closed"
+) : BilanPdfException(message)
+
+/**
+ * Thrown when a page index is outside the document's page range.
+ */
+class PageIndexOutOfBoundsException(
+    val pageIndex: Int,
+    val pageCount: Int
+) : BilanPdfException("Page index $pageIndex is out of bounds (page count: $pageCount)")
+
+/**
+ * Thrown when a document source cannot be handled by the selected engine.
+ */
+class UnsupportedDocumentSourceException(
+    message: String
+) : BilanPdfException(message)
+
+/**
+ * Thrown when a document is encrypted and the supplied password is missing or wrong.
+ */
+class DocumentPasswordException @JvmOverloads constructor(
+    message: String = "The document requires a password",
+    cause: Throwable? = null
+) : BilanPdfException(message, cause)

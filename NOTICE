@@ -1,0 +1,13 @@
+BilanPDF
+Copyright 2026 BilanDesgin
+
+This product includes software developed by:
+- Bekket McClane (PdfiumAndroid, 2015)
+- Bartosz Schiller (PdfiumAndroid / AndroidPdfViewer, 2016)
+- The PDFium project and its contributors
+- The PDFBox-Android project and its contributors
+- The Tesseract OCR project, Leptonica, and Tesseract4Android contributors
+- The Bouncy Castle project and its contributors
+
+Third-party components keep their own licenses. See LICENSE and
+THIRD_PARTY_NOTICES.md.

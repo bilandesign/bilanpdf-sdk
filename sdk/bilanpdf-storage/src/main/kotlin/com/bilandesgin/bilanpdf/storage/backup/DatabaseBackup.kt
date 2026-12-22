@@ -1,0 +1,199 @@
+package com.bilandesgin.bilanpdf.storage.backup
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
+import android.os.Build
+import com.bilandesgin.bilanpdf.storage.BilanPdfDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+
+/** Summary of a validated backup file. */
+data class BackupInfo(
+    val documents: Int,
+    val locations: Int,
+    val schemaVersion: Int
+)
+
+/**
+ * Full-file backup and restore of the BilanPDF Room database.
+ *
+ * Export takes a consistent snapshot (`VACUUM INTO` on API 30+, a checkpointed
+ * copy inside a write transaction below it). Restore never swaps the database
+ * while it is open: it validates the file, stores it as pending, and
+ * [applyPendingRestore] replaces the database on the next process start
+ * (called from `Application.onCreate` before Room opens it).
+ */
+class DatabaseBackup(context: Context) {
+
+    private val appContext = context.applicationContext
+
+    /** Writes a consistent copy of [database] to [destination]; returns its size. */
+    suspend fun export(database: BilanPdfDatabase, destination: Uri): Long =
+        withContext(Dispatchers.IO) {
+            val temp = File(appContext.cacheDir, "bilanpdf-backup-${System.nanoTime()}.db")
+            try {
+                createSnapshot(database, temp)
+                appContext.contentResolver.openOutputStream(destination, "w")?.use { output ->
+                    temp.inputStream().use { it.copyTo(output) }
+                } ?: throw IOException("Cannot open output $destination")
+                temp.length()
+            } finally {
+                temp.delete()
+            }
+        }
+
+    /**
+     * Validates [source] and stores it as the pending restore.
+     *
+     * @return null when the file is not a compatible BilanPDF database.
+     */
+    suspend fun prepareRestore(
+        database: BilanPdfDatabase,
+        source: Uri
+    ): BackupInfo? = withContext(Dispatchers.IO) {
+        val temp = File(appContext.cacheDir, "bilanpdf-restore-${System.nanoTime()}.db")
+        try {
+            appContext.contentResolver.openInputStream(source)?.use { input ->
+                temp.outputStream().use { input.copyTo(it) }
+            } ?: return@withContext null
+
+            val currentVersion = database.openHelper.readableDatabase.version
+            val info = inspect(temp, currentVersion) ?: return@withContext null
+            temp.copyTo(stagedFile(), overwrite = true)
+            info
+        } finally {
+            temp.delete()
+        }
+    }
+
+    /**
+     * Marks the validated restore as pending; it is applied on the next start.
+     * Call only after the user confirmed.
+     */
+    fun commitPendingRestore(): Boolean {
+        val staged = stagedFile()
+        if (!staged.isFile) return false
+        val pending = pendingFile()
+        if (pending.exists()) pending.delete()
+        if (staged.renameTo(pending)) return true
+        staged.copyTo(pending, overwrite = true)
+        staged.delete()
+        return true
+    }
+
+    /** Drops a validated but not confirmed restore. */
+    fun discardStagedRestore() {
+        stagedFile().delete()
+    }
+
+    /**
+     * Replaces the database with the pending restore. Must run before Room
+     * opens the database (from `Application.onCreate`).
+     *
+     * @return true when a restore was applied.
+     */
+    fun applyPendingRestore(): Boolean {
+        val pending = pendingFile()
+        if (!pending.isFile) return false
+
+        val target = appContext.getDatabasePath(BilanPdfDatabase.DEFAULT_NAME)
+        target.parentFile?.mkdirs()
+        File("${target.path}-wal").delete()
+        File("${target.path}-shm").delete()
+        if (target.exists() && !target.delete()) return false
+
+        if (!pending.renameTo(target)) {
+            pending.copyTo(target, overwrite = true)
+            pending.delete()
+        }
+        return true
+    }
+
+    fun hasPendingRestore(): Boolean = pendingFile().isFile
+
+    private fun pendingFile(): File = File(appContext.filesDir, PENDING_NAME)
+
+    private fun stagedFile(): File = File(appContext.filesDir, STAGED_NAME)
+
+    private fun createSnapshot(database: BilanPdfDatabase, target: File) {
+        val db = database.openHelper.writableDatabase
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            db.execSQL("VACUUM INTO ?", arrayOf(target.absolutePath))
+        } else {
+            db.query("PRAGMA wal_checkpoint(TRUNCATE)").close()
+            // Hold the write lock while copying so no page changes underneath.
+            db.beginTransaction()
+            try {
+                val source = File(appContext.getDatabasePath(BilanPdfDatabase.DEFAULT_NAME).path)
+                    .takeIf { it.isFile }
+                    ?: File(db.path ?: error("The database has no path"))
+                source.copyTo(target, overwrite = true)
+            } finally {
+                db.endTransaction()
+            }
+        }
+    }
+
+    /**
+     * Checks the SQLite header, integrity, schema version and required tables.
+     * Internal for tests.
+     */
+    internal fun inspect(file: File, currentVersion: Int): BackupInfo? {
+        if (file.length() < MIN_DATABASE_BYTES) return null
+
+        val header = ByteArray(16)
+        file.inputStream().use { input ->
+            var read = 0
+            while (read < header.size) {
+                val count = input.read(header, read, header.size - read)
+                if (count <= 0) return null
+                read += count
+            }
+        }
+        if (String(header, Charsets.US_ASCII) != "SQLite format 3\u0000") return null
+
+        val db = try {
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
+        } catch (_: Throwable) {
+            return null
+        }
+
+        return db.use { database ->
+            if (database.version > currentVersion) return@use null
+
+            val integrity = database.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+            if (integrity != "ok") return@use null
+
+            val tables = database.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type='table'",
+                null
+            ).use { cursor ->
+                buildSet {
+                    while (cursor.moveToNext()) add(cursor.getString(0))
+                }
+            }
+            if (!tables.containsAll(REQUIRED_TABLES)) return@use null
+
+            BackupInfo(
+                documents = database.rawQuery("SELECT COUNT(*) FROM documents", null)
+                    .use { if (it.moveToFirst()) it.getInt(0) else 0 },
+                locations = database.rawQuery("SELECT COUNT(*) FROM document_locations", null)
+                    .use { if (it.moveToFirst()) it.getInt(0) else 0 },
+                schemaVersion = database.version
+            )
+        }
+    }
+
+    companion object {
+        const val PENDING_NAME = "bilanpdf-pending-restore.db"
+        const val STAGED_NAME = "bilanpdf-staged-restore.db"
+
+        private const val MIN_DATABASE_BYTES = 100L
+        private val REQUIRED_TABLES = setOf("documents", "document_locations")
+    }
+}

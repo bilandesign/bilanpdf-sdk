@@ -1,0 +1,67 @@
+name: Bug report
+description: A crash, wrong output or broken behavior
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security problems use [SECURITY.md](https://github.com/bilandesign/bilanpdf/blob/main/SECURITY.md) instead of a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: BilanPDF version or commit
+      placeholder: 0.1.0 / 1a2b3c4
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android (Kotlin/Java)
+        - Jetpack Compose
+        - Flutter (Android)
+        - Flutter (iOS)
+        - iOS (Swift)
+        - Web
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device, OS and emulator
+      placeholder: Pixel emulator, Android 16, API 36
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a PDF with ...
+        2. Call ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, stack trace or screenshot
+      render: shell
+  - type: input
+    id: sample
+    attributes:
+      label: Sample PDF (optional)
+      description: A link or a minimal PDF that reproduces the issue; remove private content.

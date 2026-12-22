@@ -1,0 +1,300 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:bilanpdf_flutter/bilanpdf_flutter.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const channel = MethodChannel('bilanpdf_flutter');
+  late List<MethodCall> calls;
+
+  setUp(() {
+    calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      switch (call.method) {
+        case 'extractText':
+          return 'page text';
+        case 'compress':
+          return {'path': '/tmp/compressed.pdf', 'images': 2};
+        case 'sign':
+          return {'path': '/tmp/signed.pdf', 'valid': true, 'signer': 'Tester'};
+        case 'libraryAdd':
+          return {'documentId': 3, 'locationId': 7, 'isNew': true};
+        case 'libraryList':
+          return [
+            {
+              'id': 3,
+              'title': 'Book',
+              'favorite': true,
+              'pageCount': 5,
+              'updatedAt': 1,
+              'locations': [
+                {
+                  'id': 7,
+                  'uri': 'content://doc/1',
+                  'displayName': 'book.pdf',
+                  'sizeBytes': 10,
+                  'accessState': 'OK',
+                },
+              ],
+            },
+          ];
+        case 'libraryRemoveLocation':
+          return true;
+        default:
+          return null;
+      }
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  test('view ids are unique', () {
+    final first = BilanPdfController();
+    final second = BilanPdfController();
+    expect(first.viewId, isNot(second.viewId));
+  });
+
+  test('openAsset sends the view id, asset and page', () async {
+    final controller = BilanPdfController();
+    await controller.openAsset('assets/a.pdf', page: 2);
+
+    expect(calls.single.method, 'open');
+    expect(calls.single.arguments, {
+      'viewId': controller.viewId,
+      'asset': 'assets/a.pdf',
+      'page': 2,
+    });
+  });
+
+  test('selection mode and annotations reach the channel', () async {
+    final controller = BilanPdfController();
+    await controller.setSelectionMode(true);
+    await controller.addAnnotation(
+      BilanPdfAnnotation(
+        page: 0,
+        color: 0xFFFF0000,
+        rects: const [
+          BilanPdfRect(left: 0.1, top: 0.2, right: 0.3, bottom: 0.4),
+        ],
+      ),
+    );
+    await controller.clearAnnotations();
+
+    expect(calls.map((call) => call.method), [
+      'setSelectionMode',
+      'addAnnotation',
+      'clearAnnotations',
+    ]);
+
+    final added = calls[1].arguments as Map<dynamic, dynamic>;
+    expect(added['color'], 0xFFFF0000.toSigned(32));
+    expect((added['rects'] as List<dynamic>).single['left'], 0.1);
+  });
+
+  test('native selection events reach the controller stream', () async {
+    final controller = BilanPdfController();
+    final selection = controller.selections.first;
+
+    final data = const StandardMethodCodec().encodeMethodCall(
+      MethodCall('onTextSelected', {
+        'viewId': controller.viewId,
+        'page': 0,
+        'runs': [
+          {
+            'text': 'كلمة',
+            'rect': {
+              'left': 0.1,
+              'top': 0.2,
+              'right': 0.3,
+              'bottom': 0.4,
+            },
+          },
+        ],
+      }),
+    );
+
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage('bilanpdf_flutter', data, (_) {});
+
+    final event = await selection;
+    expect(event.runs.single.text, 'كلمة');
+    expect(event.runs.single.rect.left, 0.1);
+    await controller.dispose();
+  });
+
+  test('search reaches the channel', () async {
+    final controller = BilanPdfController();
+
+    await controller.search('العلم');
+
+    expect(calls.single.method, 'search');
+    expect(
+      (calls.single.arguments as Map<dynamic, dynamic>)['query'],
+      'العلم',
+    );
+  });
+
+  test('form calls reach the channel', () async {
+    final controller = BilanPdfController();
+
+    await controller.formFields();
+    await controller.fillForm({'name': 'Bilan'});
+
+    expect(calls.map((call) => call.method), ['formFields', 'fillForm']);
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['values'], {
+      'name': 'Bilan',
+    });
+  });
+
+  test('external links reach the controller stream', () async {
+    final controller = BilanPdfController();
+    final link = controller.links.first;
+
+    final data = const StandardMethodCodec().encodeMethodCall(
+      MethodCall('onLink', {
+        'viewId': controller.viewId,
+        'uri': 'https://example.com',
+      }),
+    );
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage('bilanpdf_flutter', data, (_) {});
+
+    expect(await link, 'https://example.com');
+    await controller.dispose();
+  });
+
+  test('page change events reach the controller stream', () async {
+    final controller = BilanPdfController();
+    final page = controller.pageChanges.first;
+
+    final data = const StandardMethodCodec().encodeMethodCall(
+      MethodCall('onPageChanged', {'viewId': controller.viewId, 'page': 2}),
+    );
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage('bilanpdf_flutter', data, (_) {});
+
+    expect(await page, 2);
+    await controller.dispose();
+  });
+
+  test('setAnnotations sends the view id with the annotations', () async {
+    final controller = BilanPdfController();
+    await controller.setAnnotations([
+      BilanPdfAnnotation(
+        page: 1,
+        color: 0xFF00FF00,
+        rects: const [
+          BilanPdfRect(left: 0.1, top: 0.1, right: 0.2, bottom: 0.2),
+        ],
+      ),
+    ]);
+
+    expect(calls.single.method, 'setAnnotations');
+    final args = calls.single.arguments as Map<dynamic, dynamic>;
+    expect(args['viewId'], controller.viewId);
+    final annotations = args['annotations'] as List<dynamic>;
+    expect(annotations.single['page'], 1);
+  });
+
+  test('platform errors surface as BilanPdfException', () async {
+    final controller = BilanPdfController();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      throw PlatformException(code: 'open_failed', message: 'Cannot open');
+    });
+
+    await expectLater(
+      controller.openUri('content://missing'),
+      throwsA(
+        isA<BilanPdfException>()
+            .having((error) => error.code, 'code', 'open_failed')
+            .having((error) => error.message, 'message', 'Cannot open'),
+      ),
+    );
+  });
+
+  test('document processing calls reach the channel', () async {
+    final controller = BilanPdfController();
+
+    expect(await controller.extractText(), 'page text');
+    final compressed = await controller.compress(
+      jpegQuality: 60,
+      maxImageDimension: 800,
+    );
+    final signed = await controller.sign(
+      keystorePath: '/tmp/key.p12',
+      password: 'secret',
+      reason: 'Approval',
+    );
+
+    expect(compressed.path, '/tmp/compressed.pdf');
+    expect(compressed.images, 2);
+    expect(signed.path, '/tmp/signed.pdf');
+    expect(signed.valid, isTrue);
+    expect(signed.signer, 'Tester');
+
+    expect(calls.map((call) => call.method), ['extractText', 'compress', 'sign']);
+    final compressArgs = calls[1].arguments as Map<dynamic, dynamic>;
+    expect(compressArgs['jpegQuality'], 60);
+    expect(compressArgs['maxImageDimension'], 800);
+    final signArgs = calls[2].arguments as Map<dynamic, dynamic>;
+    expect(signArgs['keystorePath'], '/tmp/key.p12');
+    expect(signArgs['reason'], 'Approval');
+  });
+
+  test('library calls reach the channel and parse results', () async {
+    final added = await BilanPdfLibrary.add('content://doc/1');
+    expect(added, isNotNull);
+    expect(added!.documentId, 3);
+    expect(added.locationId, 7);
+    expect(added.isNew, isTrue);
+
+    final entries = await BilanPdfLibrary.list();
+    expect(entries.single.title, 'Book');
+    expect(entries.single.favorite, isTrue);
+    expect(entries.single.pageCount, 5);
+    expect(entries.single.primaryUri, 'content://doc/1');
+    expect(entries.single.locations.single.accessState, 'OK');
+
+    expect(await BilanPdfLibrary.removeLocation(7), isTrue);
+    await BilanPdfLibrary.setFavorite(3, false);
+
+    expect(calls.map((call) => call.method), [
+      'libraryAdd',
+      'libraryList',
+      'libraryRemoveLocation',
+      'librarySetFavorite',
+    ]);
+    expect((calls[0].arguments as Map<dynamic, dynamic>)['uri'], 'content://doc/1');
+    expect((calls[2].arguments as Map<dynamic, dynamic>)['locationId'], 7);
+    expect((calls[3].arguments as Map<dynamic, dynamic>)['favorite'], false);
+  });
+
+  test('navigation methods reach the channel', () async {
+    final controller = BilanPdfController();
+    await controller.goToPage(4);
+    await controller.setZoom(2);
+    await controller.setDisplayMode('horizontal');
+    await controller.setFitMode('height');
+    await controller.setDoublePage(true);
+    await controller.setRotation(90);
+    await controller.close();
+
+    expect(calls.map((call) => call.method), [
+      'goToPage',
+      'setZoom',
+      'setDisplayMode',
+      'setFitMode',
+      'setDoublePage',
+      'setRotation',
+      'close',
+    ]);
+    expect((calls[5].arguments as Map<dynamic, dynamic>)['degrees'], 90);
+  });
+}

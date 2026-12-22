@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest a new capability or API
+labels: [enhancement]
+body:
+  - type: input
+    id: goal
+    attributes:
+      label: What do you want to do?
+      placeholder: Convert a scanned PDF to searchable text
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem it solves
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behavior (optional)
+      render: kotlin
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Android, Jetpack Compose, Flutter, iOS, Web, All]
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you tried

@@ -1,0 +1,563 @@
+package com.bilandesgin.bilanpdf_flutter
+
+import android.content.Context
+import android.graphics.RectF
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.View
+import com.bilandesgin.bilanpdf.BilanPDF
+import com.bilandesgin.bilanpdf.BilanPdfDocument
+import com.bilandesgin.bilanpdf.engine.PdfBookmark
+import com.bilandesgin.bilanpdf.engine.PdfLink
+import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
+import com.bilandesgin.bilanpdf.search.ExtractedText
+import com.bilandesgin.bilanpdf.search.PdfBoxTextExtractor
+import com.bilandesgin.bilanpdf.search.PdfBoxTextPositionExtractor
+import com.bilandesgin.bilanpdf.search.SearchSnippet
+import com.bilandesgin.bilanpdf.search.TextNormalizer
+import com.bilandesgin.bilanpdf.signatures.PdfSignatureOptions
+import com.bilandesgin.bilanpdf.signatures.PdfSigner
+import com.bilandesgin.bilanpdf.signatures.SignerCredentials
+import com.bilandesgin.bilanpdf.source.DocumentSource
+import com.bilandesgin.bilanpdf.tools.PdfTools
+import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView
+import com.bilandesgin.bilanpdf.viewer.PageAnnotationMark
+import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
+import com.bilandesgin.bilanpdf.viewer.PageFitMode
+import com.bilandesgin.bilanpdf.viewer.PageTextRun
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.platform.PlatformView
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.concurrent.Executors
+
+/**
+ * One embedded [BilanPdfPageView].
+ *
+ * Opening and closing run on a worker; all view calls are posted to the main
+ * thread. The document is closed before the view is disposed.
+ */
+class BilanPdfPlatformView(
+    context: Context,
+    private val viewId: Int,
+    initialUri: String?,
+    initialAsset: String?,
+    initialPage: Int,
+    private val engine: PdfiumEngine,
+    private val onSelection: (Map<String, Any?>) -> Unit,
+    private val onLink: (Map<String, Any?>) -> Unit,
+    private val onPage: (Map<String, Any?>) -> Unit
+) : PlatformView {
+
+    private val view = BilanPdfPageView(context)
+    private val appContext = context.applicationContext
+    private val handler = Handler(Looper.getMainLooper())
+    private val executor = Executors.newSingleThreadExecutor()
+    private val textExtractor by lazy { PdfBoxTextPositionExtractor(appContext) }
+    private val searchTextExtractor by lazy { PdfBoxTextExtractor(appContext) }
+    private val pdfTools by lazy { PdfTools(appContext) }
+
+    private var cachedText: ExtractedText? = null
+
+    private val textLayers = mutableMapOf<Int, List<PageTextRun>>()
+    private val annotationMarks = mutableMapOf<Int, MutableList<PageAnnotationMark>>()
+    private val linkCache = mutableMapOf<Int, List<PdfLink>>()
+    private val linkLoading = mutableSetOf<Int>()
+
+    @Volatile
+    private var document: BilanPdfDocument? = null
+
+    @Volatile
+    private var disposed = false
+
+    private var sourceUri: Uri? = null
+
+    init {
+        view.onTextSelected = { page, runs ->
+            onSelection(
+                mapOf(
+                    "viewId" to viewId,
+                    "page" to page,
+                    "runs" to runs.map {
+                        mapOf("text" to it.text, "rect" to it.rect.toMap())
+                    }
+                )
+            )
+        }
+
+        view.onPageRendered = { page ->
+            ensureLinks(page)
+            onPage(mapOf("viewId" to viewId, "page" to page))
+        }
+
+        view.onLinkTapped = { _, link ->
+            Log.d(TAG, "link tapped page=${link.pageIndex} uri=${link.uri}")
+            val page = link.pageIndex
+            if (page != null) {
+                handler.post { view.goToPage(page) }
+            } else {
+                link.uri?.let { uri ->
+                    onLink(mapOf("viewId" to viewId, "uri" to uri))
+                }
+            }
+        }
+
+        if (initialUri != null || initialAsset != null) {
+            open(initialUri, initialAsset, initialPage, result = null)
+        }
+    }
+
+    override fun getView(): View = view
+
+    fun open(uri: String?, asset: String?, page: Int, result: MethodChannel.Result?) {
+        executor.execute {
+            try {
+                val openedUri: Uri
+                val source: DocumentSource
+
+                when {
+                    asset != null -> {
+                        // Stable per-asset file in filesDir (not cacheDir):
+                        // the OS may delete cached files while the document is
+                        // still open, which breaks later text extraction.
+                        val file = File(
+                            appContext.filesDir,
+                            "bilanpdf-flutter-${asset.hashCode()}.pdf"
+                        )
+                        // Always refresh: the bundled asset can change between
+                        // app updates while the file in filesDir survives.
+                        appContext.assets.open("flutter_assets/$asset").use { input ->
+                            file.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        openedUri = Uri.fromFile(file)
+                        source = DocumentSource.LocalFile(file)
+                    }
+                    uri != null -> {
+                        val parsed = Uri.parse(uri)
+                        if (parsed.scheme == null) {
+                            val file = File(uri)
+                            openedUri = Uri.fromFile(file)
+                            source = DocumentSource.LocalFile(file)
+                        } else {
+                            openedUri = parsed
+                            source = DocumentSource.ContentUri(parsed)
+                        }
+                    }
+                    else -> error("uri or asset is required")
+                }
+
+                val opened = BilanPDF.open(engine, source)
+                if (disposed) {
+                    opened.close()
+                    result?.error("disposed", "View was disposed", null)
+                    return@execute
+                }
+
+                val previous = document
+                document = opened
+                sourceUri = openedUri
+                textLayers.clear()
+                annotationMarks.clear()
+                linkCache.clear()
+                linkLoading.clear()
+                cachedText = null
+                previous?.close()
+
+                handler.post {
+                    if (disposed) {
+                        result?.error("disposed", "View was disposed", null)
+                        return@post
+                    }
+                    view.setSelectionMode(false)
+                    view.setAnnotations(emptyMap())
+                    view.setDocument(opened)
+                    view.goToPage(page)
+                    result?.success(null)
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to open $uri / $asset", t)
+                handler.post { result?.error("open_failed", t.message, null) }
+            }
+        }
+    }
+
+    fun goToPage(page: Int) = onMain { view.goToPage(page) }
+
+    private fun ensureLinks(page: Int) {
+        if (linkCache.containsKey(page) || !linkLoading.add(page)) return
+
+        executor.execute {
+            try {
+                val links = document?.links(page) ?: emptyList()
+                linkCache[page] = links
+                Log.d(TAG, "links page=$page count=${links.size}")
+                handler.post { view.setLinks(page, links) }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to read links for page $page", t)
+            } finally {
+                linkLoading.remove(page)
+            }
+        }
+    }
+
+    fun setZoom(zoom: Float) = onMain { view.setZoom(zoom) }
+
+    fun setDisplayMode(mode: String) = onMain {
+        view.setDisplayMode(
+            if (mode == "horizontal") PageDisplayMode.HORIZONTAL else PageDisplayMode.VERTICAL
+        )
+    }
+
+    fun setFitMode(mode: String) = onMain {
+        view.setFitMode(if (mode == "height") PageFitMode.HEIGHT else PageFitMode.WIDTH)
+    }
+
+    fun setDoublePage(enabled: Boolean) = onMain { view.setDoublePage(enabled) }
+
+    fun setPageNightMode(enabled: Boolean) = onMain { view.setPageNightMode(enabled) }
+
+    fun setSnapEnabled(enabled: Boolean) = onMain { view.setSnapEnabled(enabled) }
+
+    fun setRotation(degrees: Int) = onMain { view.setRotation(degrees) }
+
+    fun pageCount(result: MethodChannel.Result) {
+        executor.execute {
+            val count = try {
+                document?.pageCount ?: 0
+            } catch (t: Throwable) {
+                0
+            }
+            handler.post { result.success(count) }
+        }
+    }
+
+    fun tableOfContents(result: MethodChannel.Result) {
+        executor.execute {
+            val toc = try {
+                document?.tableOfContents()?.map { it.toMap() } ?: emptyList()
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to read the table of contents", t)
+                emptyList<Map<String, Any?>>()
+            }
+            handler.post { result.success(toc) }
+        }
+    }
+
+    fun setSelectionMode(enabled: Boolean, result: MethodChannel.Result) {
+        if (!enabled) {
+            onMain { view.setSelectionMode(false) }
+            result.success(null)
+            return
+        }
+
+        val source = sourceUri
+        if (source == null) {
+            result.error("no_document", "Open a document first", null)
+            return
+        }
+        val page = view.currentPage
+
+        executor.execute {
+            try {
+                val runs = textLayers.getOrPut(page) {
+                    val layer = runBlocking { textExtractor.extractPage(source, page) }
+                    layer.runs.map {
+                        PageTextRun(it.text, RectF(it.left, it.top, it.right, it.bottom))
+                    }
+                }
+
+                handler.post {
+                    if (disposed) {
+                        result.error("disposed", "View was disposed", null)
+                        return@post
+                    }
+                    view.setTextRuns(page, runs)
+                    view.setSelectionMode(true)
+                    result.success(null)
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to build the text layer", t)
+                handler.post { result.error("selection_failed", t.message, null) }
+            }
+        }
+    }
+
+    fun search(query: String, result: MethodChannel.Result) {
+        if (query.isBlank()) {
+            result.success(emptyList<Map<String, Any?>>())
+            return
+        }
+
+        executor.execute {
+            try {
+                val source = sourceUri ?: error("Open a document first")
+                val text = cachedText
+                    ?: runBlocking { searchTextExtractor.extract(source) }
+                        .also { cachedText = it }
+
+                val normalizedQuery = TextNormalizer.normalize(query)
+                val hits = text.pages
+                    .filter { TextNormalizer.normalize(it.text).contains(normalizedQuery) }
+                    .take(MAX_SEARCH_HITS)
+                    .map {
+                        mapOf(
+                            "page" to it.pageIndex,
+                            "snippet" to SearchSnippet.around(it.text, query, 80)
+                        )
+                    }
+
+                handler.post { result.success(hits) }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Search failed", t)
+                handler.post { result.error("search_failed", t.message, null) }
+            }
+        }
+    }
+
+    fun formFields(result: MethodChannel.Result) {
+        executor.execute {
+            val fields = try {
+                val source = sourceUri ?: error("Open a document first")
+                runBlocking { pdfTools.formFields(source) }.map {
+                    mapOf(
+                        "name" to it.name,
+                        "kind" to it.kind.name,
+                        "value" to it.value,
+                        "options" to it.options
+                    )
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to read form fields", t)
+                emptyList<Map<String, Any?>>()
+            }
+            handler.post { result.success(fields) }
+        }
+    }
+
+    fun fillForm(values: Map<String, String>, result: MethodChannel.Result) {
+        executor.execute {
+            try {
+                val source = sourceUri ?: error("Open a document first")
+                val destination = File(
+                    appContext.cacheDir,
+                    "bilanpdf-filled-${System.currentTimeMillis()}.pdf"
+                )
+                runBlocking {
+                    pdfTools.fillForm(source, values, Uri.fromFile(destination))
+                }
+                handler.post { result.success(destination.absolutePath) }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to fill the form", t)
+                handler.post { result.error("fill_failed", t.message, null) }
+            }
+        }
+    }
+
+    fun setAnnotations(raw: List<*>, result: MethodChannel.Result) {
+        annotationMarks.clear()
+
+        for (entry in raw) {
+            val map = entry as? Map<*, *> ?: continue
+            val page = (map["page"] as? Number)?.toInt() ?: 0
+            val mark = map.toMark() ?: continue
+            annotationMarks.getOrPut(page) { mutableListOf() }.add(mark)
+        }
+
+        renderAnnotations()
+        result.success(null)
+    }
+
+    fun addAnnotation(
+        page: Int,
+        color: Int,
+        rawRects: List<*>,
+        result: MethodChannel.Result
+    ) {
+        val rects = rawRects.mapNotNull { it.toRectF() }
+        if (rects.isEmpty()) {
+            result.error("bad_args", "rects must not be empty", null)
+            return
+        }
+
+        annotationMarks.getOrPut(page) { mutableListOf() }
+            .add(PageAnnotationMark(rects, color))
+        renderAnnotations()
+        result.success(null)
+    }
+
+    fun clearAnnotations(result: MethodChannel.Result) {
+        annotationMarks.clear()
+        renderAnnotations()
+        result.success(null)
+    }
+
+    private fun renderAnnotations() {
+        val snapshot = annotationMarks.mapValues { it.value.toList() }
+        onMain { view.setAnnotations(snapshot) }
+    }
+
+    fun extractText(result: MethodChannel.Result) {
+        executor.execute {
+            try {
+                val source = sourceUri ?: error("Open a document first")
+                val text = runBlocking { pdfTools.extractText(source) }
+                handler.post { result.success(text) }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to extract text", t)
+                handler.post { result.error("extract_failed", t.message, null) }
+            }
+        }
+    }
+
+    fun compress(
+        jpegQuality: Int,
+        maxImageDimension: Int,
+        result: MethodChannel.Result
+    ) {
+        executor.execute {
+            try {
+                val source = sourceUri ?: error("Open a document first")
+                val destination = File(
+                    appContext.filesDir,
+                    "bilanpdf-compressed-${System.currentTimeMillis()}.pdf"
+                )
+                val images = runBlocking {
+                    pdfTools.compressPdf(
+                        source,
+                        Uri.fromFile(destination),
+                        maxImageDimension = maxImageDimension,
+                        jpegQuality = jpegQuality
+                    )
+                }
+                handler.post {
+                    result.success(
+                        mapOf(
+                            "path" to destination.absolutePath,
+                            "images" to images
+                        )
+                    )
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to compress the document", t)
+                handler.post { result.error("compress_failed", t.message, null) }
+            }
+        }
+    }
+
+    fun sign(
+        keystorePath: String,
+        password: String,
+        reason: String?,
+        result: MethodChannel.Result
+    ) {
+        val passwordChars = password.toCharArray()
+        executor.execute {
+            try {
+                val source = sourceUri ?: error("Open a document first")
+                val destination = File(
+                    appContext.filesDir,
+                    "bilanpdf-signed-${System.currentTimeMillis()}.pdf"
+                )
+                val info = runBlocking {
+                    val credentials = FileInputStream(keystorePath).use {
+                        SignerCredentials.fromPkcs12(it, passwordChars)
+                    }
+                    appContext.contentResolver.openInputStream(source)?.use { input ->
+                        FileOutputStream(destination).use { output ->
+                            PdfSigner.sign(
+                                input,
+                                output,
+                                credentials,
+                                PdfSignatureOptions(reason = reason)
+                            )
+                        }
+                    } ?: error("Cannot open the document")
+                }
+                handler.post {
+                    result.success(
+                        mapOf(
+                            "path" to destination.absolutePath,
+                            "valid" to info.valid,
+                            "signer" to info.signerName
+                        )
+                    )
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to sign the document", t)
+                handler.post { result.error("sign_failed", t.message, null) }
+            } finally {
+                passwordChars.fill('\u0000')
+            }
+        }
+    }
+
+    fun close() {
+        handler.post {
+            if (disposed) return@post
+            view.setDocument(null)
+            executor.execute {
+                val previous = document
+                document = null
+                previous?.close()
+            }
+        }
+    }
+
+    private fun onMain(block: () -> Unit) {
+        handler.post { if (!disposed) block() }
+    }
+
+    override fun dispose() {
+        disposed = true
+        view.release()
+
+        val previous = document
+        document = null
+        previous?.close()
+        executor.shutdown()
+    }
+
+    private fun PdfBookmark.toMap(): Map<String, Any?> = mapOf(
+        "title" to title,
+        "page" to pageIndex,
+        "children" to children.map { it.toMap() }
+    )
+
+    private fun Map<*, *>.toMark(): PageAnnotationMark? {
+        val color = (this["color"] as? Number)?.toInt() ?: DEFAULT_COLOR
+        val rawRects = this["rects"] as? List<*> ?: return null
+        val rects = rawRects.mapNotNull { it.toRectF() }
+        return if (rects.isEmpty()) null else PageAnnotationMark(rects, color)
+    }
+
+    private fun Any?.toRectF(): RectF? {
+        val map = this as? Map<*, *> ?: return null
+        val left = (map["left"] as? Number)?.toFloat() ?: return null
+        val top = (map["top"] as? Number)?.toFloat() ?: return null
+        val right = (map["right"] as? Number)?.toFloat() ?: return null
+        val bottom = (map["bottom"] as? Number)?.toFloat() ?: return null
+
+        val l = left.coerceIn(0f, 1f)
+        val t = top.coerceIn(0f, 1f)
+        val r = right.coerceIn(0f, 1f)
+        val b = bottom.coerceIn(0f, 1f)
+        return if (r > l && b > t) RectF(l, t, r, b) else null
+    }
+
+    private fun RectF.toMap(): Map<String, Float> = mapOf(
+        "left" to left,
+        "top" to top,
+        "right" to right,
+        "bottom" to bottom
+    )
+
+    private companion object {
+        const val TAG = "BilanPdfFlutter"
+        const val MAX_SEARCH_HITS = 50
+        val DEFAULT_COLOR: Int = 0xFFFFEB3B.toInt()
+    }
+}

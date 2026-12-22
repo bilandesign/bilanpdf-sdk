@@ -1,0 +1,664 @@
+# دليل API — BilanPDF SDK
+
+**آخر تحديث:** 21 ديسمبر 2026
+**الحالة:** 0.1.0-SNAPSHOT (واجهات قابلة للتغيير قبل 1.0)
+
+مرجع عملي لكل وحدات SDK. الأمثلة مبنية على الواجهات الفعلية في الكود.
+
+---
+
+## 1. الوحدات والاعتماديات
+
+| الوحدة | الحزمة | الدور |
+|---|---|---|
+| `bilanpdf-core` | `com.bilandesgin.bilanpdf` | المستند، دورة الحياة، عقد المحرك، الأخطاء |
+| `bilanpdf-engine-pdfium` | `...engine.pdfium` | تنفيذ PDFium |
+| `bilanpdf-storage` | `...storage` | Room + SAF + بيانات القراءة |
+| `bilanpdf-duplicates` | `...duplicates` | SHA-256 ودمج المحتوى المتطابق |
+| `bilanpdf-search` | `...search` | استخراج النص، التطبيع، FTS4، إحداثيات الكلمات |
+| `bilanpdf-annotations` | `...annotations` | تصدير/استيراد التعليقات |
+| `bilanpdf-tools` | `...tools` | معالجة PDF عبر PDFBox |
+| `bilanpdf-signatures` | `...signatures` | توقيع PDF رقمي PAdES والتحقق |
+| `bilanpdf-ocr` | `...ocr` | OCR اختياري عبر Tesseract (عربي/إنجليزي) |
+| `bilanpdf-viewer` | `...viewer` | `BilanPdfPageView` |
+| `bilanpdf-compose` | `...compose` | `BilanPdfViewer` |
+
+---
+
+## 2. قواعد دورة الحياة
+
+1. `BilanPdfDocument` هو `AutoCloseable`؛ أغلقته دائماً.
+2. `close()` آمن التكرار، وأي عملية بعده ترمي `DocumentClosedException`.
+3. العمليات على المستند الواحد متسلسلة داخلياً، لكن لا تعتمد على تعدد الخيوط للسرعة.
+4. `PdfiumCore` (في pdfium-android) يستخدم قفلاً ثابتاً؛ مستندان مختلفان لا يتوازيان فعلياً في الرسم.
+5. `DocumentManager` يملك مجموعة مستندات ويغلقها كلها.
+
+```kotlin
+val engine = PdfiumEngine(context)
+val document = BilanPDF.open(engine, DocumentSource.ContentUri(uri))
+
+try {
+    val info = document.pageInfo(0)
+    val result = document.renderPage(
+        0,
+        RenderOptions(width = 1080, height = (1080 * info.heightPoints / info.widthPoints).toInt())
+    )
+    val bitmap = (result as BitmapRenderResult).bitmap
+} finally {
+    document.close()
+}
+```
+
+```java
+PdfEngine engine = new PdfiumEngine(context);
+try (BilanPdfDocument document =
+         BilanPDF.open(engine, new DocumentSource.ContentUri(uri))) {
+    int pages = document.getPageCount();
+    RenderResult result = document.renderPage(0, new RenderOptions(1080, 1527));
+    Bitmap bitmap = ((BitmapRenderResult) result).getBitmap();
+}
+```
+
+---
+
+## 3. المصادر (DocumentSource)
+
+| النوع | الاستخدام |
+|---|---|
+| `LocalFile(File)` | ملف على القرص |
+| `ContentUri(Uri)` | SAF أو أي ContentProvider |
+| `Asset(path)` | أصل داخل التطبيق |
+| `Bytes(ByteArray)` | PDF في الذاكرة (نسخة دفاعية) |
+
+المحرك لا ينسخ الأصل إلا إذا أعاد المزود واصفاً غير قابل للـ seek؛ عندها ينسخ إلى cache ويحذفه عند الإغلاق.
+
+---
+
+## 4. المحرك (PdfEngine)
+
+```kotlin
+val engine: PdfEngine = PdfiumEngine(context)
+```
+
+- `open(source, password): PdfDocumentHandle`
+- المحرك يحمل `applicationContext` فقط.
+
+أخطاء معروفة:
+- `DocumentPasswordException` لكلمة مرور ناقصة أو خاطئة.
+- `BilanPdfException` لأي فشل آخر.
+
+---
+
+## 5. Core
+
+### 5.1 الفتح والعرض
+
+```kotlin
+val document = BilanPDF.open(engine, source, password = null)
+val count: Int = document.pageCount
+val info: PdfPageInfo = document.pageInfo(pageIndex)
+val toc: List<PdfBookmark> = document.tableOfContents()
+val metadata: PdfMetadata = document.metadata()
+```
+
+`PdfMetadata` يحوي `title`, `author`, `subject`, `keywords`, `creator`, `producer`, `creationDate`, `modificationDate` (كلها nullable).
+
+روابط الصفحة:
+
+```kotlin
+val links: List<PdfLink> = document.links(pageIndex)
+links.forEach {
+    // it.pageIndex لرابط داخلي، أو it.uri لرابط خارجي
+}
+```
+
+`RenderOptions`:
+| المعامل | الافتراضي | المعنى |
+|---|---|---|
+| `width`, `height` | مطلوبان | أبعاد مساحة العرض الكاملة بالبكسل |
+| `renderAnnotations` | `true` | رسم تعليقات PDF |
+| `backgroundColor` | أبيض | ARGB |
+| `region` | `null` | يرسم جزءاً فقط (`RenderRegion(left, top, width, height)`) بنفس مقياس العرض الكامل؛ حجم الـ Bitmap = حجم المنطقة |
+
+مثال تجزيء صفحة كبيرة:
+
+```kotlin
+val tile = document.renderPage(
+    pageIndex,
+    RenderOptions(fullWidth, fullHeight, region = RenderRegion(left, top, 512, 512))
+) as BitmapRenderResult
+```
+
+### 5.2 DocumentManager
+
+```kotlin
+DocumentManager(engine).use { manager ->
+    val a = manager.open(sourceA)
+    val b = manager.open(sourceB)
+    // manager.closeAll() أو close() عند نهاية use
+}
+```
+
+`closeAll()` يغلق كل مستند حتى لو فشل إغلاق أحدها، ثم يعيد أول استثناء.
+
+---
+
+## 6. Storage
+
+```kotlin
+val database = BilanPdfDatabase.build(context)
+val library = LibraryRepository(database.libraryDao(), context.contentResolver)
+val reading = ReadingRepository(database.readingDao())
+val searchText = SearchRepository(database.textDao(), PdfBoxTextExtractor(context))
+```
+
+قاعدة البيانات يجب أن تكون على مستوى العملية (مثل `BilanPdfApplication` في التطبيق) ولا تُغلق أثناء عمل خلفي.
+
+### 6.1 المكتبة
+
+```kotlin
+val added: AddDocumentResult? = library.addDocument(uri)
+val documents = library.listDocuments()
+val one = library.document(documentId)
+library.removeLocation(locationId)          // لا يحذف الملف الأصلي
+library.updatePageCount(documentId, pages)
+library.renameDocument(documentId, "عنوان")
+library.setFavorite(documentId, true)
+library.markAccessState(uri, AccessState.MISSING)
+library.relinkLocation(locationId, newUri)
+```
+
+مسح مجلد:
+
+```kotlin
+val result: FolderScanResult = library.addFolder(treeUri) { discovered ->
+    // على خيط IO
+}
+```
+
+المفردات:
+- `documents` = المحتوى المنطقي.
+- `document_locations` = المواقع الفعلية (URI).
+- `AccessState`: `OK`, `MISSING`, `PERMISSION_LOST`.
+
+### 6.2 الوسوم والتصفية
+
+```kotlin
+val tag = library.addTag(documentId, "دراسة")
+library.removeTag(documentId, tag.id)
+val tags = library.tags(documentId)
+val filtered = library.documentsWithTag(tag.id)
+val favorites = library.listFavorites()
+val byText = library.searchDocuments("النحو")
+```
+
+### 6.3 القراءة
+
+```kotlin
+reading.addBookmark(documentId, pageIndex, label = "الفصل")
+reading.addAnnotation(
+    documentId = documentId,
+    pageIndex = pageIndex,
+    type = AnnotationType.HIGHLIGHT,
+    color = 0xFFFFEB3B.toInt(),
+    rects = listOf(NormalizedRect(0.1f, 0.2f, 0.5f, 0.25f)),
+    contents = "مهم"
+)
+reading.saveProgress(documentId, pageIndex, zoom = 1.5f, displayMode = "vertical")
+reading.addNote(documentId, pageIndex, "ملاحظة")
+reading.addQuote(documentId, pageIndex, "اقتباس")
+```
+
+`NormalizedRect` يشترط إحداثيات في `0..1` و`left < right` و`top < bottom`.
+
+### 6.4 الإحصاءات
+
+```kotlin
+val lib = library.statistics()
+val read = reading.statistics()
+```
+
+---
+
+### 6.5 النسخ الاحتياطي والاستعادة
+
+```kotlin
+val backup = DatabaseBackup(context)
+
+// تصدير إلى مستند SAF:
+backup.export(database, destinationUri)
+
+// استعادة: تحقق أولاً، ثم أكّد، ثم أعد تشغيل التطبيق:
+val info = backup.prepareRestore(database, sourceUri)
+if (info != null && backup.commitPendingRestore()) {
+    // يُطبق الملف قبل فتح Room في التشغيل التالي (BilanPdfApplication.onCreate)
+}
+```
+
+- التصدير يستخدم `VACUUM INTO` على API 30+، ونسخة بعد `wal_checkpoint` داخل معاملة كتابة على الأقدم.
+- الاستعادة لا تُبدّل قاعدة البيانات أثناء عملها؛ تُحفظ كملف معلّق وتُطبق عند بدء العملية التالية.
+
+---
+
+## 7. التطابقات (Duplicates)
+
+```kotlin
+val detector = DuplicateDetector(
+    dao = database.libraryDao(),
+    hasher = ContentResolverDocumentHasher(context.contentResolver)
+)
+
+val summary: ScanSummary = detector.scan { processed, total -> }
+val groups: List<DuplicateGroup> = detector.findDuplicateGroups()
+```
+
+- البصمة SHA-256 متدفقة بذاكرة ثابتة.
+- الكاش لا يُستخدم إلا إذا تطابقت بيانات الملف الحالية وإصدار الخوارزمية.
+- `ContentLinker` يدمج المستندات المتطابقة (بيانات القراءة تنتقل في معاملة واحدة) ويفصل الموقع الذي تغيّر محتواه.
+
+---
+
+## 8. البحث
+
+```kotlin
+val search = SearchRepository(database.textDao(), PdfBoxTextExtractor(context))
+val index: IndexResult = search.indexDocument(documentId, uri)
+val hits: List<SearchHit> = search.search("العلم", limit = 50)
+val inside: List<SearchHit> = search.searchInDocument(documentId, "العلم")
+```
+
+- التطبيع: تشكيل، تطويل، بidi controls، توحيد ألف/ياء/تاء مربوطة، NFKC.
+- الاستعلام الدقيق أولاً ثم بادئة `token*` عند عدم وجود نتائج.
+- `SearchRanker` يرتب بعدد تكرار الرموز، و`SearchSnippet.around` يقتطع حول المطابقة.
+- FTS4 + `unicode61`، مع إعادة ترتيب النتائج بـ BM25 في `SearchRanker`.
+
+### إحداثيات الكلمات
+
+```kotlin
+val layer: PageTextLayer = PdfBoxTextPositionExtractor(context)
+    .extractPage(uri, pageIndex)
+```
+
+`PageTextRun` يحتوي النص ومستطيلاً مطبّعاً. النص العربي المستخرج قد يكون بصرياً/بصيغ عرض، لكن المستطيلات صالحة للتحديد.
+
+---
+
+## 9. التعليقات (Annotations)
+
+```kotlin
+val annotation = PdfAnnotation(
+    id = "uuid",
+    pageIndex = 0,
+    type = AnnotationType.HIGHLIGHT,
+    color = 0xFFFF00,
+    rects = listOf(NormalizedRect(0.1f, 0.2f, 0.5f, 0.3f)),
+    contents = "نص"
+)
+
+AnnotationExporter(context).export(sourceUri, listOf(annotation), destinationUri)
+val imported = AnnotationImporter(context).import(sourceUri)
+```
+
+- يدعم التصدير: Highlight، Underline، StrikeOut، Text Note.
+- Ink غير مدعوم.
+- الصفحات المدوّرة مرفوضة في التصدير ومتخطاة في الاستيراد.
+- `/NM` = معرّف التعليق للمزامنة.
+
+---
+
+## 10. الأدوات (PdfTools)
+
+```kotlin
+val tools = PdfTools(context)
+```
+
+كل العمليات تقرأ الأصل وتكتب ملفاً جديداً، والفهارس 0-based.
+
+| العملية | التوقيع |
+|---|---|
+| دمج | `merge(sources: List<Uri>, destination)` |
+| استخراج | `extractPages(source, pages: List<Int>, destination)` |
+| حذف | `removePages(source, pages, destination)` |
+| ترتيب | `reorderPages(source, order, destination)` |
+| تدوير | `rotatePages(source, pages, rotation, destination)` |
+| أرقام صفحات | `addPageNumbers(source, destination, startAt, fontSize)` |
+| علامة مائية | `addWatermark(source, destination, text, fontSize)` |
+| حماية | `protectWithPassword(source, destination, password)` |
+| إزالة حماية | `removePassword(source, password, destination)` |
+| استخراج نص | `extractText(source): String` |
+| صور إلى PDF | `imagesToPdf(images, destination)` |
+| حقول النموذج | `formFields(source): List<PdfFormField>` |
+| تعبئة نموذج | `fillForm(source, values: Map<String,String>, destination)` |
+| إدراج صورة/توقيع | `stampImage(source, image, PdfStampPlacement, destination)` |
+| إنشاء حقل نص | `addTextField(source, PdfTextWidget, destination)` |
+| إنشاء Checkbox | `addCheckBox(source, PdfCheckBoxWidget, destination)` |
+| إنشاء حقل اختيار | `addChoiceField(source, PdfChoiceWidget, destination)` |
+| دمج النموذج | `flattenForm(source, destination): Int` |
+| إدراج صفحات | `insertPages(source, other, atIndex, destination)` |
+| اقتصاص | `cropPages(source, pages, PdfCropMargins, destination)` |
+| بيانات وصفية | `setMetadata(source, destination, title, author, ...)` |
+
+ملاحظات:
+- العلامة المائية بخط Helvetica، لذا النص يجب أن يكون Latin-1.
+- الصور تُفكّ مع subsampling بحد 2048px.
+- التوقيع البصري لا يغني عن التوقيع الرقمي بالشهادات (`bilanpdf-signatures`).
+
+---
+
+## 10.1 التوقيع الرقمي (Signatures)
+
+```kotlin
+val info = PdfSigner.sign(
+    input = fileInputStream,
+    output = FileOutputStream(signedFile),
+    credentials = SignerCredentials(privateKey, listOf(leafCertificate, intermediate)),
+    options = PdfSignatureOptions(
+        reason = "Approval",
+        location = "Algiers",
+        visibleSignature = PdfVisibleSignature(stampPng, pageIndex = 0, x = 50f, y = 50f, width = 200f, height = 80f)
+    )
+)
+println(info.valid)          // التوقيع والبصمة صحيحان
+println(info.chainTrusted)   // null إن لم تُمرَّر جذور ثقة
+
+// من ملف مفتاح PKCS#12 (.p12/.pfx)
+val credentials = SignerCredentials.fromPkcs12(keystoreInputStream, password.toCharArray())
+
+val all = PdfSignatureVerifier.verifyAll(pdfBytes, trustedRoots = setOf(root))
+```
+
+- التوقيع غير مرئي ويُضاف كتحديث تزايدي (`adbe.pkcs7.detached`، CMS من BouncyCastle).
+- `reservedBytes` (افتراضي 16 KB) يحدد مساحة حقل `/Contents`.
+- `valid` يعني التحقق الرياضي فقط؛ الثقة في هوية الموقّع تتطلب جذور ثقة في `chainTrusted`.
+- `PdfVisibleSignature` يرسم توقيعاً مرئياً (صورة PNG/JPEG + مستطيل بنقاط PDF من أسفل يسار الصفحة).
+- `timestampSource = HttpTimestampSource("https://tsa.example/rfc3161")` يضيف طابعاً زمنياً RFC 3161 (PAdES-B-T)؛ التحقق طويل الأمد (LTV) غير منفذ بعد.
+- `PdfLtv.addValidationInfo(signedPdf, LtvMaterial(certificates, ocspResponses, crls))` يضيف قاموس DSS كتحديث تزايدي للتحقق طويل الأمد (PAdES-B-LT جزئياً) دون كسر التوقيع.
+
+## 10.4 الحدود الحالية للتوقيع طويل الأمد
+
+- لا يجلب OCSP/CRL تلقائياً؛ يجب تمرير المادة الجاهزة.
+- لا يكتب VRI (فهرس التحقق لكل توقيع) بعد.
+- لا يضيف طابع أرشيف (DocTimeStamp) المطلوب لـ PAdES-LTA.
+- `coversWholeDocument=false` يعني أن بايتات أُضيفت بعد التوقيع (تحديث تزايدي لاحق).
+- التوقيع يُغلق المستند بعد حفظ النسخة الموقعة؛ المصدر لا يُعدَّل.
+
+---
+
+## 10.2 التعرف الضوئي (OCR)
+
+```kotlin
+val engine = TesseractOcrEngine(context)            // ara+eng مضمّنان
+val result = engine.recognize(bitmap)                // أو recognizeSuspend(bitmap)
+println(result.text)
+result.lines.forEach { line -> println("${line.text} ${line.boundingBox} ${line.confidence}") }
+engine.close()
+```
+
+- `OcrEngine` واجهة عامة؛ `TesseractOcrEngine` تنفيذ افتراضي فوق Tesseract4Android.
+- أول استخدام ينسخ `ara.traineddata`/`eng.traineddata` من assets إلى `filesDir/tessdata` (يمكن تمرير مجلد آخر).
+- لغات إضافية: ضع `<lang>.traineddata` في المجلد ومرّر `listOf("fra")` مثلاً؛ رمز اللغة يُتحقق منه قبل قراءة الملفات.
+- المحرك ليس آمناً للخيوط؛ استخدم `recognizeSuspend` من coroutines.
+- التبعية تأتي من JitPack (`https://jitpack.io`)، ومستودعه مضاف في `settings.gradle.kts`.
+
+لإنشاء PDF قابل للبحث من صفحات ممسوحة:
+
+```kotlin
+val pages = OcrPdfWriter(context).makeSearchable(sourceUri, destinationUri)
+```
+
+الصفحات التي تحتوي طبقة نص تُنسخ كما هي، والصفحات الممسوحة تحصل على طبقة نص غير مرئية بخط Amiri المضمّن (عربي/لاتيني).
+
+للفهرسة التلقائية للصفحات الممسوحة (يبقي طبقة النص إن وجدت):
+
+```kotlin
+val repository = SearchRepository(dao, PdfBoxTextExtractor(context))
+var result = repository.indexDocument(documentId, uri)
+if (result.pagesWithText == 0) {
+    result = repository.indexDocument(documentId, uri, OcrTextExtractor(context))
+}
+```
+
+---
+
+## 10.3 التصدير (Export)
+
+```kotlin
+val exporter = DocumentExporter(context)
+
+exporter.exportText(source, textDestination)
+exporter.exportMarkdown(summary, markdownDestination)
+val height = exporter.exportPageImage(
+    document = document,
+    pageIndex = 0,
+    width = 1600,
+    destination = pngDestination
+)
+exporter.exportAnnotations(source, annotations, annotatedDestination)
+exporter.exportDocx(source, docxDestination, title = "Book") // Word قابل للتحرير
+```
+
+- كل الوجهات `Uri` (مستند SAF أو ملف عادي)، والمصدر لا يُعدَّل.
+- التحويل إلى Word محلي بالكامل (OOXML) بلا خدمات سحابية؛ ينتج فقرات نصية مع دعم عربي RTL وليس تخطيط الصفحة الأصلي.
+- صورة الصفحة تُرسم بـ PDFium ثم تُرمَّز PNG وتُحرَّر بعد الكتابة، ويُعاد الارتفاع بالبكسل.
+
+---
+
+## 11. العارض (Viewer)
+
+```kotlin
+val view = BilanPdfPageView(context)
+view.setDocument(document)          // المستند مملوك للمستدعي
+view.goToPage(3)
+view.setZoom(2f)
+view.setFitMode(PageFitMode.HEIGHT)
+view.setDisplayMode(PageDisplayMode.HORIZONTAL)
+view.setDoublePage(true)
+view.setSnapEnabled(true)
+view.setPageNightMode(true)
+view.setAnnotations(marksByPage)
+view.setTextRuns(page, runs)
+view.setSelectionMode(true)
+view.setSelectionMode(SelectionMode.MARKER)
+view.markerColor = 0xFFFFEB3B
+view.onHighlightAdded = { page, mark -> }
+view.onHighlightRemoved = { page, mark -> }
+val undone = view.undoLastHighlight()
+PdfTextClipboard.copy(context, selectedRuns)
+view.setRotation(90)                 // 0/90/180/270، عرض فقط
+
+view.onPageRendered = { page -> }
+view.onError = { error -> }
+view.onTextSelected = { page, runs -> }
+
+// عند الانتهاء
+view.release()
+document.close()
+```
+
+- `PageDisplayMode.VERTICAL/HORIZONTAL`.
+- `PageFitMode.WIDTH/HEIGHT`.
+- الصفحات تُرسم على خيط واحد، مع كاش LRU بميزانية `maxMemory/8`.
+- الصفحات المفتوحة في PDFium تبقى حتى إغلاق المستند.
+- `release()` لا تغلق المستند.
+
+---
+
+## 12. Compose
+
+```kotlin
+@Composable
+fun Reader(document: BilanPdfDocument) {
+    BilanPdfViewer(
+        document = document,
+        modifier = Modifier.fillMaxSize(),
+        page = 0,
+        zoom = 1f,
+        onPageRendered = { page -> },
+        onError = { error -> }
+    )
+}
+```
+
+الغلاف يدير `release()` عند الخروج من التركيب، لكنه لا يغلق المستند.
+
+للتحكم من خارج التركيب:
+
+```kotlin
+val state = rememberBilanPdfViewerState()
+
+BilanPdfViewer(document = document, state = state, page = 0)
+
+state.goToPage(3)            // الصفحة الحالية متاحة في state.currentPage
+state.setDisplayMode(PageDisplayMode.HORIZONTAL)
+state.setZoom(2f)
+state.setSnapEnabled(true)
+state.setAnnotations(marksByPage)
+```
+
+`BilanPdfViewerState` يقرأ `currentPage` و`pageCount` كحالة Compose، ويُهمل الأوامر قبل ربط العرض. يُستدعى من الخيط الرئيسي.
+
+لفتح المستند وإغلاقه تلقائياً مع دورة حياة التركيب:
+
+```kotlin
+val document = rememberBilanPdfDocument(engine, DocumentSource.ContentUri(uri))
+if (document != null) {
+    BilanPdfViewer(document = document, modifier = Modifier.fillMaxSize())
+}
+```
+
+يمكن أيضاً تمرير الخيارات بشكل تصريحي:
+
+```kotlin
+BilanPdfViewer(
+    document = document,
+    displayMode = PageDisplayMode.HORIZONTAL,
+    fitMode = PageFitMode.HEIGHT,
+    doublePage = false,
+    snapEnabled = true,
+    nightMode = true,
+    onLinkTapped = { page, link -> },
+    onTextSelected = { page, runs -> },
+)
+```
+
+---
+
+## 13. الخيوط والذاكرة
+
+- استخدم `Dispatchers.IO` لكل عمليات DAO/الملفات والاستخراج.
+- لا تستدعِ `runBlocking` على الخيط الرئيسي.
+- `RenderOptions.width × height × 4` بايت لكل صورة ARGB_8888.
+- العارض يقيّد أبعاد الصورة بميزانية الكاش ويحدّ نسبة الصفحة الشاذة.
+- في وضع الصفحتين تُستخدم ملاءمة العرض دائماً.
+- أغلق المستند والـ Bitmap والـ View عند انتهاء الاستخدام.
+
+---
+
+## 14. Java
+
+`bilanpdf-core` متزامن وجاهز من Java (`@JvmStatic`, `@JvmOverloads`, `AutoCloseable`).
+
+للوحدات ذات الـ `suspend` استخدم وحدة `bilanpdf-java` الجاهزة بدل كتابة جسر:
+
+```java
+PdfToolsJava tools = new PdfToolsJava(context); // استدعِه من خيط خلفي
+tools.merge(sources, destination);
+String text = tools.extractText(uri);
+int flattened = tools.flattenForm(uri, destinationUri);
+
+SearchJava search = new SearchJava(context, textDao);
+search.indexDocument(documentId, uri);
+List<SearchHit> hits = search.search("العلم", 20);
+
+PdfSignerJava signer = new PdfSignerJava();
+PdfSignatureInfo info = signer.sign(input, output, keystoreStream, password, new PdfSignatureOptions());
+
+new DocumentExporterJava(context).exportText(uri, destinationUri);
+```
+
+`PdfToolsJava` و`SearchJava` تغلفان كل العمليات بـ `runBlocking` وتعيدان قيماً قابلة للاستخدام مباشرة من Java.
+
+الوحدات الأخرى تستخدم `suspend`؛ من Java تحتاج جسراً. مثال عام باستخدام `runBlocking`:
+
+```java
+@FunctionalInterface
+interface Suspend0<T> {
+    Object invoke(kotlin.coroutines.Continuation<? super T> continuation);
+}
+
+static <T> T blocking(Suspend0<T> block) throws InterruptedException {
+    return kotlinx.coroutines.BuildersKt.runBlocking(
+        kotlin.coroutines.EmptyCoroutineContext.INSTANCE,
+        (scope, continuation) -> block.invoke(continuation)
+    );
+}
+
+AddDocumentResult added = blocking(cont -> library.addDocument(uri, null, cont));
+```
+
+لا تستخدم هذا الجسر على الخيط الرئيسي في Android.
+
+---
+
+## 15. الأخطاء
+
+| النوع | المصدر |
+|---|---|
+| `BilanPdfException` | الخطأ الأساسي |
+| `DocumentClosedException` | عملية بعد الإغلاق |
+| `PageIndexOutOfBoundsException` | فهرس صفحة غير صالح |
+| `UnsupportedDocumentSourceException` | مصدر لا يدعمه المحرك |
+| `DocumentPasswordException` | كلمة مرور ناقصة/خاطئة |
+
+`IllegalArgumentException` تخرج كما هي من `require` في بعض الوحدات (مثل `PdfTools`).
+
+---
+
+## 16. النشر
+
+```kotlin
+// في build.gradle.kts للوحدة
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.dokka)
+    id("bilanpdf.publishing")
+}
+```
+
+- `groupId = io.github.bilandesign`، `artifactId = project.name`.
+- `.\gradlew.bat publishToMavenLocal` ينشر الوحدات الأربع عشرة.
+- Maven Central يحتاج توقيع GPG وDokka javadoc وإصدار غير SNAPSHOT.
+
+---
+
+## 17. Flutter Plugin
+
+```dart
+final controller = BilanPdfController();
+
+BilanPdfView(
+  controller: controller,
+  assetPath: 'assets/arabic-test.pdf', // أو documentUri
+);
+
+controller.selections.listen((selection) { /* كلمات محددة + مستطيلاتها */ });
+controller.links.listen((uri) { /* رابط خارجي نُقر داخل الصفحة */ });
+controller.pageChanges.listen((page) { /* الصفحة الحالية */ });
+```
+
+- الضغط على رابط داخلي ينتقل تلقائياً إلى صفحة الوجهة ويُبلَّغ Dart عبر `pageChanges`.
+- الرابط الخارجي يصل كـ URI في `links`؛ فتح المتصفح مسؤولية التطبيق، ويُستحسن قصر المخططات على `http`/`https`/`mailto` كما يفعل `LinkPolicy` في تطبيق القارئ.
+- `pageChanges` تُطلق أيضاً عند التمرير وتحدد الصفحة بمنتصف إطار العرض.
+- معالجة المستند: `extractText()`، `compress()` (تعيد المسار وعدد الصور)، و`sign(keystorePath, password, reason)` (تعيد المسار وصلاحية التوقيع واسم الموقّع).
+- العرض: `setRotation(90)` لتدوير الصفحات (0/90/180/270).
+- المكتبة المستمرة عبر `BilanPdfLibrary`:
+
+```dart
+final added = await BilanPdfLibrary.add('content://.../book.pdf');
+final entries = await BilanPdfLibrary.list();
+await BilanPdfLibrary.setFavorite(entries.first.id, true);
+await BilanPdfLibrary.removeLocation(entries.first.locations.first.id);
+```
+
+- الأخطاء الأصلية تصل كـ `BilanPdfException` برمزها ورسالتها.
+- يلزم `publishToMavenLocal` لوحدات SDK قبل بناء مثال Flutter.

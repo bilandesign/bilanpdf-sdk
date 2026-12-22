@@ -1,0 +1,310 @@
+package com.bilandesgin.bilanpdf.signatures
+
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.math.BigInteger
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.cert.X509Certificate
+import java.util.Date
+
+class PdfSignatureTest {
+
+    private val provider = BouncyCastleProvider()
+
+    private class Identity(
+        val keyPair: KeyPair,
+        val certificate: X509Certificate
+    ) {
+        val credentials get() = SignerCredentials(keyPair.private, listOf(certificate))
+    }
+
+    private fun newIdentity(commonName: String, timeStamping: Boolean = false): Identity {
+        val generator = KeyPairGenerator.getInstance("RSA")
+        generator.initialize(2048)
+        val pair = generator.generateKeyPair()
+        val subject = X500Name("CN=$commonName, O=BilanPDF Test")
+        val now = System.currentTimeMillis()
+        val builder = JcaX509v3CertificateBuilder(
+            subject,
+            BigInteger.valueOf(now),
+            Date(now - 86_400_000L),
+            Date(now + 365L * 86_400_000L),
+            subject,
+            pair.public
+        )
+        if (timeStamping) {
+            builder.addExtension(
+                org.bouncycastle.asn1.x509.Extension.extendedKeyUsage,
+                true,
+                org.bouncycastle.asn1.x509.ExtendedKeyUsage(
+                    org.bouncycastle.asn1.x509.KeyPurposeId.id_kp_timeStamping
+                )
+            )
+        }
+        val signer = JcaContentSignerBuilder("SHA256withRSA")
+            .setProvider(provider)
+            .build(pair.private)
+        val certificate = JcaX509CertificateConverter()
+            .setProvider(provider)
+            .getCertificate(builder.build(signer))
+        return Identity(pair, certificate)
+    }
+
+    private fun samplePdf(): ByteArray {
+        val document = PDDocument()
+        try {
+            document.addPage(PDPage(PDRectangle.A4))
+            val out = ByteArrayOutputStream()
+            document.save(out)
+            return out.toByteArray()
+        } finally {
+            document.close()
+        }
+    }
+
+    private fun sign(pdf: ByteArray, identity: Identity, options: PdfSignatureOptions): ByteArray {
+        val out = ByteArrayOutputStream()
+        PdfSigner.sign(ByteArrayInputStream(pdf), out, identity.credentials, options)
+        return out.toByteArray()
+    }
+
+    @Test
+    fun `signs and verifies a detached CMS signature`() {
+        val identity = newIdentity("Bilan Tester")
+        val output = ByteArrayOutputStream()
+        val info = PdfSigner.sign(
+            ByteArrayInputStream(samplePdf()),
+            output,
+            identity.credentials,
+            PdfSignatureOptions(
+                name = "Bilan Tester",
+                reason = "Approval",
+                location = "Algiers"
+            )
+        )
+
+        assertTrue(info.valid)
+        assertTrue(info.signatureValid)
+        assertTrue(info.digestMatches)
+        assertTrue(info.coversWholeDocument)
+        assertEquals("Bilan Tester", info.signerName)
+        assertEquals("Approval", info.reason)
+        assertEquals("Algiers", info.location)
+        assertEquals("SHA-256", info.digestAlgorithm)
+        assertEquals("adbe.pkcs7.detached", info.subFilter)
+        assertNotNull(info.signingTime)
+        assertNull(info.chainTrusted)
+
+        val verified = PdfSignatureVerifier.verifyLast(output.toByteArray())
+        assertTrue(verified.valid)
+        assertEquals(info.signerSubject, verified.signerSubject)
+    }
+
+    @Test
+    fun `validates the certificate chain against supplied trust anchors`() {
+        val identity = newIdentity("Trusted Signer")
+        val signed = sign(samplePdf(), identity, PdfSignatureOptions())
+
+        val trusted = PdfSignatureVerifier.verifyLast(
+            signed,
+            trustedRoots = setOf(identity.certificate)
+        )
+        assertTrue(trusted.valid)
+        assertEquals(true, trusted.chainTrusted)
+
+        val other = newIdentity("Other Root")
+        val untrusted = PdfSignatureVerifier.verifyLast(
+            signed,
+            trustedRoots = setOf(other.certificate)
+        )
+        assertTrue(untrusted.valid)
+        assertEquals(false, untrusted.chainTrusted)
+    }
+
+    @Test
+    fun `detects a modified signed byte`() {
+        val identity = newIdentity("Tamper Test")
+        val signed = sign(samplePdf(), identity, PdfSignatureOptions())
+        assertTrue(PdfSignatureVerifier.verifyLast(signed).valid)
+
+        val tampered = signed.copyOf()
+        tampered[7] = if (tampered[7] == '4'.code.toByte()) '5'.code.toByte() else '4'.code.toByte()
+        val info = PdfSignatureVerifier.verifyLast(tampered)
+        assertFalse(info.valid)
+        assertFalse(info.digestMatches)
+    }
+
+    @Test
+    fun `reports appended bytes as outside the signed revision`() {
+        val identity = newIdentity("Incremental Test")
+        val signed = sign(samplePdf(), identity, PdfSignatureOptions())
+        val appended = signed + "\n% trailing change\n".toByteArray()
+
+        val info = PdfSignatureVerifier.verifyLast(appended)
+        assertTrue(info.valid)
+        assertFalse(info.coversWholeDocument)
+    }
+
+    @Test
+    fun `loads credentials from a PKCS12 keystore`() {
+        val identity = newIdentity("Keystore Signer")
+        val password = "secret".toCharArray()
+        val keystore = pkcs12(identity, password)
+
+        val credentials = SignerCredentials.fromPkcs12(ByteArrayInputStream(keystore), password)
+        assertEquals(identity.certificate, credentials.certificateChain.first())
+
+        val output = ByteArrayOutputStream()
+        val info = PdfSigner.sign(
+            ByteArrayInputStream(samplePdf()),
+            output,
+            credentials,
+            PdfSignatureOptions(reason = "From keystore")
+        )
+        assertTrue(info.valid)
+        assertEquals("Keystore Signer", info.signerName)
+    }
+
+    @Test(expected = PdfSignatureException::class)
+    fun `rejects a wrong PKCS12 password`() {
+        val identity = newIdentity("Keystore Signer")
+        val keystore = pkcs12(identity, "secret".toCharArray())
+        SignerCredentials.fromPkcs12(ByteArrayInputStream(keystore), "wrong".toCharArray())
+    }
+
+    @Test
+    fun `adds an RFC 3161 timestamp to the signature`() {
+        val identity = newIdentity("Timestamp Signer")
+        val tsa = newIdentity("Local TSA", timeStamping = true)
+
+        val digestProvider = org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder()
+            .build()
+        val tsaSigner = JcaContentSignerBuilder("SHA256withRSA").build(tsa.keyPair.private)
+        val signerInfoGenerator = org.bouncycastle.cms.jcajce.JcaSignerInfoGeneratorBuilder(
+            digestProvider
+        ).build(tsaSigner, tsa.certificate)
+        val certStore = org.bouncycastle.util.CollectionStore(
+            listOf(org.bouncycastle.cert.jcajce.JcaX509CertificateHolder(tsa.certificate))
+        )
+        val tokenGenerator = org.bouncycastle.tsp.TimeStampTokenGenerator(
+            signerInfoGenerator,
+            digestProvider.get(
+                org.bouncycastle.asn1.x509.AlgorithmIdentifier(
+                    org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_sha256
+                )
+            ),
+            org.bouncycastle.asn1.ASN1ObjectIdentifier("1.2.3.4.1")
+        )
+        tokenGenerator.addCertificates(certStore)
+        val responseGenerator =
+            org.bouncycastle.tsp.TimeStampResponseGenerator(
+                tokenGenerator,
+                org.bouncycastle.tsp.TSPAlgorithms.ALLOWED
+            )
+
+        var requests = 0
+        val source = TimestampSource { requestBytes ->
+            requests++
+            val request = org.bouncycastle.tsp.TimeStampRequest(requestBytes)
+            responseGenerator.generate(request, BigInteger.ONE, Date()).encoded
+        }
+
+        val output = ByteArrayOutputStream()
+        val info = PdfSigner.sign(
+            ByteArrayInputStream(samplePdf()),
+            output,
+            identity.credentials,
+            PdfSignatureOptions(timestampSource = source)
+        )
+
+        assertTrue(info.valid)
+        assertEquals(1, requests)
+
+        val signed = output.toByteArray()
+        val document = PDDocument.load(signed)
+        val rawContents = try {
+            document.signatureDictionaries.first().getContents(signed)
+        } finally {
+            document.close()
+        }
+        val trimmed = org.bouncycastle.asn1.ASN1InputStream(rawContents).readObject().encoded
+        val cms = org.bouncycastle.cms.CMSSignedData(trimmed)
+        val unsigned = cms.signerInfos.signers.first().unsignedAttributes
+        assertNotNull(unsigned)
+        val attribute = unsigned!!.get(
+            org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers.id_aa_signatureTimeStampToken
+        )
+        assertNotNull(attribute)
+        val token = org.bouncycastle.tsp.TimeStampToken(
+            org.bouncycastle.asn1.cms.ContentInfo.getInstance(attribute!!.attrValues.getObjectAt(0))
+        )
+        assertNotNull(token.timeStampInfo)
+    }
+
+    private fun pkcs12(identity: Identity, password: CharArray): ByteArray {
+        val store = java.security.KeyStore.getInstance("PKCS12")
+        store.load(null, null)
+        store.setKeyEntry("signer", identity.keyPair.private, password, arrayOf(identity.certificate))
+        return ByteArrayOutputStream().use { output ->
+            store.store(output, password)
+            output.toByteArray()
+        }
+    }
+
+    @Test
+    fun `embeds validation material in a DSS without breaking the signature`() {
+        val identity = newIdentity("LTV Signer")
+        val signed = sign(samplePdf(), identity, PdfSignatureOptions())
+
+        val enriched = PdfLtv.addValidationInfo(
+            signed,
+            LtvMaterial(
+                certificates = listOf(identity.certificate.encoded),
+                ocspResponses = listOf(byteArrayOf(1, 2, 3, 4))
+            )
+        )
+
+        assertTrue(enriched.size > signed.size)
+        assertTrue(PdfSignatureVerifier.verifyLast(enriched).valid)
+
+        PDDocument.load(enriched).use { document ->
+            val dss = document.documentCatalog.cosObject
+                .getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.getPDFName("DSS"))
+                as com.tom_roush.pdfbox.cos.COSDictionary
+            val certs = dss.getDictionaryObject(
+                com.tom_roush.pdfbox.cos.COSName.getPDFName("Certs")
+            ) as com.tom_roush.pdfbox.cos.COSArray
+            assertEquals(1, certs.size())
+            val ocsps = dss.getDictionaryObject(
+                com.tom_roush.pdfbox.cos.COSName.getPDFName("OCSPs")
+            ) as com.tom_roush.pdfbox.cos.COSArray
+            assertEquals(1, ocsps.size())
+        }
+    }
+
+    @Test
+    fun `empty LTV material returns the input unchanged`() {
+        val pdf = samplePdf()
+        assertTrue(PdfLtv.addValidationInfo(pdf, LtvMaterial()).contentEquals(pdf))
+    }
+
+    @Test(expected = PdfSignatureException::class)
+    fun `rejects documents without signatures`() {
+        PdfSignatureVerifier.verifyLast(samplePdf())
+    }
+}

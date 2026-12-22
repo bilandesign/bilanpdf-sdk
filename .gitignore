@@ -1,0 +1,45 @@
+# Gradle / Android
+.gradle/
+build/
+**/build/
+local.properties
+.kotlin/
+*.iml
+.idea/
+captures/
+
+# Rust
+native/**/target/
+
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+**/doc/api/
+*.flutter-plugins
+*.flutter-plugins-dependencies
+.flutter-plugins-dependencies
+
+# Secrets and local data
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.gpg
+release-key*.asc
+release-public*.asc
+signing-password.txt
+*.secrets
+release-secrets.properties
+*phrase de passe*
+*passphrase*
+*.secret
+*.token
+logs/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+*.log

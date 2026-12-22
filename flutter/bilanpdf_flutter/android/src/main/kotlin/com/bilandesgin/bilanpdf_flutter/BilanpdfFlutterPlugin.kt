@@ -1,0 +1,224 @@
+package com.bilandesgin.bilanpdf_flutter
+
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
+import com.bilandesgin.bilanpdf.storage.BilanPdfDatabase
+import com.bilandesgin.bilanpdf.storage.db.DocumentWithLocations
+import com.bilandesgin.bilanpdf.storage.repository.LibraryRepository
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import kotlinx.coroutines.runBlocking
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/**
+ * Registers the BilanPDF platform view, routes controller calls to the
+ * matching view instance, and exposes the persistent document library.
+ */
+class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+
+    private lateinit var channel: MethodChannel
+    private lateinit var engine: PdfiumEngine
+    private lateinit var appContext: Context
+    private val views = ConcurrentHashMap<Int, BilanPdfPlatformView>()
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var libraryExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+
+    // Only touched on libraryExecutor.
+    private var database: BilanPdfDatabase? = null
+    private var library: LibraryRepository? = null
+
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        appContext = binding.applicationContext
+        engine = PdfiumEngine(appContext)
+        if (libraryExecutor.isShutdown) {
+            libraryExecutor = Executors.newSingleThreadExecutor()
+        }
+        channel = MethodChannel(binding.binaryMessenger, CHANNEL)
+        channel.setMethodCallHandler(this)
+        binding.platformViewRegistry.registerViewFactory(
+            VIEW_TYPE,
+            BilanPdfViewFactory(
+                engine = engine,
+                views = views,
+                onSelection = { payload -> channel.invokeMethod("onTextSelected", payload) },
+                onLink = { payload -> channel.invokeMethod("onLink", payload) },
+                onPage = { payload -> channel.invokeMethod("onPageChanged", payload) }
+            )
+        )
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        channel.setMethodCallHandler(null)
+        views.clear()
+
+        // Serialized after any in-flight library call, then the executor drains.
+        if (!libraryExecutor.isShutdown) {
+            libraryExecutor.execute {
+                database?.close()
+                database = null
+                library = null
+            }
+            libraryExecutor.shutdown()
+        }
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (handleLibraryCall(call, result)) return
+
+        val viewId = call.argument<Int>("viewId")
+        if (viewId == null) {
+            result.error("bad_args", "viewId is required", null)
+            return
+        }
+
+        val view = views[viewId]
+        if (view == null) {
+            result.error("no_view", "Unknown view $viewId", null)
+            return
+        }
+
+        when (call.method) {
+            "open" -> view.open(
+                uri = call.argument("uri"),
+                asset = call.argument("asset"),
+                page = call.argument<Int>("page") ?: 0,
+                result = result
+            )
+            "goToPage" -> result.success(view.goToPage(call.argument("page") ?: 0))
+            "setZoom" ->
+                result.success(view.setZoom((call.argument<Double>("zoom") ?: 1.0).toFloat()))
+            "setDisplayMode" ->
+                result.success(view.setDisplayMode(call.argument("mode") ?: "vertical"))
+            "setFitMode" ->
+                result.success(view.setFitMode(call.argument("mode") ?: "width"))
+            "setDoublePage" ->
+                result.success(view.setDoublePage(call.argument("enabled") ?: false))
+            "setPageNightMode" ->
+                result.success(view.setPageNightMode(call.argument("enabled") ?: false))
+            "setSnapEnabled" ->
+                result.success(view.setSnapEnabled(call.argument("enabled") ?: false))
+            "setRotation" ->
+                result.success(view.setRotation(call.argument("degrees") ?: 0))
+            "pageCount" -> view.pageCount(result)
+            "tableOfContents" -> view.tableOfContents(result)
+            "setSelectionMode" ->
+                view.setSelectionMode(call.argument("enabled") ?: false, result)
+            "setAnnotations" -> {
+                val raw = (call.arguments as? Map<*, *>)?.get("annotations") as? List<*>
+                    ?: emptyList<Any>()
+                view.setAnnotations(raw, result)
+            }
+            "addAnnotation" -> view.addAnnotation(
+                page = call.argument("page") ?: 0,
+                color = call.argument("color") ?: 0xFFFFEB3B.toInt(),
+                rawRects = call.argument("rects") as? List<*> ?: emptyList<Any>(),
+                result = result
+            )
+            "clearAnnotations" -> view.clearAnnotations(result)
+            "search" -> view.search(call.argument("query") ?: "", result)
+            "formFields" -> view.formFields(result)
+            "fillForm" -> {
+                val values = (call.argument("values") as? Map<*, *>)
+                    ?.entries
+                    ?.associate { it.key.toString() to it.value.toString() }
+                    ?: emptyMap()
+                view.fillForm(values, result)
+            }
+            "extractText" -> view.extractText(result)
+            "compress" -> view.compress(
+                jpegQuality = call.argument("jpegQuality") ?: 75,
+                maxImageDimension = call.argument("maxImageDimension") ?: 1600,
+                result = result
+            )
+            "sign" -> view.sign(
+                keystorePath = call.argument("keystorePath") ?: "",
+                password = call.argument("password") ?: "",
+                reason = call.argument("reason"),
+                result = result
+            )
+            "close" -> result.success(view.close())
+            else -> result.notImplemented()
+        }
+    }
+
+    /** Handles app-wide library calls that do not belong to a view. */
+    private fun handleLibraryCall(call: MethodCall, result: MethodChannel.Result): Boolean {
+        when (call.method) {
+            "libraryAdd" -> runLibrary(result) {
+                val raw = call.argument<String>("uri") ?: error("uri is required")
+                val parsed = Uri.parse(raw)
+                val uri = if (parsed.scheme == null) Uri.fromFile(java.io.File(raw)) else parsed
+                runBlocking { library().addDocument(uri) }?.let {
+                    mapOf(
+                        "documentId" to it.documentId,
+                        "locationId" to it.locationId,
+                        "isNew" to it.isNew
+                    )
+                }
+            }
+            "libraryList" -> runLibrary(result) {
+                runBlocking { library().listDocuments() }.map { it.toMap() }
+            }
+            "libraryRemoveLocation" -> runLibrary(result) {
+                val id = call.argument<Int>("locationId")?.toLong() ?: error("locationId is required")
+                runBlocking { library().removeLocation(id) }
+            }
+            "librarySetFavorite" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                val favorite = call.argument<Boolean>("favorite") ?: false
+                runBlocking { library().setFavorite(id, favorite) }
+                null
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun runLibrary(result: MethodChannel.Result, block: () -> Any?) {
+        libraryExecutor.execute {
+            try {
+                val value = block()
+                mainHandler.post { result.success(value) }
+            } catch (t: Throwable) {
+                mainHandler.post { result.error("library_failed", t.message, null) }
+            }
+        }
+    }
+
+    private fun library(): LibraryRepository {
+        library?.let { return it }
+        val db = BilanPdfDatabase.build(appContext)
+        database = db
+        return LibraryRepository(db.libraryDao(), appContext.contentResolver)
+            .also { library = it }
+    }
+
+    private fun DocumentWithLocations.toMap(): Map<String, Any?> = mapOf(
+        "id" to document.id,
+        "title" to document.title,
+        "favorite" to document.isFavorite,
+        "pageCount" to document.pageCount,
+        "updatedAt" to document.updatedAt,
+        "locations" to locations.map {
+            mapOf(
+                "id" to it.id,
+                "uri" to it.uri,
+                "displayName" to it.displayName,
+                "sizeBytes" to it.sizeBytes,
+                "accessState" to it.accessState.name
+            )
+        }
+    )
+
+    companion object {
+        const val CHANNEL = "bilanpdf_flutter"
+        const val VIEW_TYPE = "bilanpdf_view"
+    }
+}

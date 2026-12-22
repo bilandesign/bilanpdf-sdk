@@ -1,0 +1,85 @@
+# Testing
+
+This page explains how to run the SDK tests and what each suite covers. The
+current pass/fail status by platform is in
+[docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md).
+
+## Environment
+
+- Windows, Linux or macOS with JDK 21
+- Android SDK Platform 37.1, Build-Tools 37+, `ANDROID_HOME` set
+- An emulator or device for instrumented tests
+  (`ANDROID_SERIAL` selects one when several are connected)
+- Flutter 3.50+ for the plugin tests (optional)
+- Rust + NDK for the native core tests (optional)
+
+## Android SDK
+
+```powershell
+# JVM tests (fast, no device)
+.\gradlew.bat testDebugUnitTest
+
+# Instrumented tests (emulator or device)
+.\gradlew.bat connectedDebugAndroidTest
+
+# Build the SDK
+.\gradlew.bat assembleDebug
+
+# 16 KB page-size check on a built AAR
+.\tools\native-check\check-16kb.ps1 -Aar sdk\bilanpdf-engine-pdfium\build\outputs\aar\bilanpdf-engine-pdfium-debug.aar
+```
+
+JVM tests cover pure logic (normalization, ranking, geometry, tile grids,
+bitmap sizing, PKCS#12 loading, DOCX generation, signature verification).
+Instrumented tests cover everything that needs Android: PDFium rendering,
+Room migrations, SAF, PDF tools, OCR, JNI parity, Compose, and form/signature
+flows.
+
+## Rust core (optional)
+
+```powershell
+ cd native\bilanpdf-text
+cargo test
+```
+
+With a device and the Android targets installed, the JNI parity test runs as
+part of `:sdk:bilanpdf-native:connectedDebugAndroidTest`:
+
+```powershell
+$env:ANDROID_NDK_HOME = "$env:LOCALAPPDATA\Android\Sdk\ndk\28.2.13676358"
+.\gradlew.bat :sdk:bilanpdf-native:connectedDebugAndroidTest
+```
+
+Without Rust/cargo-ndk the Gradle task is skipped and the parity test reports
+as skipped (`Assume`), never as failed.
+
+## Flutter plugin
+
+```powershell
+cd flutter\bilanpdf_flutter
+flutter pub get
+flutter analyze
+flutter test
+```
+
+The Dart tests use a mocked method channel; the example APK build verifies the
+native Android code:
+
+```powershell
+cd flutter\bilanpdf_flutter\example
+flutter build apk --debug
+```
+
+## iOS and Web
+
+There is no iOS or Web test yet (see
+[docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)). If you have a Mac, Web
+browser or real device, please run the platform tests and share the results in
+an issue using the *Platform test report* template.
+
+## Emulator tips
+
+- Boot timeouts are common on slow machines; CI uses a 1200 s boot timeout.
+- Keep enough free disk space: the emulator data partition needs several GB.
+- Prefer `filesDir` over `cacheDir` in tests; the system may clear cache while
+  tests run.

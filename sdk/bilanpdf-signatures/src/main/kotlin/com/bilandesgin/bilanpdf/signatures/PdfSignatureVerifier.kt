@@ -1,0 +1,325 @@
+package com.bilandesgin.bilanpdf.signatures
+
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
+import org.bouncycastle.asn1.ASN1OctetString
+import org.bouncycastle.asn1.cms.AttributeTable
+import org.bouncycastle.asn1.cms.Time
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
+import org.bouncycastle.cert.X509CertificateHolder
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cms.CMSSignedData
+import org.bouncycastle.cms.SignerInformation
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.cert.CertPathValidator
+import java.security.cert.CertificateFactory
+import java.security.cert.PKIXParameters
+import java.security.cert.TrustAnchor
+import java.security.cert.X509Certificate
+import java.util.Date
+
+/**
+ * Result of checking one signature dictionary in a PDF.
+ *
+ * [valid] is true only when the CMS signature verifies and its signed message
+ * digest matches the bytes covered by `/ByteRange`. It does not imply trust in
+ * the signer's identity; see [chainTrusted].
+ */
+data class PdfSignatureInfo(
+    val signerName: String?,
+    val signerSubject: String?,
+    val signerIssuer: String?,
+    val signingTime: Date?,
+    val reason: String?,
+    val location: String?,
+    val contactInfo: String?,
+    val subFilter: String?,
+    val digestAlgorithm: String?,
+    val signatureAlgorithmOid: String?,
+    val coversWholeDocument: Boolean,
+    val signatureValid: Boolean,
+    val digestMatches: Boolean,
+    val chainTrusted: Boolean?
+) {
+    val valid: Boolean get() = signatureValid && digestMatches
+}
+
+/**
+ * Verifies cryptographic signatures embedded in a PDF.
+ *
+ * Pass [trustedRoots] to validate the certificate chain with PKIX; without
+ * roots, [PdfSignatureInfo.chainTrusted] is `null` (not evaluated).
+ */
+object PdfSignatureVerifier {
+
+    @JvmOverloads
+    @JvmStatic
+    fun verifyAll(
+        pdf: ByteArray,
+        trustedRoots: Set<X509Certificate> = emptySet()
+    ): List<PdfSignatureInfo> {
+        try {
+            PDDocument.load(pdf).use { document ->
+                val dictionaries = document.signatureDictionaries
+                return dictionaries.map { info(it, pdf, trustedRoots) }
+            }
+        } catch (e: PdfSignatureException) {
+            throw e
+        } catch (t: Throwable) {
+            throw PdfSignatureException(
+                "Failed to verify PDF signatures: ${t.message ?: t.javaClass.simpleName}",
+                t
+            )
+        }
+    }
+
+    @JvmOverloads
+    @JvmStatic
+    fun verifyLast(
+        pdf: ByteArray,
+        trustedRoots: Set<X509Certificate> = emptySet()
+    ): PdfSignatureInfo =
+        verifyAll(pdf, trustedRoots).lastOrNull()
+            ?: throw PdfSignatureException("The PDF has no signatures")
+
+    private fun info(
+        signature: PDSignature,
+        pdf: ByteArray,
+        trustedRoots: Set<X509Certificate>
+    ): PdfSignatureInfo {
+        val range = signature.byteRange
+        if (range == null || range.size != 4 ||
+            range[0] != 0 || range[1] < 0 || range[2] < 0 || range[3] < 0 ||
+            range[1].toLong() > range[2].toLong() ||
+            range[2].toLong() + range[3].toLong() > pdf.size.toLong()
+        ) {
+            throw PdfSignatureException("Invalid signature byte range")
+        }
+
+        val signedContent = signature.getSignedContent(pdf)
+        val rawContents = signature.getContents(pdf)
+        val contents = if (rawContents.isEmpty()) {
+            throw PdfSignatureException("Signature has empty contents")
+        } else {
+            rawContents.copyOf(derLength(rawContents))
+        }
+
+        val cms = try {
+            CMSSignedData(contents)
+        } catch (t: Throwable) {
+            throw PdfSignatureException("Signature contents are not valid CMS", t)
+        }
+
+        val provider = BouncyCastleProvider()
+        val holders = cms.certificates.getMatches(null).mapNotNull {
+            it as? X509CertificateHolder
+        }
+        val converter = JcaX509CertificateConverter().setProvider(provider)
+        val allCertificates = holders.mapNotNull {
+            try {
+                converter.getCertificate(it)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        val signers = cms.signerInfos.signers.toList()
+        var allSignaturesValid = signers.isNotEmpty()
+        var allDigestsMatch = signers.isNotEmpty()
+        var primaryCertificate: X509Certificate? = null
+        var digestAlgorithm: String? = null
+        var signatureAlgorithmOid: String? = null
+        var attributeTime: Date? = null
+
+        for (signer in signers) {
+            val holder = holders.firstOrNull {
+                it.issuer == signer.sid.issuer && it.serialNumber == signer.sid.serialNumber
+            }
+            val certificate = holder?.let {
+                try {
+                    converter.getCertificate(it)
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+            if (primaryCertificate == null) {
+                primaryCertificate = certificate
+                digestAlgorithm = digestName(signer.digestAlgOID)
+                signatureAlgorithmOid = signer.encryptionAlgOID
+            }
+
+            val signatureOk = certificate != null &&
+                verifySignature(signer, certificate, signedContent, provider)
+            allSignaturesValid = allSignaturesValid && signatureOk
+
+            val digestOk = verifyDigest(signer, signedContent, provider)
+            allDigestsMatch = allDigestsMatch && digestOk
+
+            if (attributeTime == null) {
+                attributeTime = signingTime(signer)
+            }
+        }
+
+        val leaf = primaryCertificate ?: allCertificates.firstOrNull()
+        val coversWholeDocument =
+            range[0] == 0 && range[2].toLong() + range[3].toLong() == pdf.size.toLong()
+        val chainTrusted = if (trustedRoots.isEmpty() || leaf == null) {
+            null
+        } else {
+            chainTrusted(leaf, allCertificates, trustedRoots)
+        }
+
+        return PdfSignatureInfo(
+            signerName = leaf?.let { commonName(it.subjectX500Principal.name) },
+            signerSubject = leaf?.subjectX500Principal?.name,
+            signerIssuer = leaf?.issuerX500Principal?.name,
+            signingTime = attributeTime ?: signature.signDate?.time,
+            reason = signature.reason,
+            location = signature.location,
+            contactInfo = signature.contactInfo,
+            subFilter = signature.subFilter,
+            digestAlgorithm = digestAlgorithm,
+            signatureAlgorithmOid = signatureAlgorithmOid,
+            coversWholeDocument = coversWholeDocument,
+            signatureValid = allSignaturesValid,
+            digestMatches = allDigestsMatch,
+            chainTrusted = chainTrusted
+        )
+    }
+
+    private fun verifySignature(
+        signer: SignerInformation,
+        certificate: X509Certificate,
+        signedContent: ByteArray,
+        provider: BouncyCastleProvider
+    ): Boolean {
+        val digest = digestName(signer.digestAlgOID) ?: return false
+        val algorithm = signatureAlgorithm(signer.encryptionAlgOID, digest) ?: return false
+        val data = signer.encodedSignedAttributes ?: signedContent
+        return try {
+            val verifier = Signature.getInstance(algorithm, provider)
+            verifier.initVerify(certificate.publicKey)
+            verifier.update(data)
+            verifier.verify(signer.signature)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun signatureAlgorithm(oid: String?, digest: String): String? {
+        val bareDigest = digest.replace("-", "")
+        return when (oid) {
+            "1.2.840.113549.1.1.1" -> "${bareDigest}withRSA"
+            "1.2.840.113549.1.1.4" -> "MD5withRSA"
+            "1.2.840.113549.1.1.5" -> "SHA1withRSA"
+            "1.2.840.113549.1.1.11" -> "SHA256withRSA"
+            "1.2.840.113549.1.1.12" -> "SHA384withRSA"
+            "1.2.840.113549.1.1.13" -> "SHA512withRSA"
+            "1.2.840.10040.4.1" -> "${bareDigest}withDSA"
+            "1.2.840.10045.2.1" -> "${bareDigest}withECDSA"
+            "1.2.840.10045.4.1" -> "SHA1withECDSA"
+            "1.2.840.10045.4.3.2" -> "SHA256withECDSA"
+            "1.2.840.10045.4.3.3" -> "SHA384withECDSA"
+            "1.2.840.10045.4.3.4" -> "SHA512withECDSA"
+            "1.3.101.112" -> "Ed25519"
+            "1.3.101.113" -> "Ed448"
+            else -> null
+        }
+    }
+
+    private fun verifyDigest(
+        signer: SignerInformation,
+        signedContent: ByteArray,
+        provider: BouncyCastleProvider
+    ): Boolean {
+        val attributes: AttributeTable = signer.signedAttributes ?: return false
+        val attribute = attributes.get(PKCSObjectIdentifiers.pkcs_9_at_messageDigest)
+            ?: return false
+        val expected = attribute.attrValues.getObjectAt(0) as? ASN1OctetString ?: return false
+        val algorithm = digestName(signer.digestAlgOID) ?: return false
+        return try {
+            val actual = MessageDigest.getInstance(algorithm, provider).digest(signedContent)
+            expected.octets.contentEquals(actual)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun signingTime(signer: SignerInformation): Date? {
+        val attributes = signer.signedAttributes ?: return null
+        val attribute = attributes.get(PKCSObjectIdentifiers.pkcs_9_at_signingTime) ?: return null
+        val value = attribute.attrValues.getObjectAt(0) ?: return null
+        return try {
+            Time.getInstance(value).date
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun digestName(oid: String?): String? = when (oid) {
+        "2.16.840.1.101.3.4.2.1" -> "SHA-256"
+        "2.16.840.1.101.3.4.2.2" -> "SHA-384"
+        "2.16.840.1.101.3.4.2.3" -> "SHA-512"
+        "2.16.840.1.101.3.4.2.4" -> "SHA-224"
+        "1.3.14.3.2.26" -> "SHA-1"
+        else -> null
+    }
+
+    private fun chainTrusted(
+        leaf: X509Certificate,
+        allCertificates: List<X509Certificate>,
+        trustedRoots: Set<X509Certificate>
+    ): Boolean {
+        if (leaf in trustedRoots && leaf.subjectX500Principal == leaf.issuerX500Principal) {
+            return true
+        }
+        val ordered = mutableListOf(leaf)
+        val remaining = allCertificates.filter { it != leaf }.toMutableList()
+        while (ordered.size < 12) {
+            val last = ordered.last()
+            if (last.subjectX500Principal == last.issuerX500Principal) break
+            val issuer = remaining.firstOrNull {
+                it.subjectX500Principal == last.issuerX500Principal
+            } ?: break
+            ordered.add(issuer)
+            remaining.remove(issuer)
+        }
+        return try {
+            val path = CertificateFactory.getInstance("X.509").generateCertPath(ordered)
+            val anchors = trustedRoots.map { TrustAnchor(it, null) }.toSet()
+            val params = PKIXParameters(anchors).apply { isRevocationEnabled = false }
+            CertPathValidator.getInstance("PKIX").validate(path, params)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun commonName(distinguishedName: String): String? =
+        distinguishedName.split(',')
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("CN=", ignoreCase = true) }
+            ?.substring(3)
+            ?.takeIf { it.isNotBlank() }
+            ?: distinguishedName
+
+    /**
+     * Reads the outer ASN.1 SEQUENCE length so the zero padding reserved in
+     * `/Contents` is not fed to the CMS parser.
+     */
+    private fun derLength(bytes: ByteArray): Int {
+        if (bytes.size < 2 || bytes[0] != 0x30.toByte()) return bytes.size
+        val first = bytes[1].toInt() and 0xFF
+        if (first < 0x80) return (2 + first).coerceAtMost(bytes.size)
+        val count = first and 0x7F
+        if (count == 0 || count > 4 || bytes.size < 2 + count) return bytes.size
+        var length = 0L
+        for (i in 0 until count) {
+            length = (length shl 8) or (bytes[2 + i].toLong() and 0xFF)
+        }
+        val total = 2L + count + length
+        return if (total in 2..bytes.size.toLong()) total.toInt() else bytes.size
+    }
+}

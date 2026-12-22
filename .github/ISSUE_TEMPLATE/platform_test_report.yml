@@ -1,0 +1,59 @@
+name: Platform test report
+description: Share the result of running BilanPDF on a device, iOS or Web
+labels: [platform-test]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! We cannot test every device, and iOS/Web are unverified.
+        Please include enough detail to reproduce the result.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android phone
+        - Android tablet / foldable
+        - Flutter (Android)
+        - Flutter (iOS)
+        - iOS (Swift)
+        - Web (browser)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS
+      placeholder: Pixel 9a, Android 16 / iPhone 15, iOS 18.2 / Chrome 130 on Windows
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BilanPDF version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options: [Works, Works with issues, Does not build, Crashes, Not tested yet]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you run?
+      placeholder: flutter build apk --debug, the example, a specific test class...
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or log
+      render: shell
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes, fixes or patches

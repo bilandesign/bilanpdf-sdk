@@ -1,0 +1,1079 @@
+package com.bilandesgin.bilanpdf.tools
+
+import android.content.ContentResolver
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import com.bilandesgin.bilanpdf.BilanPdfException
+import com.bilandesgin.bilanpdf.PageIndexOutOfBoundsException
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.cos.COSBase
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.PDResources
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceEntry
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDComboBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDListBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDRadioButton
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDChoice
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
+import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.util.Matrix
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.util.Collections
+import java.util.IdentityHashMap
+
+/**
+ * Document processing operations built on PDFBox-Android.
+ *
+ * Every operation reads the source, writes a NEW document to [destination],
+ * and never modifies the originals. Page indices are 0-based.
+ */
+class PdfTools(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val contentResolver: ContentResolver = appContext.contentResolver
+
+    init {
+        PDFBoxResourceLoader.init(appContext)
+    }
+
+    /** Concatenates [sources] in order into one document. */
+    suspend fun merge(sources: List<Uri>, destination: Uri) = operation {
+        require(sources.isNotEmpty()) { "sources must not be empty" }
+
+        PDDocument().use { output ->
+            for (source in sources) {
+                load(source).use { input ->
+                    for (page in input.pages) {
+                        output.importPage(page)
+                    }
+                }
+            }
+            write(output, destination)
+        }
+    }
+
+    /**
+     * Copies [pages] (in the given order) from [source] into a new document.
+     * Duplicates and reordering are allowed.
+     */
+    suspend fun extractPages(source: Uri, pages: List<Int>, destination: Uri) = operation {
+        require(pages.isNotEmpty()) { "pages must not be empty" }
+
+        load(source).use { input ->
+            PDDocument().use { output ->
+                for (index in pages) {
+                    input.requirePage(index)
+                    output.importPage(input.pages[index])
+                }
+                write(output, destination)
+            }
+        }
+    }
+
+    /** Removes [pages] from [source] and writes the rest to [destination]. */
+    suspend fun removePages(source: Uri, pages: List<Int>, destination: Uri) = operation {
+        require(pages.isNotEmpty()) { "pages must not be empty" }
+
+        load(source).use { document ->
+            val unique = pages.distinct()
+            unique.forEach { document.requirePage(it) }
+
+            for (index in unique.sortedDescending()) {
+                document.pages.remove(index)
+            }
+
+            write(document, destination)
+        }
+    }
+
+    /**
+     * Writes the pages of [source] following [order]. Every index must be valid;
+     * [order] may drop pages by omitting them.
+     */
+    suspend fun reorderPages(source: Uri, order: List<Int>, destination: Uri) = operation {
+        require(order.isNotEmpty()) { "order must not be empty" }
+
+        load(source).use { input ->
+            PDDocument().use { output ->
+                for (index in order) {
+                    input.requirePage(index)
+                    output.importPage(input.pages[index])
+                }
+                write(output, destination)
+            }
+        }
+    }
+
+    /**
+     * Inserts every page of [other] into [source] at [atIndex] (0..page count)
+     * and writes the result to [destination].
+     */
+    suspend fun insertPages(
+        source: Uri,
+        other: Uri,
+        atIndex: Int,
+        destination: Uri
+    ) = operation {
+        load(source).use { input ->
+            val count = input.numberOfPages
+            require(atIndex in 0..count) { "atIndex must be in 0..$count" }
+
+            load(other).use { inserted ->
+                PDDocument().use { output ->
+                    for (index in 0 until atIndex) {
+                        output.importPage(input.pages[index])
+                    }
+                    for (page in inserted.pages) {
+                        output.importPage(page)
+                    }
+                    for (index in atIndex until count) {
+                        output.importPage(input.pages[index])
+                    }
+                    write(output, destination)
+                }
+            }
+        }
+    }
+
+    /**
+     * Shrinks the crop box of [pages] by margins expressed as fractions of the
+     * page (0..1). A margin of 0.1 on the left removes 10% of the width.
+     */
+    suspend fun cropPages(
+        source: Uri,
+        pages: List<Int>,
+        margins: PdfCropMargins,
+        destination: Uri
+    ) = operation {
+        require(pages.isNotEmpty()) { "pages must not be empty" }
+        require(
+            margins.left + margins.right < 1f && margins.top + margins.bottom < 1f
+        ) { "margins must leave a non-empty area" }
+        require(
+            margins.left >= 0f && margins.right >= 0f &&
+                margins.top >= 0f && margins.bottom >= 0f
+        ) { "margins must not be negative" }
+
+        load(source).use { document ->
+            for (index in pages.distinct()) {
+                document.requirePage(index)
+                val page = document.pages[index]
+                val box = page.cropBox
+                val left = box.lowerLeftX + margins.left * box.width
+                val right = box.upperRightX - margins.right * box.width
+                val bottom = box.lowerLeftY + margins.bottom * box.height
+                val top = box.upperRightY - margins.top * box.height
+                page.cropBox = PDRectangle(
+                    left,
+                    bottom,
+                    (right - left).coerceAtLeast(1f),
+                    (top - bottom).coerceAtLeast(1f)
+                )
+            }
+            write(document, destination)
+        }
+    }
+
+    /** Updates the document information dictionary; null values are left as-is. */
+    suspend fun setMetadata(
+        source: Uri,
+        destination: Uri,
+        title: String? = null,
+        author: String? = null,
+        subject: String? = null,
+        keywords: String? = null,
+        creator: String? = null,
+        producer: String? = null
+    ) = operation {
+        load(source).use { document ->
+            val info = document.documentInformation
+            title?.let { info.title = it }
+            author?.let { info.author = it }
+            subject?.let { info.subject = it }
+            keywords?.let { info.keywords = it }
+            creator?.let { info.creator = it }
+            producer?.let { info.producer = it }
+            write(document, destination)
+        }
+    }
+
+    /** Rotates [pages] by [rotation] degrees (a multiple of 90). */
+    suspend fun rotatePages(
+        source: Uri,
+        pages: List<Int>,
+        rotation: Int,
+        destination: Uri
+    ) = operation {
+        require(rotation % 90 == 0) { "rotation must be a multiple of 90" }
+
+        load(source).use { document ->
+            for (index in pages) {
+                document.requirePage(index)
+                val page = document.pages[index]
+                page.rotation = (((page.rotation + rotation) % 360) + 360) % 360
+            }
+            write(document, destination)
+        }
+    }
+
+    /**
+     * Adds "n / total" at the bottom center of every page.
+     *
+     * @param startAt number used for the first page.
+     */
+    suspend fun addPageNumbers(
+        source: Uri,
+        destination: Uri,
+        startAt: Int = 1,
+        fontSize: Float = 10f
+    ) = operation {
+        require(startAt >= 0) { "startAt must be >= 0" }
+        require(fontSize > 0f) { "fontSize must be positive" }
+
+        load(source).use { document ->
+            val total = document.numberOfPages
+            for (index in 0 until total) {
+                val page = document.pages[index]
+                val box = page.cropBox ?: page.mediaBox
+                val label = "${startAt + index} / $total"
+
+                PDPageContentStream(
+                    document, page, PDPageContentStream.AppendMode.APPEND, true, true
+                ).use { stream ->
+                    stream.beginText()
+                    stream.setFont(PDType1Font.HELVETICA, fontSize)
+                    val textWidth = PDType1Font.HELVETICA.getStringWidth(label) / 1000f * fontSize
+                    stream.newLineAtOffset(
+                        box.lowerLeftX + (box.width - textWidth) / 2f,
+                        box.lowerLeftY + 12f
+                    )
+                    stream.showText(label)
+                    stream.endText()
+                }
+            }
+            write(document, destination)
+        }
+    }
+
+    /**
+     * Draws rotated gray [text] over every page.
+     *
+     * Uses the standard Helvetica font, so the text must be Latin/digits.
+     */
+    suspend fun addWatermark(
+        source: Uri,
+        destination: Uri,
+        text: String,
+        fontSize: Float = 48f
+    ) = operation {
+        require(text.isNotBlank()) { "text must not be blank" }
+        require(text.all { it.code <= 0xFF }) {
+            "Watermark text must fit the built-in Helvetica font (Latin-1); Arabic needs an embedded TTF"
+        }
+        require(fontSize > 0f) { "fontSize must be positive" }
+
+        load(source).use { document ->
+            for (index in 0 until document.numberOfPages) {
+                val page = document.pages[index]
+                val box = page.cropBox ?: page.mediaBox
+
+                PDPageContentStream(
+                    document, page, PDPageContentStream.AppendMode.APPEND, true, true
+                ).use { stream ->
+                    stream.saveGraphicsState()
+                    stream.setNonStrokingColor(0.72f, 0.72f, 0.72f)
+                    stream.beginText()
+                    stream.setFont(PDType1Font.HELVETICA_BOLD, fontSize)
+                    stream.setTextMatrix(
+                        Matrix.getRotateInstance(
+                            Math.toRadians(45.0),
+                            box.width / 4f,
+                            box.height / 3f
+                        )
+                    )
+                    stream.showText(text)
+                    stream.endText()
+                    stream.restoreGraphicsState()
+                }
+            }
+            write(document, destination)
+        }
+    }
+
+    /**
+     * Saves an encrypted copy that requires [password] to open.
+     *
+     * Uses the same value for user and owner passwords and 128-bit encryption.
+     */
+    suspend fun protectWithPassword(
+        source: Uri,
+        destination: Uri,
+        password: String
+    ) = operation {
+        require(password.isNotEmpty()) { "password must not be empty" }
+
+        load(source).use { document ->
+            val policy = StandardProtectionPolicy(
+                password,
+                password,
+                AccessPermission()
+            )
+            policy.encryptionKeyLength = 128
+            document.protect(policy)
+            write(document, destination)
+        }
+    }
+
+    /** Creates a PDF whose pages match the given images, in order. */
+    suspend fun imagesToPdf(images: List<Uri>, destination: Uri) = operation {
+        require(images.isNotEmpty()) { "images must not be empty" }
+
+        PDDocument().use { document ->
+            for (imageUri in images) {
+                val bitmap = decodeImage(imageUri)
+
+                val bytes = try {
+                    ByteArrayOutputStream().use { output ->
+                        if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                            throw BilanPdfException("Cannot encode image: $imageUri")
+                        }
+                        output.toByteArray()
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+
+                val image = PDImageXObject.createFromByteArray(document, bytes, "image")
+                val page = PDPage(PDRectangle(image.width.toFloat(), image.height.toFloat()))
+                document.addPage(page)
+
+                PDPageContentStream(document, page).use { stream ->
+                    stream.drawImage(
+                        image,
+                        0f,
+                        0f,
+                        image.width.toFloat(),
+                        image.height.toFloat()
+                    )
+                }
+            }
+            write(document, destination)
+        }
+    }
+
+    /**
+     * Draws [image] over one page of [source] and writes a new document.
+     *
+     * The placement is relative to the unrotated crop box; on rotated pages the
+     * stamp rotates with the page content.
+     */
+    suspend fun stampImage(
+        source: Uri,
+        image: Uri,
+        placement: PdfStampPlacement,
+        destination: Uri
+    ) = operation {
+        load(source).use { document ->
+            document.requirePage(placement.pageIndex)
+            val page = document.pages[placement.pageIndex]
+            val box = page.cropBox ?: page.mediaBox
+
+            val bitmap = contentResolver.openInputStream(image).use { input ->
+                if (input == null) null else BitmapFactory.decodeStream(input)
+            } ?: throw BilanPdfException("Cannot decode image: $image")
+
+            val bytes = try {
+                ByteArrayOutputStream().use { output ->
+                    if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                        throw BilanPdfException("Cannot encode image: $image")
+                    }
+                    output.toByteArray()
+                }
+            } finally {
+                bitmap.recycle()
+            }
+
+            val stamp = PDImageXObject.createFromByteArray(document, bytes, "stamp")
+            val x = box.lowerLeftX + placement.left * box.width
+            val width = placement.width * box.width
+            val height = placement.height * box.height
+            val y = box.lowerLeftY + (1f - placement.top - placement.height) * box.height
+
+            PDPageContentStream(
+                document,
+                page,
+                PDPageContentStream.AppendMode.APPEND,
+                true,
+                true
+            ).use { stream ->
+                stream.drawImage(stamp, x, y, width, height)
+            }
+
+            write(document, destination)
+        }
+    }
+
+    /** Extracts the text layer of [source]. */
+    suspend fun extractText(source: Uri): String = operation {
+        load(source).use { document -> PDFTextStripper().getText(document) }
+    }
+
+    /**
+     * Saves a decrypted copy of [source] using [password] for its current
+     * protection. The original file is not modified.
+     */
+    suspend fun removePassword(source: Uri, password: String, destination: Uri) = operation {
+        require(password.isNotEmpty()) { "password must not be empty" }
+
+        load(source, password).use { document ->
+            document.setAllSecurityToBeRemoved(true)
+            write(document, destination)
+        }
+    }
+
+    /** Lists the fillable AcroForm fields, in document order. */
+    suspend fun formFields(source: Uri): List<PdfFormField> = operation {
+        load(source).use { document ->
+            val form = document.documentCatalog.acroForm ?: return@use emptyList()
+
+            form.fieldTree.mapNotNull { field ->
+                val name = field.fullyQualifiedName ?: return@mapNotNull null
+                when (field) {
+                    is PDTextField -> PdfFormField(
+                        name = name,
+                        kind = PdfFormFieldKind.TEXT,
+                        value = field.value
+                    )
+                    is PDCheckBox -> PdfFormField(
+                        name = name,
+                        kind = PdfFormFieldKind.CHECKBOX,
+                        value = if (field.isChecked) field.onValue else "off",
+                        options = listOf("off", field.onValue)
+                    )
+                    is PDRadioButton -> PdfFormField(
+                        name = name,
+                        kind = PdfFormFieldKind.RADIO,
+                        value = field.value,
+                        options = field.onValues.toList()
+                    )
+                    is PDChoice -> PdfFormField(
+                        name = name,
+                        kind = PdfFormFieldKind.CHOICE,
+                        value = field.valueAsString,
+                        options = field.options
+                    )
+                    else -> PdfFormField(
+                        name = name,
+                        kind = PdfFormFieldKind.OTHER,
+                        value = field.valueAsString
+                    )
+                }
+            }.toList()
+        }
+    }
+
+    /**
+     * Writes [values] into a copy of [source]. Field names must come from
+     * [formFields]; unknown names are ignored.
+     */
+    suspend fun fillForm(
+        source: Uri,
+        values: Map<String, String>,
+        destination: Uri
+    ) = operation {
+        load(source).use { document ->
+            val form = document.documentCatalog.acroForm
+                ?: throw BilanPdfException("The document has no form")
+
+            for ((name, value) in values) {
+                val field = form.getField(name) ?: continue
+                if (field is PDCheckBox) {
+                    if (value == "on" || value == field.onValue) field.check() else field.unCheck()
+                } else {
+                    field.setValue(value)
+                }
+            }
+
+            try {
+                form.refreshAppearances()
+            } catch (_: Exception) {
+                // The field values stay valid even if an appearance cannot be built.
+            }
+            write(document, destination)
+        }
+    }
+
+    /**
+     * Extracts every embedded image of [source].
+     *
+     * [destination] is called once per image with its [PdfImageSlot]; returning
+     * `null` skips it. Images are re-encoded as JPEG (or PNG when they carry
+     * transparency) and written to the returned URI.
+     *
+     * @return the images that were written.
+     */
+    suspend fun extractImages(
+        source: Uri,
+        destination: (PdfImageSlot) -> Uri?
+    ): List<PdfExtractedImage> = operation {
+        load(source).use { document ->
+            val extracted = mutableListOf<PdfExtractedImage>()
+            var imageIndex = 0
+
+            for (pageIndex in 0 until document.numberOfPages) {
+                val resources = document.pages[pageIndex].resources ?: continue
+                for (name in resources.xObjectNames) {
+                    val xobject = try {
+                        resources.getXObject(name)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (xobject !is PDImageXObject) continue
+
+                    val format = if (xobject.suffix == "jpg" || xobject.suffix == "jpeg") {
+                        PdfImageFormat.JPEG
+                    } else {
+                        PdfImageFormat.PNG
+                    }
+                    val slot = PdfImageSlot(
+                        pageIndex = pageIndex,
+                        imageIndex = imageIndex++,
+                        name = name.name,
+                        width = xobject.width,
+                        height = xobject.height,
+                        format = format
+                    )
+                    val target = destination(slot) ?: continue
+                    val bitmap = xobject.image
+                        ?: throw BilanPdfException("Cannot decode image ${slot.name} on page $pageIndex")
+
+                    val hasAlpha = bitmap.hasAlpha()
+                    try {
+                        val compressionFormat = if (hasAlpha) {
+                            Bitmap.CompressFormat.PNG
+                        } else {
+                            Bitmap.CompressFormat.JPEG
+                        }
+                        contentResolver.openOutputStream(target, "w")?.use { output ->
+                            if (!bitmap.compress(compressionFormat, JPEG_QUALITY, output)) {
+                                throw BilanPdfException("Cannot encode image ${slot.name} to $target")
+                            }
+                        } ?: throw BilanPdfException("Cannot open output $target")
+                    } finally {
+                        bitmap.recycle()
+                    }
+
+                    extracted += PdfExtractedImage(
+                        slot = slot.copy(
+                            format = if (hasAlpha) PdfImageFormat.PNG else format
+                        ),
+                        destination = target
+                    )
+                }
+            }
+            extracted
+        }
+    }
+
+    /**
+     * Writes a smaller copy of [source] by re-encoding embedded images.
+     *
+     * Images larger than [maxImageDimension] are downsampled while decoding, so
+     * memory stays bounded, and they are stored as JPEG (PNG when transparent)
+     * only when the result is smaller than the original stream. Text and vector
+     * content is untouched.
+     *
+     * @return the number of images that were replaced.
+     */
+    suspend fun compressPdf(
+        source: Uri,
+        destination: Uri,
+        maxImageDimension: Int = 1600,
+        jpegQuality: Int = 75
+    ): Int = operation {
+        require(maxImageDimension >= 64) { "maxImageDimension must be at least 64" }
+        require(jpegQuality in 1..100) { "jpegQuality must be in 1..100" }
+
+        load(source).use { document ->
+            val seen = Collections.newSetFromMap(IdentityHashMap<COSBase, Boolean>())
+            var replaced = 0
+            for (pageIndex in 0 until document.numberOfPages) {
+                replaced += compressResources(
+                    document,
+                    document.pages[pageIndex].resources,
+                    seen,
+                    maxImageDimension,
+                    jpegQuality
+                )
+            }
+            write(document, destination)
+            replaced
+        }
+    }
+
+    /**
+     * Adds a fillable text field (widget) to one page of [source] and writes
+     * the result to [destination]. An AcroForm is created when missing.
+     */
+    suspend fun addTextField(
+        source: Uri,
+        field: PdfTextWidget,
+        destination: Uri
+    ) = operation {
+        require(field.name.isNotBlank()) { "field name must not be blank" }
+        require(field.width > 0f && field.height > 0f) { "field size must be positive" }
+        require(field.fontSize > 0f) { "fontSize must be positive" }
+
+        load(source).use { document ->
+            document.requirePage(field.pageIndex)
+            val page = document.pages[field.pageIndex]
+
+            val form = document.documentCatalog.acroForm
+                ?: PDAcroForm(document).also { document.documentCatalog.acroForm = it }
+
+            val textField = PDTextField(form).apply {
+                partialName = field.name
+                defaultAppearance = "/Helv ${field.fontSize} Tf 0 g"
+            }
+            form.fields.add(textField)
+
+            val widget = PDAnnotationWidget().apply {
+                this.page = page
+                rectangle = PDRectangle(field.left, field.bottom, field.width, field.height)
+            }
+            textField.setWidgets(listOf(widget))
+            page.annotations.add(widget)
+
+            if (form.defaultResources == null) {
+                form.defaultResources = PDResources().apply {
+                    put(COSName.getPDFName("Helv"), PDType1Font.HELVETICA)
+                }
+            }
+            write(document, destination)
+        }
+    }
+
+    /**
+     * Adds a checkbox widget to one page of [source] and writes the result to
+     * [destination].
+     */
+    suspend fun addCheckBox(
+        source: Uri,
+        widget: PdfCheckBoxWidget,
+        destination: Uri
+    ) = operation {
+        require(widget.name.isNotBlank()) { "field name must not be blank" }
+        require(widget.width > 0f && widget.height > 0f) { "field size must be positive" }
+
+        load(source).use { document ->
+            document.requirePage(widget.pageIndex)
+            val page = document.pages[widget.pageIndex]
+            val form = document.ensureAcroForm()
+
+            val field = PDCheckBox(form).apply { partialName = widget.name }
+            val annotation = PDAnnotationWidget().apply {
+                this.page = page
+                rectangle = PDRectangle(widget.left, widget.bottom, widget.width, widget.height)
+                appearance = checkBoxAppearance(document, widget.width, widget.height)
+            }
+            field.setWidgets(listOf(annotation))
+            page.annotations.add(annotation)
+            form.fields.add(field)
+            if (widget.checked) field.check()
+            form.ensureDefaultResources()
+            form.needAppearances = true
+
+            write(document, destination)
+        }
+    }
+
+    /**
+     * Adds a choice (combo box or list) widget to one page of [source] and
+     * writes the result to [destination].
+     */
+    suspend fun addChoiceField(
+        source: Uri,
+        widget: PdfChoiceWidget,
+        destination: Uri
+    ) = operation {
+        require(widget.name.isNotBlank()) { "field name must not be blank" }
+        require(widget.options.isNotEmpty()) { "options must not be empty" }
+        require(widget.width > 0f && widget.height > 0f) { "field size must be positive" }
+        require(widget.fontSize > 0f) { "fontSize must be positive" }
+
+        load(source).use { document ->
+            document.requirePage(widget.pageIndex)
+            val page = document.pages[widget.pageIndex]
+            val form = document.ensureAcroForm()
+
+            val field: PDChoice = if (widget.multiSelect) PDListBox(form) else PDComboBox(form)
+            form.ensureDefaultResources()
+            field.apply {
+                partialName = widget.name
+                defaultAppearance = "/Helv ${widget.fontSize} Tf 0 g"
+                setOptions(widget.options)
+                setMultiSelect(widget.multiSelect)
+            }
+            if (widget.selected.isNotEmpty()) {
+                if (widget.multiSelect) {
+                    field.setValue(widget.selected)
+                } else {
+                    field.setValue(widget.selected.first())
+                }
+            }
+
+            val annotation = PDAnnotationWidget().apply {
+                this.page = page
+                rectangle = PDRectangle(widget.left, widget.bottom, widget.width, widget.height)
+            }
+            field.setWidgets(listOf(annotation))
+            page.annotations.add(annotation)
+            form.fields.add(field)
+            form.needAppearances = true
+
+            write(document, destination)
+        }
+    }
+
+    /**
+     * Adds a radio group (one widget per option) to one page of [source] and
+     * writes the result to [destination].
+     */
+    suspend fun addRadioGroup(
+        source: Uri,
+        widget: PdfRadioGroupWidget,
+        destination: Uri
+    ) = operation {
+        require(widget.name.isNotBlank()) { "field name must not be blank" }
+        require(widget.options.isNotEmpty()) { "options must not be empty" }
+        require(widget.options.distinct().size == widget.options.size) {
+            "options must be unique"
+        }
+        require(widget.width > 0f && widget.height > 0f) { "field size must be positive" }
+        require(widget.spacing >= 0f) { "spacing must be >= 0" }
+
+        load(source).use { document ->
+            document.requirePage(widget.pageIndex)
+            val page = document.pages[widget.pageIndex]
+            val form = document.ensureAcroForm()
+
+            val field = PDRadioButton(form)
+            field.partialName = widget.name
+            field.setRadioButton(true)
+            field.exportValues = widget.options
+            form.fields.add(field)
+
+            val widgets = mutableListOf<PDAnnotationWidget>()
+            widget.options.forEachIndexed { index, option ->
+                val annotation = PDAnnotationWidget().apply {
+                    this.page = page
+                    rectangle = PDRectangle(
+                        widget.left + index * (widget.width + widget.spacing),
+                        widget.bottom,
+                        widget.width,
+                        widget.height
+                    )
+                    appearance = radioAppearance(document, widget.width, widget.height, option)
+                }
+                page.annotations.add(annotation)
+                widgets.add(annotation)
+            }
+            field.setWidgets(widgets)
+
+            form.ensureDefaultResources()
+            form.needAppearances = true
+            val selected = widget.selected
+            if (selected != null && widget.options.contains(selected)) {
+                field.setValue(selected)
+            }
+
+            write(document, destination)
+        }
+    }
+
+    /**
+     * Bakes every form field into the page content and removes the AcroForm
+     * from a copy of [source].
+     *
+     * @return the number of top-level fields that were flattened.
+     */
+    suspend fun flattenForm(source: Uri, destination: Uri): Int = operation {
+        load(source).use { document ->
+            val form = document.documentCatalog.acroForm ?: return@use 0
+            val count = form.fieldTree.toList().size
+            try {
+                form.refreshAppearances()
+            } catch (_: Exception) {
+                // Flattening still works with the appearances that exist.
+            }
+            form.flatten()
+            document.documentCatalog.acroForm = null
+            write(document, destination)
+            count
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------
+
+    private fun PDDocument.ensureAcroForm(): PDAcroForm =
+        documentCatalog.acroForm ?: PDAcroForm(this).also { documentCatalog.acroForm = it }
+
+    /**
+     * Normal appearance for one radio widget: an empty off state and a filled
+     * circle for [onValue].
+     */
+    private fun radioAppearance(
+        document: PDDocument,
+        width: Float,
+        height: Float,
+        onValue: String
+    ): PDAppearanceDictionary {
+        val off = PDAppearanceStream(document).apply {
+            bBox = PDRectangle(width, height)
+            resources = PDResources()
+        }
+        val on = PDAppearanceStream(document).apply {
+            bBox = PDRectangle(width, height)
+            resources = PDResources()
+        }
+        PDPageContentStream(document, on).use { stream ->
+            val centerX = width / 2f
+            val centerY = height / 2f
+            val radius = minOf(width, height) * 0.3f
+            val k = radius * 0.5523f
+
+            stream.setNonStrokingColor(0.1f, 0.1f, 0.1f)
+            stream.moveTo(centerX + radius, centerY)
+            stream.curveTo(centerX + radius, centerY + k, centerX + k, centerY + radius, centerX, centerY + radius)
+            stream.curveTo(centerX - k, centerY + radius, centerX - radius, centerY + k, centerX - radius, centerY)
+            stream.curveTo(centerX - radius, centerY - k, centerX - k, centerY - radius, centerX, centerY - radius)
+            stream.curveTo(centerX + k, centerY - radius, centerX + radius, centerY - k, centerX + radius, centerY)
+            stream.fill()
+        }
+
+        val normal = COSDictionary().apply {
+            setItem(COSName.OFF, off.cosObject)
+            setItem(COSName.getPDFName(onValue), on.cosObject)
+        }
+        return PDAppearanceDictionary().apply {
+            normalAppearance = PDAppearanceEntry(normal)
+        }
+    }
+
+    /** Minimal on/off appearances so checkbox widgets are visible and checkable. */
+    private fun checkBoxAppearance(
+        document: PDDocument,
+        width: Float,
+        height: Float
+    ): PDAppearanceDictionary {
+        val on = PDAppearanceStream(document).apply {
+            bBox = PDRectangle(width, height)
+            resources = PDResources()
+        }
+        PDPageContentStream(document, on).use { stream ->
+            stream.setNonStrokingColor(0.1f, 0.1f, 0.1f)
+            stream.addRect(2f, 2f, (width - 4f).coerceAtLeast(1f), (height - 4f).coerceAtLeast(1f))
+            stream.fill()
+        }
+        val off = PDAppearanceStream(document).apply {
+            bBox = PDRectangle(width, height)
+            resources = PDResources()
+        }
+        val normal = COSDictionary().apply {
+            setItem(COSName.getPDFName("Yes"), on.cosObject)
+            setItem(COSName.OFF, off.cosObject)
+        }
+        return PDAppearanceDictionary().apply {
+            normalAppearance = PDAppearanceEntry(normal)
+        }
+    }
+
+    private fun PDAcroForm.ensureDefaultResources() {
+        if (defaultResources == null) {
+            defaultResources = PDResources().apply {
+                put(COSName.getPDFName("Helv"), PDType1Font.HELVETICA)
+            }
+        }
+    }
+
+    private fun compressResources(
+        document: PDDocument,
+        resources: com.tom_roush.pdfbox.pdmodel.PDResources?,
+        seen: MutableSet<COSBase>,
+        maxImageDimension: Int,
+        jpegQuality: Int
+    ): Int {
+        if (resources == null) return 0
+        var replaced = 0
+
+        for (name in resources.xObjectNames.toList()) {
+            val xobject = try {
+                resources.getXObject(name)
+            } catch (_: Exception) {
+                null
+            } ?: continue
+
+            when (xobject) {
+                is PDImageXObject -> {
+                    if (!seen.add(xobject.cosObject)) continue
+                    if (recompressImage(document, resources, name, xobject, maxImageDimension, jpegQuality)) {
+                        replaced++
+                    }
+                }
+                is PDFormXObject -> {
+                    if (!seen.add(xobject.cosObject)) continue
+                    replaced += compressResources(
+                        document,
+                        xobject.resources,
+                        seen,
+                        maxImageDimension,
+                        jpegQuality
+                    )
+                }
+            }
+        }
+        return replaced
+    }
+
+    private fun recompressImage(
+        document: PDDocument,
+        resources: com.tom_roush.pdfbox.pdmodel.PDResources,
+        name: COSName,
+        image: PDImageXObject,
+        maxImageDimension: Int,
+        jpegQuality: Int
+    ): Boolean {
+        val longestSide = maxOf(image.width, image.height)
+        if (longestSide <= 0) return false
+        var subsampling = 1
+        while (longestSide / subsampling > maxImageDimension) {
+            subsampling *= 2
+        }
+
+        val bitmap = try {
+            image.getImage(null, subsampling)
+        } catch (_: Exception) {
+            null
+        } ?: return false
+
+        val originalLength = try {
+            image.stream.cosObject.getInt(COSName.LENGTH, 0)
+        } catch (_: Exception) {
+            0
+        }
+
+        return try {
+            val format = if (bitmap.hasAlpha()) {
+                Bitmap.CompressFormat.PNG
+            } else {
+                Bitmap.CompressFormat.JPEG
+            }
+            val bytes = ByteArrayOutputStream().use { output ->
+                if (!bitmap.compress(format, jpegQuality, output)) return@use null
+                output.toByteArray()
+            } ?: return false
+
+            if (originalLength in 1 until bytes.size) return false
+
+            resources.put(name, PDImageXObject.createFromByteArray(document, bytes, name.name))
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private suspend fun <T> operation(block: () -> T): T = withContext(Dispatchers.IO) {
+        try {
+            block()
+        } catch (e: BilanPdfException) {
+            throw e
+        } catch (e: IllegalArgumentException) {
+            throw e
+        } catch (e: Exception) {
+            throw BilanPdfException("PDF operation failed", e)
+        }
+    }
+
+    /**
+     * Decodes an image with subsampling so a huge photo cannot exhaust the
+     * heap before it is embedded.
+     */
+    private fun decodeImage(uri: Uri): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri).use { input ->
+            if (input == null) throw BilanPdfException("Cannot open image: $uri")
+            BitmapFactory.decodeStream(input, null, bounds)
+        }
+
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw BilanPdfException("Cannot decode image: $uri")
+        }
+
+        var sample = 1
+        while (bounds.outWidth / sample > MAX_IMAGE_DIMENSION ||
+            bounds.outHeight / sample > MAX_IMAGE_DIMENSION
+        ) {
+            sample *= 2
+        }
+
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        return contentResolver.openInputStream(uri).use { input ->
+            if (input == null) null else BitmapFactory.decodeStream(input, null, options)
+        } ?: throw BilanPdfException("Cannot decode image: $uri")
+    }
+
+    private fun load(uri: Uri, password: String? = null): PDDocument {
+        val input = contentResolver.openInputStream(uri)
+            ?: throw BilanPdfException("Cannot open $uri")
+        return try {
+            input.use {
+                PDDocument.load(it, password, MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY))
+            }
+        } catch (e: Exception) {
+            throw BilanPdfException("Failed to load PDF from $uri", e)
+        }
+    }
+
+    private fun write(document: PDDocument, destination: Uri) {
+        val output = contentResolver.openOutputStream(destination, "w")
+            ?: throw BilanPdfException("Cannot open output $destination")
+        output.use { document.save(it) }
+    }
+
+    private fun PDDocument.requirePage(index: Int) {
+        if (index < 0 || index >= numberOfPages) {
+            throw PageIndexOutOfBoundsException(index, numberOfPages)
+        }
+    }
+
+    private companion object {
+        /** PDFBox spills to a temp file beyond this, instead of holding the whole PDF in memory. */
+        const val MAX_MAIN_MEMORY = 32L * 1024 * 1024
+        const val MAX_IMAGE_DIMENSION = 2048
+        const val JPEG_QUALITY = 90
+    }
+}

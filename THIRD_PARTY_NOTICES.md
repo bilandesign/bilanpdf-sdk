@@ -1,0 +1,76 @@
+# Third-Party Notices
+
+**آخر تحديث:** 21 ديسمبر 2026
+
+يستخدم BilanPDF مكونات مفتوحة المصدر، ولكل مكوّن ترخيصه الخاص. هذه القائمة ملخصة؛ التدقيق الكامل والالتزامات في [docs/LICENSE_AUDIT.md](docs/LICENSE_AUDIT.md).
+
+## PDFium
+
+- المصدر: <https://pdfium.googlesource.com/pdfium/>
+- الترخيص: BSD-3-Clause مع إشعارات مكونات داخلية.
+- الاستخدام: محرك عرض الصفحات عبر PdfiumAndroid.
+
+## PdfiumAndroid
+
+- المصدر: <https://github.com/oothp/PdfiumAndroid>
+- الترخيص: Apache-2.0.
+- إشعار: Original work Copyright 2015 Bekket McClane؛ Modified work Copyright 2016 Bartosz Schiller.
+
+## AndroidPdfViewer
+
+- المصدر: <https://github.com/barteksc/AndroidPdfViewerV2> و<https://github.com/DImuthuUpe/AndroidPdfViewer>
+- الترخيص: Apache-2.0.
+- الاستخدام: مرجع دراسة ومقارنة. لم يُضمَّن كوده في المكتبة حتى الآن.
+
+## PDFBox-Android
+
+- المصدر: <https://github.com/TomRoush/PdfBox-Android>
+- الترخيص: Apache-2.0.
+- الاستخدام: استخراج النصوص ومعالجة PDF.
+
+## AndroidX
+
+- المصادر: appcompat، Room، testing libraries.
+- الترخيص: Apache-2.0.
+
+## Kotlin وkotlinx.coroutines
+
+- الترخيص: Apache-2.0.
+
+## Bouncy Castle
+
+- المصدر: <https://www.bouncycastle.org/>
+- الترخيص: Bouncy Castle License (MIT-style).
+- الاستخدام: إنشاء والتحقق من توقيع CMS في `bilanpdf-signatures`.
+
+## Tesseract4Android
+
+- المصدر: <https://github.com/adaptech-cz/Tesseract4Android>
+- الترخيص: Apache-2.0.
+- الاستخدام: ربط JNI لمحرك Tesseract في `bilanpdf-ocr` (اختياري).
+
+## Tesseract OCR وLeptonica
+
+- المصادر: <https://github.com/tesseract-ocr/tesseract> و<https://github.com/DanBloomberg/leptonica>
+- الترخيص: Tesseract Apache-2.0؛ Leptonica BSD-2-Clause.
+- الاستخدام: محرك التعرف الضوئي ومعالجة الصور داخله.
+
+## بيانات اللغة (tessdata_fast)
+
+- المصدر: <https://github.com/tesseract-ocr/tessdata_fast>
+- الترخيص: Apache-2.0.
+- الاستخدام: `ara.traineddata` و`eng.traineddata` مضمّنان في `bilanpdf-ocr`.
+
+## خط Amiri
+
+- المصدر: <https://github.com/google/fonts/tree/main/ofl/amiri>
+- الترخيص: SIL Open Font License 1.1 (نص الترخيص في `sdk/bilanpdf-ocr/src/main/assets/fonts/OFL.txt`).
+- الاستخدام: طبقة النص غير المرئية في `OcrPdfWriter` (تغطي العربية واللاتينية).
+
+## مشاريع دُرست ولم تُضمَّن
+
+- [pdfrx](https://github.com/espresso3389/pdfrx) — MIT.
+- [Artefact](https://github.com/ArtefactApp/Artefact) — Apache-2.0.
+- KotlinPdfium وHyntixPdfViewer وMJ PDF — AGPL/GPL: دراسة فقط، دون اقتباس.
+
+> هذه ليست SBOM. القائمة النهائية تُولد آلياً قبل أول إصدار عام.

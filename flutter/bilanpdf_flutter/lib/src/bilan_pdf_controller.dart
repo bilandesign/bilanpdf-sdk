@@ -1,0 +1,277 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
+import 'bilan_pdf_exception.dart';
+import 'bilan_pdf_models.dart';
+
+/// Controls one embedded BilanPDF view.
+///
+/// Every [BilanPdfView] needs its own controller; the view id ties channel
+/// calls to the native view instance. Native selection events are dispatched
+/// back to [selections].
+class BilanPdfController {
+  BilanPdfController() : viewId = _nextId++ {
+    _instances[viewId] = this;
+    _installHandler();
+  }
+
+  static int _nextId = 1;
+  static const MethodChannel _channel = MethodChannel('bilanpdf_flutter');
+  static final Map<int, BilanPdfController> _instances = {};
+  static bool _handlerInstalled = false;
+
+  final int viewId;
+  final StreamController<BilanPdfSelection> _selections =
+      StreamController<BilanPdfSelection>.broadcast();
+  final StreamController<String> _links = StreamController<String>.broadcast();
+  final StreamController<int> _pages = StreamController<int>.broadcast();
+
+  Stream<BilanPdfSelection> get selections => _selections.stream;
+
+  /// External URIs tapped in the document.
+  Stream<String> get links => _links.stream;
+
+  /// The page currently shown, including pages reached through links and
+  /// scrolling.
+  Stream<int> get pageChanges => _pages.stream;
+
+  static void _installHandler() {
+    if (_handlerInstalled) return;
+    _handlerInstalled = true;
+
+    _channel.setMethodCallHandler((call) async {
+      final args = call.arguments as Map<dynamic, dynamic>;
+      final controller = _instances[(args['viewId'] as num).toInt()];
+      if (controller == null) return;
+
+      switch (call.method) {
+        case 'onTextSelected':
+          final runs = (args['runs'] as List<dynamic>)
+              .map((run) => BilanPdfTextRun.fromMap(run as Map<dynamic, dynamic>))
+              .toList();
+          controller._selections.add(
+            BilanPdfSelection(page: (args['page'] as num).toInt(), runs: runs),
+          );
+        case 'onLink':
+          final uri = args['uri'] as String?;
+          if (uri != null) controller._links.add(uri);
+        case 'onPageChanged':
+          controller._pages.add((args['page'] as num).toInt());
+      }
+    });
+  }
+
+  /// Removes the controller from the event dispatcher.
+  Future<void> dispose() async {
+    _instances.remove(viewId);
+    await _selections.close();
+    await _links.close();
+    await _pages.close();
+  }
+
+  /// Opens a content URI, file URI or absolute path.
+  Future<void> openUri(String uri, {int page = 0}) {
+    return _invoke<void>('open', {
+      'viewId': viewId,
+      'uri': uri,
+      'page': page,
+    });
+  }
+
+  /// Opens an asset bundled with the Flutter app, for example
+  /// `assets/sample.pdf` declared in `pubspec.yaml`.
+  Future<void> openAsset(String asset, {int page = 0}) {
+    return _invoke<void>('open', {
+      'viewId': viewId,
+      'asset': asset,
+      'page': page,
+    });
+  }
+
+  Future<void> goToPage(int page) {
+    return _invoke<void>('goToPage', {
+      'viewId': viewId,
+      'page': page,
+    });
+  }
+
+  Future<void> setZoom(double zoom) {
+    return _invoke<void>('setZoom', {
+      'viewId': viewId,
+      'zoom': zoom,
+    });
+  }
+
+  /// `vertical` or `horizontal`.
+  Future<void> setDisplayMode(String mode) {
+    return _invoke<void>('setDisplayMode', {
+      'viewId': viewId,
+      'mode': mode,
+    });
+  }
+
+  /// `width` or `height`.
+  Future<void> setFitMode(String mode) {
+    return _invoke<void>('setFitMode', {
+      'viewId': viewId,
+      'mode': mode,
+    });
+  }
+
+  Future<void> setDoublePage(bool enabled) {
+    return _invoke<void>('setDoublePage', {
+      'viewId': viewId,
+      'enabled': enabled,
+    });
+  }
+
+  Future<void> setPageNightMode(bool enabled) {
+    return _invoke<void>('setPageNightMode', {
+      'viewId': viewId,
+      'enabled': enabled,
+    });
+  }
+
+  Future<void> setSnapEnabled(bool enabled) {
+    return _invoke<void>('setSnapEnabled', {
+      'viewId': viewId,
+      'enabled': enabled,
+    });
+  }
+
+  /// Rotates the displayed pages clockwise (0, 90, 180 or 270).
+  Future<void> setRotation(int degrees) {
+    return _invoke<void>('setRotation', {
+      'viewId': viewId,
+      'degrees': degrees,
+    });
+  }
+
+  Future<int> pageCount() async {
+    return await _invoke<int>('pageCount', {'viewId': viewId}) ?? 0;
+  }
+
+  /// Outline entries as maps with `title`, `page` and nested `children`.
+  Future<List<dynamic>> tableOfContents() async {
+    return await _invoke<List<dynamic>>(
+          'tableOfContents',
+          {'viewId': viewId},
+        ) ??
+        const <dynamic>[];
+  }
+
+  /// Enables tap-and-drag text selection. Selections arrive on [selections].
+  Future<void> setSelectionMode(bool enabled) {
+    return _invoke<void>('setSelectionMode', {
+      'viewId': viewId,
+      'enabled': enabled,
+    });
+  }
+
+  Future<void> setAnnotations(List<BilanPdfAnnotation> annotations) {
+    return _invoke<void>(
+      'setAnnotations',
+      {
+        'viewId': viewId,
+        'annotations': annotations.map((annotation) => annotation.toMap()).toList(),
+      },
+    );
+  }
+
+  Future<void> addAnnotation(BilanPdfAnnotation annotation) {
+    return _invoke<void>('addAnnotation', {
+      'viewId': viewId,
+      'page': annotation.page,
+      'color': annotation.color.toSigned(32),
+      'rects': annotation.rects.map((rect) => rect.toMap()).toList(),
+    });
+  }
+
+  Future<void> clearAnnotations() {
+    return _invoke<void>('clearAnnotations', {'viewId': viewId});
+  }
+
+  Future<List<BilanPdfSearchHit>> search(String query) async {
+    final raw = await _invoke<List<dynamic>>(
+          'search',
+          {'viewId': viewId, 'query': query},
+        ) ??
+        const <dynamic>[];
+    return raw
+        .map((hit) => BilanPdfSearchHit.fromMap(hit as Map<dynamic, dynamic>))
+        .toList();
+  }
+
+  Future<List<BilanPdfFormField>> formFields() async {
+    final raw = await _invoke<List<dynamic>>(
+          'formFields',
+          {'viewId': viewId},
+        ) ??
+        const <dynamic>[];
+    return raw
+        .map((field) => BilanPdfFormField.fromMap(field as Map<dynamic, dynamic>))
+        .toList();
+  }
+
+  /// Fills the form and returns the path of the new PDF, or null.
+  Future<String?> fillForm(Map<String, String> values) {
+    return _invoke<String>('fillForm', {
+      'viewId': viewId,
+      'values': values,
+    });
+  }
+
+  /// Extracts the text layer of the whole document.
+  Future<String> extractText() async {
+    return await _invoke<String>('extractText', {'viewId': viewId}) ?? '';
+  }
+
+  /// Writes a compressed copy and returns its path and re-encoded image count.
+  Future<BilanPdfCompressResult> compress({
+    int jpegQuality = 75,
+    int maxImageDimension = 1600,
+  }) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('compress', {
+      'viewId': viewId,
+      'jpegQuality': jpegQuality,
+      'maxImageDimension': maxImageDimension,
+    });
+    if (map == null) {
+      throw const BilanPdfException('compress_failed', 'No result from the native side');
+    }
+    return BilanPdfCompressResult.fromMap(map);
+  }
+
+  /// Signs the document with a PKCS#12 key and returns the signed copy.
+  Future<BilanPdfSignResult> sign({
+    required String keystorePath,
+    required String password,
+    String? reason,
+  }) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('sign', {
+      'viewId': viewId,
+      'keystorePath': keystorePath,
+      'password': password,
+      'reason': reason,
+    });
+    if (map == null) {
+      throw const BilanPdfException('sign_failed', 'No result from the native side');
+    }
+    return BilanPdfSignResult.fromMap(map);
+  }
+
+  Future<void> close() {
+    return _invoke<void>('close', {'viewId': viewId});
+  }
+
+  /// Calls the channel and converts [PlatformException] into
+  /// [BilanPdfException] so callers can react to the native error code.
+  Future<T?> _invoke<T>(String method, [dynamic arguments]) async {
+    try {
+      return await _channel.invokeMethod<T>(method, arguments);
+    } on PlatformException catch (error) {
+      throw BilanPdfException(error.code, error.message, error.details);
+    }
+  }
+}

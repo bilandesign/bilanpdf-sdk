@@ -1,0 +1,626 @@
+package com.bilandesgin.bilanpdf.tools
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.bilandesgin.bilanpdf.PageIndexOutOfBoundsException
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSString
+import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.PDResources
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
+import com.tom_roush.pdfbox.rendering.PDFRenderer
+import com.tom_roush.pdfbox.text.PDFTextStripper
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class PdfToolsTest {
+
+    private lateinit var context: Context
+    private lateinit var tools: PdfTools
+    private lateinit var source: File
+    private lateinit var outputDir: File
+
+    @Before
+    fun setUp() {
+        context = InstrumentationRegistry.getInstrumentation().targetContext
+        tools = PdfTools(context)
+
+        // filesDir, not cacheDir: the system purges cache files when the
+        // emulator runs low on storage, even while the tests are running.
+        source = File(context.filesDir, "tools-sample.pdf").apply {
+            writeBytes(
+                InstrumentationRegistry.getInstrumentation().context.assets
+                    .open("sample.pdf")
+                    .use { it.readBytes() }
+            )
+        }
+        outputDir = File(context.filesDir, "tools-test-${System.nanoTime()}").apply { mkdirs() }
+    }
+
+    @After
+    fun tearDown() {
+        source.delete()
+        outputDir.deleteRecursively()
+    }
+
+    private fun output(name: String): Uri =
+        Uri.fromFile(File(outputDir, name))
+
+    private fun pageText(file: File, pageNumber: Int): String =
+        PDDocument.load(file).use { document ->
+            PDFTextStripper().apply {
+                startPage = pageNumber
+                endPage = pageNumber
+            }.getText(document)
+        }
+
+    @Test
+    fun mergeConcatenatesPages() = runBlocking {
+        val destination = output("merged.pdf")
+        tools.merge(listOf(Uri.fromFile(source), Uri.fromFile(source)), destination)
+
+        PDDocument.load(File(destination.path!!)).use {
+            assertEquals(6, it.numberOfPages)
+        }
+    }
+
+    @Test
+    fun extractPagesKeepsRequestedOrder() = runBlocking {
+        val destination = output("extracted.pdf")
+        tools.extractPages(Uri.fromFile(source), listOf(2, 0), destination)
+
+        val file = File(destination.path!!)
+        PDDocument.load(file).use {
+            assertEquals(2, it.numberOfPages)
+        }
+        assertTrue(pageText(file, 1).contains("Page 3"))
+        assertTrue(pageText(file, 2).contains("Page 1"))
+    }
+
+    @Test
+    fun removePagesKeepsTheRest() = runBlocking {
+        val destination = output("removed.pdf")
+        tools.removePages(Uri.fromFile(source), listOf(0), destination)
+
+        val file = File(destination.path!!)
+        PDDocument.load(file).use {
+            assertEquals(2, it.numberOfPages)
+        }
+        assertTrue(pageText(file, 1).contains("Page 2"))
+    }
+
+    @Test
+    fun reorderPagesRewritesOrder() = runBlocking {
+        val destination = output("reordered.pdf")
+        tools.reorderPages(Uri.fromFile(source), listOf(2, 1, 0), destination)
+
+        val file = File(destination.path!!)
+        assertTrue(pageText(file, 1).contains("Page 3"))
+        assertTrue(pageText(file, 3).contains("Page 1"))
+    }
+
+    @Test
+    fun rotatePagesUpdatesRotation() = runBlocking {
+        val destination = output("rotated.pdf")
+        tools.rotatePages(Uri.fromFile(source), listOf(0), 90, destination)
+
+        PDDocument.load(File(destination.path!!)).use {
+            assertEquals(90, it.pages[0].rotation)
+            assertEquals(0, it.pages[1].rotation)
+        }
+    }
+
+    @Test
+    fun addPageNumbersWritesLabelOnEveryPage() = runBlocking {
+        val destination = output("numbered.pdf")
+        tools.addPageNumbers(Uri.fromFile(source), destination, startAt = 1)
+
+        val text = PDDocument.load(File(destination.path!!)).use { PDFTextStripper().getText(it) }
+        assertTrue(text.contains("1 / 3"))
+        assertTrue(text.contains("2 / 3"))
+        assertTrue(text.contains("3 / 3"))
+    }
+
+    @Test
+    fun addWatermarkWritesTextOnEveryPage() = runBlocking {
+        val destination = output("watermarked.pdf")
+        tools.addWatermark(Uri.fromFile(source), destination, "BILANPDF")
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            for (page in document.pages) {
+                val content = StringBuilder()
+                val streams = page.contentStreams
+                while (streams.hasNext()) {
+                    content.append(
+                        streams.next().createInputStream().bufferedReader().readText()
+                    )
+                }
+                val text = content.toString()
+                assertTrue(
+                    "watermark missing. content=${text.take(300)}",
+                    text.contains("BILANPDF") || text.contains("42494C414E504446")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun protectWithPasswordEncryptsTheCopy() = runBlocking {
+        val destination = output("protected.pdf")
+        tools.protectWithPassword(Uri.fromFile(source), destination, "secret")
+
+        val file = File(destination.path!!)
+        assertThrows(InvalidPasswordException::class.java) { PDDocument.load(file) }
+
+        PDDocument.load(file, "secret").use {
+            assertEquals(3, it.numberOfPages)
+        }
+    }
+
+    @Test
+    fun imagesToPdfCreatesOnePagePerImage() = runBlocking {
+        val first = File(outputDir, "first.png").apply {
+            val bitmap = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.RED)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        val second = File(outputDir, "second.png").apply {
+            val bitmap = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.BLUE)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+
+        val destination = output("images.pdf")
+        tools.imagesToPdf(listOf(Uri.fromFile(first), Uri.fromFile(second)), destination)
+
+        PDDocument.load(File(destination.path!!)).use {
+            assertEquals(2, it.numberOfPages)
+            assertEquals(120f, it.pages[0].mediaBox.width, 0.5f)
+            assertEquals(80f, it.pages[0].mediaBox.height, 0.5f)
+        }
+    }
+
+    @Test
+    fun extractTextReturnsTheDocumentText() = runBlocking {
+        val text = tools.extractText(Uri.fromFile(source))
+        assertTrue(text.contains("Page 1"))
+    }
+
+    @Test
+    fun removePasswordWritesAnUnprotectedCopy() = runBlocking {
+        val protectedFile = File(outputDir, "protected.pdf")
+        tools.protectWithPassword(Uri.fromFile(source), Uri.fromFile(protectedFile), "secret")
+
+        val decrypted = output("decrypted.pdf")
+        tools.removePassword(Uri.fromFile(protectedFile), "secret", decrypted)
+
+        PDDocument.load(File(decrypted.path!!)).use {
+            assertEquals(3, it.numberOfPages)
+        }
+    }
+
+    private fun createFormPdf(file: File) {
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.LETTER)
+            document.addPage(page)
+
+            val form = PDAcroForm(document)
+            document.documentCatalog.acroForm = form
+
+            val field = PDTextField(form).apply {
+                partialName = "name"
+                defaultAppearance = "/Helv 12 Tf 0 g"
+            }
+            form.fields.add(field)
+
+            val widget = PDAnnotationWidget().apply {
+                this.page = page
+                rectangle = PDRectangle(50f, 700f, 200f, 20f)
+            }
+            field.widgets.add(widget)
+            page.annotations.add(widget)
+
+            form.defaultResources = PDResources().apply {
+                put(COSName.getPDFName("Helv"), PDType1Font.HELVETICA)
+            }
+            document.save(file)
+        }
+    }
+
+    @Test
+    fun listsAndFillsFormFields() = runBlocking {
+        val form = File(outputDir, "form.pdf")
+        createFormPdf(form)
+
+        val fields = tools.formFields(Uri.fromFile(form))
+        assertEquals(1, fields.size)
+        assertEquals("name", fields.single().name)
+
+        val filled = output("filled.pdf")
+        tools.fillForm(Uri.fromFile(form), mapOf("name" to "Bilan"), filled)
+
+        PDDocument.load(File(filled.path!!)).use {
+            assertEquals(
+                "Bilan",
+                it.documentCatalog.acroForm.getField("name")!!.valueAsString
+            )
+        }
+    }
+
+    @Test
+    fun stampsAnImageOnThePage() = runBlocking {
+        val stamp = File(outputDir, "stamp.png").apply {
+            val bitmap = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.RED)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+
+        val destination = output("stamped.pdf")
+        tools.stampImage(
+            source = Uri.fromFile(source),
+            image = Uri.fromFile(stamp),
+            placement = PdfStampPlacement(
+                pageIndex = 0,
+                left = 0.5f,
+                top = 0.5f,
+                width = 0.3f,
+                height = 0.1f
+            ),
+            destination = destination
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val rendered = PDFRenderer(document).renderImage(0)
+            try {
+                val x = (rendered.width * 0.65f).toInt()
+                val y = (rendered.height * 0.55f).toInt()
+                val pixel = rendered.getPixel(x, y)
+                assertTrue("expected a red stamp, got $pixel", Color.red(pixel) > 200)
+            } finally {
+                rendered.recycle()
+            }
+        }
+    }
+
+    @Test
+    fun extractsEmbeddedImagesWithMetadata() = runBlocking {
+        val first = File(outputDir, "extract-first.png").apply {
+            val bitmap = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.RED)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        val second = File(outputDir, "extract-second.png").apply {
+            val bitmap = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.BLUE)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        val pdf = output("with-images.pdf")
+        tools.imagesToPdf(listOf(Uri.fromFile(first), Uri.fromFile(second)), pdf)
+
+        val extracted = tools.extractImages(pdf) { slot ->
+            Uri.fromFile(File(outputDir, "out-${slot.imageIndex}.img"))
+        }
+
+        assertEquals(2, extracted.size)
+        assertEquals(listOf(0, 1), extracted.map { it.slot.pageIndex })
+        assertEquals(listOf(0, 1), extracted.map { it.slot.imageIndex })
+        assertEquals(listOf(120, 60), extracted.map { it.slot.width })
+        assertEquals(listOf(80, 90), extracted.map { it.slot.height })
+        extracted.forEach { image ->
+            val file = File(image.destination.path!!)
+            assertTrue(file.isFile)
+            assertTrue(file.length() > 0L)
+            BitmapFactory.decodeFile(file.absolutePath)?.let { decoded ->
+                try {
+                    assertEquals(image.slot.width, decoded.width)
+                    assertEquals(image.slot.height, decoded.height)
+                } finally {
+                    decoded.recycle()
+                }
+            } ?: fail("cannot decode ${file.name}")
+        }
+    }
+
+    @Test
+    fun extractImagesSkipsWhenDestinationReturnsNull() = runBlocking {
+        val image = File(outputDir, "skip.png").apply {
+            val bitmap = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.GREEN)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        val pdf = output("skip-images.pdf")
+        tools.imagesToPdf(listOf(Uri.fromFile(image)), pdf)
+
+        val extracted = tools.extractImages(pdf) { null }
+
+        assertTrue(extracted.isEmpty())
+    }
+
+    @Test
+    fun compressPdfShrinksLargeImages() = runBlocking {
+        val noisy = File(outputDir, "noisy.png").apply {
+            val bitmap = Bitmap.createBitmap(1600, 1600, Bitmap.Config.ARGB_8888)
+            val random = java.util.Random(42)
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            for (index in pixels.indices) {
+                pixels[index] = Color.rgb(random.nextInt(256), random.nextInt(256), random.nextInt(256))
+            }
+            bitmap.setPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        val pdf = output("large-images.pdf")
+        tools.imagesToPdf(listOf(Uri.fromFile(noisy)), pdf)
+        val originalSize = File(pdf.path!!).length()
+
+        val compressed = output("compressed.pdf")
+        val replaced = tools.compressPdf(
+            source = pdf,
+            destination = compressed,
+            maxImageDimension = 400,
+            jpegQuality = 60
+        )
+
+        assertTrue("expected at least one recompressed image", replaced >= 1)
+        val compressedSize = File(compressed.path!!).length()
+        assertTrue(
+            "expected the copy to shrink ($originalSize -> $compressedSize)",
+            compressedSize < originalSize
+        )
+        PDDocument.load(File(compressed.path!!)).use {
+            assertEquals(1, it.numberOfPages)
+        }
+    }
+
+    @Test
+    fun addsATextFieldThatCanBeFilled() = runBlocking {
+        val created = output("field-created.pdf")
+        tools.addTextField(
+            source = Uri.fromFile(source),
+            field = PdfTextWidget(
+                pageIndex = 0,
+                name = "email",
+                left = 72f,
+                bottom = 600f,
+                width = 220f,
+                height = 24f,
+                fontSize = 11f
+            ),
+            destination = created
+        )
+
+        val fields = tools.formFields(created)
+        assertEquals(1, fields.size)
+        assertEquals("email", fields.single().name)
+        assertEquals(PdfFormFieldKind.TEXT, fields.single().kind)
+
+        val filled = output("field-filled.pdf")
+        tools.fillForm(created, mapOf("email" to "reader@example.com"), filled)
+
+        PDDocument.load(File(filled.path!!)).use {
+            assertEquals(
+                "reader@example.com",
+                it.documentCatalog.acroForm.getField("email")!!.valueAsString
+            )
+        }
+    }
+
+    @Test
+    fun addsACheckBoxThatCanBeCheckedAndCleared() = runBlocking {
+        val created = output("checkbox.pdf")
+        tools.addCheckBox(
+            source = Uri.fromFile(source),
+            widget = PdfCheckBoxWidget(
+                pageIndex = 0,
+                name = "agree",
+                left = 72f,
+                bottom = 520f,
+                width = 18f,
+                height = 18f,
+                checked = true
+            ),
+            destination = created
+        )
+
+        val fields = tools.formFields(created)
+        assertEquals(1, fields.size)
+        assertEquals("agree", fields.single().name)
+        assertEquals(PdfFormFieldKind.CHECKBOX, fields.single().kind)
+
+        val cleared = output("checkbox-cleared.pdf")
+        tools.fillForm(created, mapOf("agree" to "off"), cleared)
+        PDDocument.load(File(cleared.path!!)).use {
+            assertEquals("Off", it.documentCatalog.acroForm.getField("agree")!!.valueAsString)
+        }
+    }
+
+    @Test
+    fun addsAChoiceFieldWithOptions() = runBlocking {
+        val created = output("choice.pdf")
+        tools.addChoiceField(
+            source = Uri.fromFile(source),
+            widget = PdfChoiceWidget(
+                pageIndex = 0,
+                name = "level",
+                left = 72f,
+                bottom = 460f,
+                width = 160f,
+                height = 22f,
+                options = listOf("Beginner", "Intermediate", "Expert"),
+                selected = listOf("Intermediate")
+            ),
+            destination = created
+        )
+
+        val fields = tools.formFields(created)
+        assertEquals(1, fields.size)
+        assertEquals("level", fields.single().name)
+        assertEquals(PdfFormFieldKind.CHOICE, fields.single().kind)
+        assertEquals(listOf("Beginner", "Intermediate", "Expert"), fields.single().options)
+
+        val filled = output("choice-filled.pdf")
+        tools.fillForm(created, mapOf("level" to "Expert"), filled)
+        PDDocument.load(File(filled.path!!)).use {
+            assertTrue(
+                it.documentCatalog.acroForm.getField("level")!!.valueAsString.contains("Expert")
+            )
+        }
+    }
+
+    @Test
+    fun addsARadioGroupAndSelectsAnOption() = runBlocking {
+        val created = output("radio.pdf")
+        tools.addRadioGroup(
+            source = Uri.fromFile(source),
+            widget = PdfRadioGroupWidget(
+                pageIndex = 0,
+                name = "color",
+                left = 72f,
+                bottom = 400f,
+                width = 16f,
+                height = 16f,
+                options = listOf("Red", "Green", "Blue"),
+                selected = "Green"
+            ),
+            destination = created
+        )
+
+        val fields = tools.formFields(created)
+        assertEquals(1, fields.size)
+        assertEquals("color", fields.single().name)
+        assertEquals(PdfFormFieldKind.RADIO, fields.single().kind)
+
+        val filled = output("radio-filled.pdf")
+        tools.fillForm(created, mapOf("color" to "Blue"), filled)
+        PDDocument.load(File(filled.path!!)).use {
+            assertTrue(
+                it.documentCatalog.acroForm.getField("color")!!.valueAsString.contains("Blue")
+            )
+        }
+    }
+
+    @Test
+    fun flattenFormBakesFieldsIntoThePage() = runBlocking {
+        val form = File(outputDir, "flatten-form.pdf")
+        createFormPdf(form)
+        val filled = output("flatten-filled.pdf")
+        tools.fillForm(Uri.fromFile(form), mapOf("name" to "Bilan"), filled)
+
+        val flattened = output("flattened.pdf")
+        val count = tools.flattenForm(filled, flattened)
+
+        assertEquals(1, count)
+        PDDocument.load(File(flattened.path!!)).use {
+            assertEquals(null, it.documentCatalog.acroForm)
+            assertTrue(it.pages[0].annotations.isEmpty())
+        }
+    }
+
+    private fun createSimplePdf(file: File, vararg texts: String) {
+        PDDocument().use { document ->
+            for (text in texts) {
+                val page = PDPage(PDRectangle.A4)
+                document.addPage(page)
+                PDPageContentStream(document, page).use { stream ->
+                    stream.beginText()
+                    stream.setFont(PDType1Font.HELVETICA, 18f)
+                    stream.newLineAtOffset(72f, 700f)
+                    stream.showText(text)
+                    stream.endText()
+                }
+            }
+            document.save(file)
+        }
+    }
+
+    @Test
+    fun insertPagesMergesAtTheGivenIndex() = runBlocking {
+        val other = File(outputDir, "other.pdf")
+        createSimplePdf(other, "Inserted A", "Inserted B")
+
+        val destination = output("inserted.pdf")
+        tools.insertPages(Uri.fromFile(source), Uri.fromFile(other), atIndex = 1, destination)
+
+        val file = File(destination.path!!)
+        PDDocument.load(file).use { assertEquals(5, it.numberOfPages) }
+        assertTrue(pageText(file, 1).contains("Page 1"))
+        assertTrue(pageText(file, 2).contains("Inserted A"))
+        assertTrue(pageText(file, 3).contains("Inserted B"))
+        assertTrue(pageText(file, 4).contains("Page 2"))
+    }
+
+    @Test
+    fun cropPagesShrinksTheCropBox() = runBlocking {
+        val destination = output("cropped.pdf")
+        tools.cropPages(
+            source = Uri.fromFile(source),
+            pages = listOf(0),
+            margins = PdfCropMargins(left = 0.1f, top = 0.1f, right = 0.1f, bottom = 0.1f),
+            destination = destination
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val original = document.pages[0].mediaBox
+            val cropped = document.pages[0].cropBox
+            assertEquals(original.width * 0.8f, cropped.width, 1f)
+            assertEquals(original.height * 0.8f, cropped.height, 1f)
+            assertEquals(document.pages[1].mediaBox.width, document.pages[1].cropBox.width, 1f)
+        }
+    }
+
+    @Test
+    fun setMetadataUpdatesTheDocumentInfo() = runBlocking {
+        val destination = output("metadata.pdf")
+        tools.setMetadata(
+            source = Uri.fromFile(source),
+            destination = destination,
+            title = "Bilan",
+            author = "Designer",
+            keywords = "pdf, arabic"
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            assertEquals("Bilan", document.documentInformation.title)
+            assertEquals("Designer", document.documentInformation.author)
+            assertEquals("pdf, arabic", document.documentInformation.keywords)
+        }
+    }
+
+    @Test
+    fun invalidPageIndexThrows() = runBlocking {
+        try {
+            tools.extractPages(Uri.fromFile(source), listOf(99), output("invalid.pdf"))
+            fail("expected PageIndexOutOfBoundsException")
+        } catch (_: PageIndexOutOfBoundsException) {
+            // expected
+        }
+    }
+}
