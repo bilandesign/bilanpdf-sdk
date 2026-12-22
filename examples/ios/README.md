@@ -2,7 +2,7 @@
 
 **Status: unverified.** The Flutter plugin contains a PDFKit-based Swift
 implementation, but it has never been compiled or tested (it needs macOS and
-Xcode). See [docs/IOS_DESIGN.md](../../docs/IOS_DESIGN.md).
+Xcode).
 
 Dart usage is the same as on Android:
 

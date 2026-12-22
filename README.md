@@ -60,8 +60,7 @@ platforms or devices.
 ## Installation
 
 Artifacts are published as `io.github.bilandesign:<module>:<version>` on
-Maven Central (see [docs/PUBLISHING.md](docs/PUBLISHING.md) for the release
-status).
+Maven Central.
 
 ```kotlin
 dependencies {
@@ -111,17 +110,14 @@ See [TESTING.md](TESTING.md) for the full matrix and expected results.
 
 - [API guide](docs/API_GUIDE.md)
 - [Support matrix](docs/SUPPORT_MATRIX.md)
-- [Decisions log](docs/DECISIONS.md)
 - [Viewer design](docs/VIEWER_DESIGN.md)
 - [Search design](docs/SEARCH_DESIGN.md)
 - [Language support](docs/LANGUAGE_SUPPORT.md)
 - [Signatures design](docs/SIGNATURES_DESIGN.md)
 - [OCR design](docs/OCR_DESIGN.md)
 - [PDF tools](docs/PDF_TOOLS.md)
-- [Multi-platform architecture](docs/MULTIPLATFORM_SDK_ARCHITECTURE.md)
-- [iOS design and status](docs/IOS_DESIGN.md)
-- [Publishing](docs/PUBLISHING.md)
-- [License audit](docs/LICENSE_AUDIT_FINAL.md)
+- [16 KB compatibility](docs/16KB_COMPATIBILITY.md)
+- [Privacy policy](docs/PRIVACY_POLICY.md)
 
 ## Contributing
 

@@ -1,8 +1,7 @@
 //! Text normalization shared by the Android (and future iOS) layers.
 //!
-//! This is the Rust pilot approved for BilanPDF: it mirrors the Kotlin
-//! `TextNormalizer` so both implementations can be compared on a corpus before
-//! deciding whether to adopt Rust for shared logic.
+//! Mirrors the Kotlin `TextNormalizer` so both implementations can be compared
+//! on a corpus.
 
 use jni::objects::{JClass, JString};
 use jni::sys::jstring;
