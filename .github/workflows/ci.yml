@@ -143,7 +143,7 @@ jobs:
             build/reports/cyclonedx/bom.xml
 
   instrumented:
-    name: Instrumented tests (API 36)
+    name: Instrumented tests (API 37.2)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -183,7 +183,7 @@ jobs:
       - name: Run instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 37.2
           target: google_apis
           arch: x86_64
           cores: 4
