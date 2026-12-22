@@ -31,6 +31,9 @@ import com.bilandesgin.bilanpdf.tools.PdfCropMargins
 import com.bilandesgin.bilanpdf.tools.PdfImageFormat
 import com.bilandesgin.bilanpdf.tools.PdfTextWidget
 import com.bilandesgin.bilanpdf.tools.PdfCheckBoxWidget
+import com.bilandesgin.bilanpdf.tools.PdfChoiceWidget
+import com.bilandesgin.bilanpdf.tools.PdfRadioGroupWidget
+import com.bilandesgin.bilanpdf.tools.PdfStampPlacement
 import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView
 import com.bilandesgin.bilanpdf.viewer.PageAnnotationMark
 import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
@@ -620,6 +623,67 @@ class BilanPdfPlatformView(
         pdfTools.addCheckBox(
             source,
             PdfCheckBoxWidget(page, name, left, bottom, width, height, checked),
+            destination
+        )
+    }
+
+    fun addChoiceField(
+        page: Int,
+        name: String,
+        left: Float,
+        bottom: Float,
+        width: Float,
+        height: Float,
+        options: List<String>,
+        selected: List<String>,
+        multiSelect: Boolean,
+        fontSize: Float,
+        result: MethodChannel.Result
+    ) = runTool(result, "add_field_failed") { source, destination ->
+        pdfTools.addChoiceField(
+            source,
+            PdfChoiceWidget(
+                page, name, left, bottom, width, height,
+                options, selected, multiSelect, fontSize
+            ),
+            destination
+        )
+    }
+
+    fun addRadioGroup(
+        page: Int,
+        name: String,
+        left: Float,
+        bottom: Float,
+        width: Float,
+        height: Float,
+        options: List<String>,
+        selected: String?,
+        spacing: Float,
+        result: MethodChannel.Result
+    ) = runTool(result, "add_field_failed") { source, destination ->
+        pdfTools.addRadioGroup(
+            source,
+            PdfRadioGroupWidget(
+                page, name, left, bottom, width, height, options, selected, spacing
+            ),
+            destination
+        )
+    }
+
+    fun stampImage(
+        image: String,
+        page: Int,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        result: MethodChannel.Result
+    ) = runTool(result, "stamp_failed") { source, destination ->
+        pdfTools.stampImage(
+            source,
+            toUri(image),
+            PdfStampPlacement(page, left, top, width, height),
             destination
         )
     }

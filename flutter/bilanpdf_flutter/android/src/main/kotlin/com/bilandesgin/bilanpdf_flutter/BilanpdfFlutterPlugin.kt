@@ -235,6 +235,40 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 call.argument("checked") ?: false,
                 result
             )
+            "addChoiceField" -> view.addChoiceField(
+                call.argument("page") ?: 0,
+                call.argument("name") ?: "",
+                (call.argument<Double>("left") ?: 0.0).toFloat(),
+                (call.argument<Double>("bottom") ?: 0.0).toFloat(),
+                (call.argument<Double>("width") ?: 0.0).toFloat(),
+                (call.argument<Double>("height") ?: 0.0).toFloat(),
+                call.argument<List<String>>("options") ?: emptyList(),
+                call.argument<List<String>>("selected") ?: emptyList(),
+                call.argument("multiSelect") ?: false,
+                (call.argument<Double>("fontSize") ?: 12.0).toFloat(),
+                result
+            )
+            "addRadioGroup" -> view.addRadioGroup(
+                call.argument("page") ?: 0,
+                call.argument("name") ?: "",
+                (call.argument<Double>("left") ?: 0.0).toFloat(),
+                (call.argument<Double>("bottom") ?: 0.0).toFloat(),
+                (call.argument<Double>("width") ?: 0.0).toFloat(),
+                (call.argument<Double>("height") ?: 0.0).toFloat(),
+                call.argument<List<String>>("options") ?: emptyList(),
+                call.argument("selected"),
+                (call.argument<Double>("spacing") ?: 6.0).toFloat(),
+                result
+            )
+            "stampImage" -> view.stampImage(
+                call.argument("image") ?: "",
+                call.argument("page") ?: 0,
+                (call.argument<Double>("left") ?: 0.0).toFloat(),
+                (call.argument<Double>("top") ?: 0.0).toFloat(),
+                (call.argument<Double>("width") ?: 0.0).toFloat(),
+                (call.argument<Double>("height") ?: 0.0).toFloat(),
+                result
+            )
             "close" -> result.success(view.close())
             else -> result.notImplemented()
         }

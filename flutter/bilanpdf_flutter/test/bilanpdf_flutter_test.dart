@@ -50,6 +50,10 @@ void main() {
         case 'addTextField':
         case 'addCheckBox':
           return '/tmp/field.pdf';
+        case 'addChoiceField':
+        case 'addRadioGroup':
+        case 'stampImage':
+          return '/tmp/field2.pdf';
         case 'libraryRecent':
           return [
             {'documentId': 3, 'title': 'Book', 'startedAt': 1, 'lastPage': 2},
@@ -487,6 +491,54 @@ void main() {
     ]);
     expect((calls[1].arguments as Map<dynamic, dynamic>)['checked'], true);
     expect((calls[2].arguments as Map<dynamic, dynamic>)['limit'], 5);
+  });
+
+  test('more form widgets and image stamping reach the channel', () async {
+    final controller = BilanPdfController();
+
+    await controller.addChoiceField(
+      page: 0,
+      name: 'level',
+      left: 10,
+      bottom: 10,
+      width: 100,
+      height: 20,
+      options: ['A', 'B'],
+      selected: ['B'],
+      multiSelect: true,
+    );
+    await controller.addRadioGroup(
+      page: 1,
+      name: 'color',
+      left: 10,
+      bottom: 50,
+      width: 12,
+      height: 12,
+      options: ['Red', 'Blue'],
+      selected: 'Blue',
+    );
+    await controller.stampImage(
+      image: '/tmp/signature.png',
+      page: 2,
+      left: 0.5,
+      top: 0.5,
+      width: 0.2,
+      height: 0.1,
+    );
+
+    expect(calls.map((call) => call.method), [
+      'addChoiceField',
+      'addRadioGroup',
+      'stampImage',
+    ]);
+    final choice = calls[0].arguments as Map<dynamic, dynamic>;
+    expect(choice['options'], ['A', 'B']);
+    expect(choice['multiSelect'], true);
+    final radio = calls[1].arguments as Map<dynamic, dynamic>;
+    expect(radio['selected'], 'Blue');
+    final stamp = calls[2].arguments as Map<dynamic, dynamic>;
+    expect(stamp['image'], '/tmp/signature.png');
+    expect(stamp['left'], 0.5);
   });
 
   test('navigation methods reach the channel', () async {

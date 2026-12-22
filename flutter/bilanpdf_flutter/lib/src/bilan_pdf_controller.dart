@@ -463,4 +463,75 @@ class BilanPdfController {
         'height': height,
         'checked': checked,
       });
+
+  /// Adds a choice field (combo box or list) and returns the new PDF path.
+  Future<String?> addChoiceField({
+    required int page,
+    required String name,
+    required double left,
+    required double bottom,
+    required double width,
+    required double height,
+    required List<String> options,
+    List<String> selected = const [],
+    bool multiSelect = false,
+    double fontSize = 12,
+  }) =>
+      _invoke<String>('addChoiceField', {
+        'viewId': viewId,
+        'page': page,
+        'name': name,
+        'left': left,
+        'bottom': bottom,
+        'width': width,
+        'height': height,
+        'options': options,
+        'selected': selected,
+        'multiSelect': multiSelect,
+        'fontSize': fontSize,
+      });
+
+  /// Adds a radio group and returns the new PDF path.
+  Future<String?> addRadioGroup({
+    required int page,
+    required String name,
+    required double left,
+    required double bottom,
+    required double width,
+    required double height,
+    required List<String> options,
+    String? selected,
+    double spacing = 6,
+  }) =>
+      _invoke<String>('addRadioGroup', {
+        'viewId': viewId,
+        'page': page,
+        'name': name,
+        'left': left,
+        'bottom': bottom,
+        'width': width,
+        'height': height,
+        'options': options,
+        'selected': selected,
+        'spacing': spacing,
+      });
+
+  /// Stamps an image on a page (placement is relative, 0..1).
+  Future<String?> stampImage({
+    required String image,
+    required int page,
+    required double left,
+    required double top,
+    required double width,
+    required double height,
+  }) =>
+      _invoke<String>('stampImage', {
+        'viewId': viewId,
+        'image': image,
+        'page': page,
+        'left': left,
+        'top': top,
+        'width': width,
+        'height': height,
+      });
 }
