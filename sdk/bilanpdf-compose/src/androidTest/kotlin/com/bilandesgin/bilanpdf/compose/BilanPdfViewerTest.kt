@@ -4,12 +4,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import android.graphics.RectF
 import com.bilandesgin.bilanpdf.BilanPDF
 import com.bilandesgin.bilanpdf.BilanPdfDocument
 import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
 import com.bilandesgin.bilanpdf.source.DocumentSource
+import com.bilandesgin.bilanpdf.viewer.PageAnnotationMark
 import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
 import com.bilandesgin.bilanpdf.viewer.PageFitMode
+import com.bilandesgin.bilanpdf.viewer.SelectionMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,9 +59,20 @@ class BilanPdfViewerTest {
                     snapEnabled = true,
                     nightMode = true,
                     rotation = 90,
+                    selectionMode = SelectionMode.OFF,
+                    markerColor = 0xFFFF0000.toInt(),
+                    annotations = mapOf(
+                        0 to listOf(
+                            PageAnnotationMark(
+                                listOf(RectF(0.1f, 0.1f, 0.3f, 0.2f)),
+                                0xFFFFEB3B.toInt()
+                            )
+                        )
+                    ),
                     onPageRendered = { rendered = it },
                     onLinkTapped = { _, _ -> },
-                    onTextSelected = { _, _ -> }
+                    onTextSelected = { _, _ -> },
+                    onHighlightAdded = { _, _ -> }
                 )
             }
         }
@@ -109,6 +123,9 @@ class BilanPdfViewerTest {
             state.setSnapEnabled(false)
             state.setPageNightMode(false)
             state.setSelectionMode(false)
+            state.setMarkerColor(0xFFFF0000.toInt())
+            state.setAnnotations(emptyMap())
+            state.undoLastHighlight()
         }
         composeRule.waitForIdle()
         assertEquals(2, state.currentPage)

@@ -22,6 +22,7 @@ import com.bilandesgin.bilanpdf.viewer.PageAnnotationMark
 import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
 import com.bilandesgin.bilanpdf.viewer.PageFitMode
 import com.bilandesgin.bilanpdf.viewer.PageTextRun
+import com.bilandesgin.bilanpdf.viewer.SelectionMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -98,6 +99,14 @@ class BilanPdfViewerState {
     fun setRotation(degrees: Int) {
         view?.setRotation(degrees)
     }
+
+    fun setMarkerColor(color: Int) {
+        view?.markerColor = color
+    }
+
+    fun undoLastHighlight(): Boolean = view?.undoLastHighlight() ?: false
+
+    fun canUndoHighlight(): Boolean = view?.canUndoHighlight() ?: false
 
     fun setSelectionMode(enabled: Boolean) {
         view?.setSelectionMode(enabled)
@@ -182,11 +191,17 @@ fun BilanPdfViewer(
     snapEnabled: Boolean = false,
     nightMode: Boolean = false,
     rotation: Int = 0,
+    selectionMode: SelectionMode = SelectionMode.OFF,
+    markerColor: Int = 0xFFFFEB3B.toInt(),
+    annotations: Map<Int, List<PageAnnotationMark>> = emptyMap(),
+    links: Map<Int, List<PdfLink>> = emptyMap(),
+    textRuns: Map<Int, List<PageTextRun>> = emptyMap(),
     state: BilanPdfViewerState = rememberBilanPdfViewerState(),
     onPageRendered: (pageIndex: Int) -> Unit = {},
     onError: (Throwable) -> Unit = {},
     onLinkTapped: (pageIndex: Int, link: PdfLink) -> Unit = { _, _ -> },
-    onTextSelected: (pageIndex: Int, runs: List<PageTextRun>) -> Unit = { _, _ -> }
+    onTextSelected: (pageIndex: Int, runs: List<PageTextRun>) -> Unit = { _, _ -> },
+    onHighlightAdded: (pageIndex: Int, mark: PageAnnotationMark) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val view = remember { BilanPdfPageView(context) }
@@ -194,6 +209,7 @@ fun BilanPdfViewer(
     val currentOnError by rememberUpdatedState(onError)
     val currentOnLinkTapped by rememberUpdatedState(onLinkTapped)
     val currentOnTextSelected by rememberUpdatedState(onTextSelected)
+    val currentOnHighlightAdded by rememberUpdatedState(onHighlightAdded)
     val currentState by rememberUpdatedState(state)
     val viewState = remember { ViewerState() }
 
@@ -208,6 +224,7 @@ fun BilanPdfViewer(
             pdfView.onError = { error -> currentOnError(error) }
             pdfView.onLinkTapped = { index, link -> currentOnLinkTapped(index, link) }
             pdfView.onTextSelected = { index, runs -> currentOnTextSelected(index, runs) }
+            pdfView.onHighlightAdded = { index, mark -> currentOnHighlightAdded(index, mark) }
 
             if (viewState.document !== document) {
                 viewState.document = document
@@ -259,6 +276,33 @@ fun BilanPdfViewer(
                 viewState.rotation = rotation
                 pdfView.setRotation(rotation)
             }
+
+            if (viewState.selectionMode != selectionMode) {
+                viewState.selectionMode = selectionMode
+                pdfView.setSelectionMode(selectionMode)
+            }
+
+            if (viewState.markerColor != markerColor) {
+                viewState.markerColor = markerColor
+                pdfView.markerColor = markerColor
+            }
+
+            // Collections are compared by identity: callers should remember
+            // them (stable instances) to avoid re-applying on every frame.
+            if (viewState.annotations !== annotations) {
+                viewState.annotations = annotations
+                pdfView.setAnnotations(annotations)
+            }
+
+            if (viewState.links !== links) {
+                viewState.links = links
+                links.forEach { (page, value) -> pdfView.setLinks(page, value) }
+            }
+
+            if (viewState.textRuns !== textRuns) {
+                viewState.textRuns = textRuns
+                textRuns.forEach { (page, value) -> pdfView.setTextRuns(page, value) }
+            }
         }
     )
 
@@ -280,4 +324,9 @@ private class ViewerState {
     var snapEnabled: Boolean? = null
     var nightMode: Boolean? = null
     var rotation: Int = -1
+    var selectionMode: SelectionMode? = null
+    var markerColor: Int? = null
+    var annotations: Map<Int, List<PageAnnotationMark>>? = null
+    var links: Map<Int, List<PdfLink>>? = null
+    var textRuns: Map<Int, List<PageTextRun>>? = null
 }
