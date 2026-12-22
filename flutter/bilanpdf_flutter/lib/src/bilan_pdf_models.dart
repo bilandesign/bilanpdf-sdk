@@ -155,3 +155,35 @@ class BilanPdfSignResult {
   /// Common name of the signing certificate, when available.
   final String? signer;
 }
+
+/// Result of converting a PDF to an editable Word document.
+class BilanPdfDocxResult {
+  const BilanPdfDocxResult({required this.path, required this.paragraphs});
+
+  factory BilanPdfDocxResult.fromMap(Map<dynamic, dynamic> map) {
+    return BilanPdfDocxResult(
+      path: map['path'] as String,
+      paragraphs: (map['paragraphs'] as num).toInt(),
+    );
+  }
+
+  /// Absolute path of the generated .docx file.
+  final String path;
+  final int paragraphs;
+}
+
+/// Result of creating a searchable PDF from scanned pages.
+class BilanPdfSearchableResult {
+  const BilanPdfSearchableResult({required this.path, required this.pages});
+
+  factory BilanPdfSearchableResult.fromMap(Map<dynamic, dynamic> map) {
+    return BilanPdfSearchableResult(
+      path: map['path'] as String,
+      pages: (map['pages'] as num).toInt(),
+    );
+  }
+
+  /// Absolute path of the new PDF with an OCR text layer.
+  final String path;
+  final int pages;
+}

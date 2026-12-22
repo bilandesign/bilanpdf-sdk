@@ -274,4 +274,36 @@ class BilanPdfController {
       throw BilanPdfException(error.code, error.message, error.details);
     }
   }
+
+  /// Converts the document to an editable Word file (local OOXML).
+  Future<BilanPdfDocxResult> exportDocx({String? title}) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('exportDocx', {
+      'viewId': viewId,
+      'title': title,
+    });
+    if (map == null) {
+      throw const BilanPdfException('docx_failed', 'No result from the native side');
+    }
+    return BilanPdfDocxResult.fromMap(map);
+  }
+
+  /// Adds an invisible OCR text layer to scanned pages.
+  Future<BilanPdfSearchableResult> makeSearchable() async {
+    final map = await _invoke<Map<dynamic, dynamic>>('makeSearchable', {
+      'viewId': viewId,
+    });
+    if (map == null) {
+      throw const BilanPdfException('searchable_failed', 'No result from the native side');
+    }
+    return BilanPdfSearchableResult.fromMap(map);
+  }
+
+  /// OCR text of one page (zero-based).
+  Future<String> ocrPage(int page) async {
+    return await _invoke<String>('ocrPage', {
+          'viewId': viewId,
+          'page': page,
+        }) ??
+        '';
+  }
 }

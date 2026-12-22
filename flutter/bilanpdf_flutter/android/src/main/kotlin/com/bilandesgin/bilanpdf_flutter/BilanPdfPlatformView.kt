@@ -10,8 +10,13 @@ import android.view.View
 import com.bilandesgin.bilanpdf.BilanPDF
 import com.bilandesgin.bilanpdf.BilanPdfDocument
 import com.bilandesgin.bilanpdf.engine.PdfBookmark
+import com.bilandesgin.bilanpdf.engine.BitmapRenderResult
 import com.bilandesgin.bilanpdf.engine.PdfLink
+import com.bilandesgin.bilanpdf.engine.RenderOptions
 import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
+import com.bilandesgin.bilanpdf.export.DocumentExporter
+import com.bilandesgin.bilanpdf.ocr.OcrPdfWriter
+import com.bilandesgin.bilanpdf.ocr.TesseractOcrEngine
 import com.bilandesgin.bilanpdf.search.ExtractedText
 import com.bilandesgin.bilanpdf.search.PdfBoxTextExtractor
 import com.bilandesgin.bilanpdf.search.PdfBoxTextPositionExtractor
@@ -62,6 +67,7 @@ class BilanPdfPlatformView(
     private val pdfTools by lazy { PdfTools(appContext) }
 
     private var cachedText: ExtractedText? = null
+    private var tesseract: TesseractOcrEngine? = null
 
     private val textLayers = mutableMapOf<Int, List<PageTextRun>>()
     private val annotationMarks = mutableMapOf<Int, MutableList<PageAnnotationMark>>()
@@ -495,6 +501,88 @@ class BilanPdfPlatformView(
         }
     }
 
+    fun exportDocx(title: String?, result: MethodChannel.Result) {
+        executor.execute {
+            try {
+                val source = sourceUri ?: error("Open a document first")
+                val destination = File(
+                    appContext.filesDir,
+                    "bilanpdf-${System.currentTimeMillis()}.docx"
+                )
+                val paragraphs = runBlocking {
+                    DocumentExporter(appContext).exportDocx(
+                        source,
+                        Uri.fromFile(destination),
+                        title
+                    )
+                }
+                handler.post {
+                    result.success(
+                        mapOf(
+                            "path" to destination.absolutePath,
+                            "paragraphs" to paragraphs
+                        )
+                    )
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to export DOCX", t)
+                handler.post { result.error("docx_failed", t.message, null) }
+            }
+        }
+    }
+
+    fun makeSearchable(result: MethodChannel.Result) {
+        executor.execute {
+            try {
+                val source = sourceUri ?: error("Open a document first")
+                val destination = File(
+                    appContext.filesDir,
+                    "bilanpdf-searchable-${System.currentTimeMillis()}.pdf"
+                )
+                val pages = runBlocking {
+                    OcrPdfWriter(appContext).makeSearchable(source, Uri.fromFile(destination))
+                }
+                handler.post {
+                    result.success(
+                        mapOf(
+                            "path" to destination.absolutePath,
+                            "pages" to pages
+                        )
+                    )
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to create a searchable PDF", t)
+                handler.post { result.error("searchable_failed", t.message, null) }
+            }
+        }
+    }
+
+    fun ocrPage(page: Int, result: MethodChannel.Result) {
+        executor.execute {
+            try {
+                val doc = document ?: error("Open a document first")
+                val info = doc.pageInfo(page)
+                val width = OCR_WIDTH
+                val height = (width / info.widthPoints * info.heightPoints)
+                    .toInt().coerceAtLeast(1)
+                val rendered = doc.renderPage(page, RenderOptions(width, height))
+                    as BitmapRenderResult
+                val text = try {
+                    ocrEngine().recognize(rendered.bitmap).text
+                } finally {
+                    rendered.bitmap.recycle()
+                }
+                handler.post { result.success(text) }
+            } catch (t: Throwable) {
+                Log.e(TAG, "OCR failed", t)
+                handler.post { result.error("ocr_failed", t.message, null) }
+            }
+        }
+    }
+
+    private fun ocrEngine(): TesseractOcrEngine =
+        tesseract ?: TesseractOcrEngine(appContext).also { tesseract = it }
+
     fun close() {
         handler.post {
             if (disposed) return@post
@@ -514,6 +602,8 @@ class BilanPdfPlatformView(
     override fun dispose() {
         disposed = true
         view.release()
+        tesseract?.close()
+        tesseract = null
 
         val previous = document
         document = null
@@ -558,6 +648,7 @@ class BilanPdfPlatformView(
     private companion object {
         const val TAG = "BilanPdfFlutter"
         const val MAX_SEARCH_HITS = 50
+        const val OCR_WIDTH = 2000
         val DEFAULT_COLOR: Int = 0xFFFFEB3B.toInt()
     }
 }

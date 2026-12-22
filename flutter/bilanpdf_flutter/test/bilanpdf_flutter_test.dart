@@ -20,6 +20,12 @@ void main() {
           return {'path': '/tmp/compressed.pdf', 'images': 2};
         case 'sign':
           return {'path': '/tmp/signed.pdf', 'valid': true, 'signer': 'Tester'};
+        case 'exportDocx':
+          return {'path': '/tmp/out.docx', 'paragraphs': 3};
+        case 'makeSearchable':
+          return {'path': '/tmp/searchable.pdf', 'pages': 2};
+        case 'ocrPage':
+          return 'recognized text';
         case 'libraryAdd':
           return {'documentId': 3, 'locationId': 7, 'isNew': true};
         case 'libraryList':
@@ -274,6 +280,24 @@ void main() {
     expect((calls[0].arguments as Map<dynamic, dynamic>)['uri'], 'content://doc/1');
     expect((calls[2].arguments as Map<dynamic, dynamic>)['locationId'], 7);
     expect((calls[3].arguments as Map<dynamic, dynamic>)['favorite'], false);
+  });
+
+  test('document conversion and OCR reach the channel', () async {
+    final controller = BilanPdfController();
+
+    final docx = await controller.exportDocx(title: 'Book');
+    final searchable = await controller.makeSearchable();
+    final text = await controller.ocrPage(2);
+
+    expect(docx.path, '/tmp/out.docx');
+    expect(docx.paragraphs, 3);
+    expect(searchable.path, '/tmp/searchable.pdf');
+    expect(searchable.pages, 2);
+    expect(text, 'recognized text');
+
+    expect(calls.map((call) => call.method), ['exportDocx', 'makeSearchable', 'ocrPage']);
+    expect((calls[0].arguments as Map<dynamic, dynamic>)['title'], 'Book');
+    expect((calls[2].arguments as Map<dynamic, dynamic>)['page'], 2);
   });
 
   test('navigation methods reach the channel', () async {

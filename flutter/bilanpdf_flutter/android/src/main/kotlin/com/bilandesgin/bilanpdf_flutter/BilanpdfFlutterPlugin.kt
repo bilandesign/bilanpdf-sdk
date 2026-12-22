@@ -143,6 +143,9 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 reason = call.argument("reason"),
                 result = result
             )
+            "exportDocx" -> view.exportDocx(call.argument("title"), result)
+            "makeSearchable" -> view.makeSearchable(result)
+            "ocrPage" -> view.ocrPage(call.argument("page") ?: 0, result)
             "close" -> result.success(view.close())
             else -> result.notImplemented()
         }

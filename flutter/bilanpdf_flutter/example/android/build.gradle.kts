@@ -2,6 +2,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Tesseract4Android (OCR module) is published on JitPack.
+        maven { url = uri("https://jitpack.io") }
         // BilanPDF SDK artifacts are published locally until Maven Central is ready.
         mavenLocal()
     }
