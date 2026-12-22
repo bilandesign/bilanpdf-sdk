@@ -358,4 +358,42 @@ class BilanPdfController {
   /// Bakes form fields into the page content and returns the new path.
   Future<String?> flattenForm() =>
       _invoke<String>('flattenForm', {'viewId': viewId});
+
+  /// Writes a copy without [pages] and returns its path.
+  Future<String?> removePages(List<int> pages) =>
+      _invoke<String>('removePages', {'viewId': viewId, 'pages': pages});
+
+  /// Writes a copy with pages in [order] and returns its path.
+  Future<String?> reorderPages(List<int> order) =>
+      _invoke<String>('reorderPages', {'viewId': viewId, 'order': order});
+
+  /// Writes a copy with page numbers and returns its path.
+  Future<String?> addPageNumbers({int startAt = 1, double fontSize = 10}) =>
+      _invoke<String>('addPageNumbers', {
+        'viewId': viewId,
+        'startAt': startAt,
+        'fontSize': fontSize,
+      });
+
+  /// Writes a copy with a watermark and returns its path.
+  Future<String?> addWatermark(String text, {double fontSize = 48}) =>
+      _invoke<String>('addWatermark', {
+        'viewId': viewId,
+        'text': text,
+        'fontSize': fontSize,
+      });
+
+  /// Writes a password-protected copy and returns its path.
+  Future<String?> protectWithPassword(String password) =>
+      _invoke<String>('protectWithPassword', {
+        'viewId': viewId,
+        'password': password,
+      });
+
+  /// Writes an unprotected copy and returns its path.
+  Future<String?> removePassword(String password) =>
+      _invoke<String>('removePassword', {
+        'viewId': viewId,
+        'password': password,
+      });
 }

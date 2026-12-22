@@ -32,6 +32,13 @@ void main() {
         case 'setMetadata':
         case 'flattenForm':
           return '/tmp/tool.pdf';
+        case 'removePages':
+        case 'reorderPages':
+        case 'addPageNumbers':
+        case 'addWatermark':
+        case 'protectWithPassword':
+        case 'removePassword':
+          return '/tmp/tool2.pdf';
         case 'libraryAdd':
           return {'documentId': 3, 'locationId': 7, 'isNew': true};
         case 'libraryList':
@@ -331,6 +338,31 @@ void main() {
     expect(crop['left'], 0.1);
     expect(crop['bottom'], 0.4);
     expect((calls[3].arguments as Map<dynamic, dynamic>)['title'], 'Book');
+  });
+
+  test('editing and protection tools reach the channel', () async {
+    final controller = BilanPdfController();
+
+    await controller.removePages([1]);
+    await controller.reorderPages([2, 0, 1]);
+    await controller.addPageNumbers(startAt: 3, fontSize: 12);
+    await controller.addWatermark('Bilan', fontSize: 30);
+    await controller.protectWithPassword('secret');
+    await controller.removePassword('secret');
+
+    expect(calls.map((call) => call.method), [
+      'removePages',
+      'reorderPages',
+      'addPageNumbers',
+      'addWatermark',
+      'protectWithPassword',
+      'removePassword',
+    ]);
+    expect((calls[0].arguments as Map<dynamic, dynamic>)['pages'], [1]);
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['order'], [2, 0, 1]);
+    expect((calls[2].arguments as Map<dynamic, dynamic>)['startAt'], 3);
+    expect((calls[3].arguments as Map<dynamic, dynamic>)['text'], 'Bilan');
+    expect((calls[4].arguments as Map<dynamic, dynamic>)['password'], 'secret');
   });
 
   test('navigation methods reach the channel', () async {

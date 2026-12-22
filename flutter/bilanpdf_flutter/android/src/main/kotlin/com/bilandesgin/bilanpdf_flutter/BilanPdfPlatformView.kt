@@ -542,6 +542,36 @@ class BilanPdfPlatformView(
             pdfTools.flattenForm(source, destination)
         }
 
+    fun removePages(pages: List<Int>, result: MethodChannel.Result) =
+        runTool(result, "remove_failed") { source, destination ->
+            pdfTools.removePages(source, pages, destination)
+        }
+
+    fun reorderPages(order: List<Int>, result: MethodChannel.Result) =
+        runTool(result, "reorder_failed") { source, destination ->
+            pdfTools.reorderPages(source, order, destination)
+        }
+
+    fun addPageNumbers(startAt: Int, fontSize: Float, result: MethodChannel.Result) =
+        runTool(result, "page_numbers_failed") { source, destination ->
+            pdfTools.addPageNumbers(source, destination, startAt, fontSize)
+        }
+
+    fun addWatermark(text: String, fontSize: Float, result: MethodChannel.Result) =
+        runTool(result, "watermark_failed") { source, destination ->
+            pdfTools.addWatermark(source, destination, text, fontSize)
+        }
+
+    fun protectWithPassword(password: String, result: MethodChannel.Result) =
+        runTool(result, "protect_failed") { source, destination ->
+            pdfTools.protectWithPassword(source, destination, password)
+        }
+
+    fun removePassword(password: String, result: MethodChannel.Result) =
+        runTool(result, "unprotect_failed") { source, destination ->
+            pdfTools.removePassword(source, password, destination)
+        }
+
     /**
      * Runs a document tool on the source and returns the path of the new PDF.
      * The work stays on the platform view's worker thread.

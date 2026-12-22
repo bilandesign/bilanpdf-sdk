@@ -173,6 +173,32 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result
             )
             "flattenForm" -> view.flattenForm(result)
+            "removePages" -> view.removePages(
+                call.argument<List<Int>>("pages") ?: emptyList(),
+                result
+            )
+            "reorderPages" -> view.reorderPages(
+                call.argument<List<Int>>("order") ?: emptyList(),
+                result
+            )
+            "addPageNumbers" -> view.addPageNumbers(
+                call.argument("startAt") ?: 1,
+                (call.argument<Double>("fontSize") ?: 10.0).toFloat(),
+                result
+            )
+            "addWatermark" -> view.addWatermark(
+                call.argument("text") ?: "",
+                (call.argument<Double>("fontSize") ?: 48.0).toFloat(),
+                result
+            )
+            "protectWithPassword" -> view.protectWithPassword(
+                call.argument("password") ?: "",
+                result
+            )
+            "removePassword" -> view.removePassword(
+                call.argument("password") ?: "",
+                result
+            )
             "close" -> result.success(view.close())
             else -> result.notImplemented()
         }
