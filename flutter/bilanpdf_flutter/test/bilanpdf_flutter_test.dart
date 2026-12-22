@@ -26,6 +26,12 @@ void main() {
           return {'path': '/tmp/searchable.pdf', 'pages': 2};
         case 'ocrPage':
           return 'recognized text';
+        case 'extractPages':
+        case 'rotatePages':
+        case 'cropPages':
+        case 'setMetadata':
+        case 'flattenForm':
+          return '/tmp/tool.pdf';
         case 'libraryAdd':
           return {'documentId': 3, 'locationId': 7, 'isNew': true};
         case 'libraryList':
@@ -298,6 +304,33 @@ void main() {
     expect(calls.map((call) => call.method), ['exportDocx', 'makeSearchable', 'ocrPage']);
     expect((calls[0].arguments as Map<dynamic, dynamic>)['title'], 'Book');
     expect((calls[2].arguments as Map<dynamic, dynamic>)['page'], 2);
+  });
+
+  test('pdf tools reach the channel with their arguments', () async {
+    final controller = BilanPdfController();
+
+    expect(await controller.extractPages([0, 2]), '/tmp/tool.pdf');
+    expect(await controller.rotatePages([1], 90), '/tmp/tool.pdf');
+    expect(
+      await controller.cropPages([0], left: 0.1, top: 0.2, right: 0.3, bottom: 0.4),
+      '/tmp/tool.pdf',
+    );
+    expect(await controller.setMetadata(title: 'Book', author: 'Bilan'), '/tmp/tool.pdf');
+    expect(await controller.flattenForm(), '/tmp/tool.pdf');
+
+    expect(calls.map((call) => call.method), [
+      'extractPages',
+      'rotatePages',
+      'cropPages',
+      'setMetadata',
+      'flattenForm',
+    ]);
+    expect((calls[0].arguments as Map<dynamic, dynamic>)['pages'], [0, 2]);
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['rotation'], 90);
+    final crop = calls[2].arguments as Map<dynamic, dynamic>;
+    expect(crop['left'], 0.1);
+    expect(crop['bottom'], 0.4);
+    expect((calls[3].arguments as Map<dynamic, dynamic>)['title'], 'Book');
   });
 
   test('navigation methods reach the channel', () async {

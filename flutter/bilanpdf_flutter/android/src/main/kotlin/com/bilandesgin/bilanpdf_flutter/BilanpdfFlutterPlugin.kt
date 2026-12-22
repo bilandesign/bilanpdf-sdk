@@ -146,6 +146,33 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "exportDocx" -> view.exportDocx(call.argument("title"), result)
             "makeSearchable" -> view.makeSearchable(result)
             "ocrPage" -> view.ocrPage(call.argument("page") ?: 0, result)
+            "extractPages" -> view.extractPages(
+                call.argument<List<Int>>("pages") ?: emptyList(),
+                result
+            )
+            "rotatePages" -> view.rotatePages(
+                call.argument<List<Int>>("pages") ?: emptyList(),
+                call.argument("rotation") ?: 90,
+                result
+            )
+            "cropPages" -> view.cropPages(
+                call.argument<List<Int>>("pages") ?: emptyList(),
+                (call.argument<Double>("left") ?: 0.0).toFloat(),
+                (call.argument<Double>("top") ?: 0.0).toFloat(),
+                (call.argument<Double>("right") ?: 0.0).toFloat(),
+                (call.argument<Double>("bottom") ?: 0.0).toFloat(),
+                result
+            )
+            "setMetadata" -> view.setMetadata(
+                call.argument("title"),
+                call.argument("author"),
+                call.argument("subject"),
+                call.argument("keywords"),
+                call.argument("creator"),
+                call.argument("producer"),
+                result
+            )
+            "flattenForm" -> view.flattenForm(result)
             "close" -> result.success(view.close())
             else -> result.notImplemented()
         }

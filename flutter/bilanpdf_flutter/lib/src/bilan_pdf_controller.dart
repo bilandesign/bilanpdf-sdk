@@ -306,4 +306,56 @@ class BilanPdfController {
         }) ??
         '';
   }
+
+  /// Writes a copy with only [pages] (zero-based) and returns its path.
+  Future<String?> extractPages(List<int> pages) =>
+      _invoke<String>('extractPages', {'viewId': viewId, 'pages': pages});
+
+  /// Writes a copy with [pages] rotated by [rotation] degrees.
+  Future<String?> rotatePages(List<int> pages, int rotation) =>
+      _invoke<String>('rotatePages', {
+        'viewId': viewId,
+        'pages': pages,
+        'rotation': rotation,
+      });
+
+  /// Writes a copy with [pages] cropped by relative margins (0..1).
+  Future<String?> cropPages(
+    List<int> pages, {
+    double left = 0,
+    double top = 0,
+    double right = 0,
+    double bottom = 0,
+  }) =>
+      _invoke<String>('cropPages', {
+        'viewId': viewId,
+        'pages': pages,
+        'left': left,
+        'top': top,
+        'right': right,
+        'bottom': bottom,
+      });
+
+  /// Writes a copy with updated document metadata.
+  Future<String?> setMetadata({
+    String? title,
+    String? author,
+    String? subject,
+    String? keywords,
+    String? creator,
+    String? producer,
+  }) =>
+      _invoke<String>('setMetadata', {
+        'viewId': viewId,
+        'title': title,
+        'author': author,
+        'subject': subject,
+        'keywords': keywords,
+        'creator': creator,
+        'producer': producer,
+      });
+
+  /// Bakes form fields into the page content and returns the new path.
+  Future<String?> flattenForm() =>
+      _invoke<String>('flattenForm', {'viewId': viewId});
 }

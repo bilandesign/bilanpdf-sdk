@@ -27,6 +27,7 @@ import com.bilandesgin.bilanpdf.signatures.PdfSigner
 import com.bilandesgin.bilanpdf.signatures.SignerCredentials
 import com.bilandesgin.bilanpdf.source.DocumentSource
 import com.bilandesgin.bilanpdf.tools.PdfTools
+import com.bilandesgin.bilanpdf.tools.PdfCropMargins
 import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView
 import com.bilandesgin.bilanpdf.viewer.PageAnnotationMark
 import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
@@ -497,6 +498,71 @@ class BilanPdfPlatformView(
                 handler.post { result.error("sign_failed", t.message, null) }
             } finally {
                 passwordChars.fill('\u0000')
+            }
+        }
+    }
+
+    fun extractPages(pages: List<Int>, result: MethodChannel.Result) =
+        runTool(result, "extract_failed") { source, destination ->
+            pdfTools.extractPages(source, pages, destination)
+        }
+
+    fun rotatePages(pages: List<Int>, rotation: Int, result: MethodChannel.Result) =
+        runTool(result, "rotate_failed") { source, destination ->
+            pdfTools.rotatePages(source, pages, rotation, destination)
+        }
+
+    fun cropPages(
+        pages: List<Int>,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        result: MethodChannel.Result
+    ) = runTool(result, "crop_failed") { source, destination ->
+        pdfTools.cropPages(source, pages, PdfCropMargins(left, top, right, bottom), destination)
+    }
+
+    fun setMetadata(
+        title: String?,
+        author: String?,
+        subject: String?,
+        keywords: String?,
+        creator: String?,
+        producer: String?,
+        result: MethodChannel.Result
+    ) = runTool(result, "metadata_failed") { source, destination ->
+        pdfTools.setMetadata(
+            source, destination, title, author, subject, keywords, creator, producer
+        )
+    }
+
+    fun flattenForm(result: MethodChannel.Result) =
+        runTool(result, "flatten_failed") { source, destination ->
+            pdfTools.flattenForm(source, destination)
+        }
+
+    /**
+     * Runs a document tool on the source and returns the path of the new PDF.
+     * The work stays on the platform view's worker thread.
+     */
+    private fun runTool(
+        result: MethodChannel.Result,
+        errorCode: String,
+        block: suspend (source: Uri, destination: Uri) -> Unit
+    ) {
+        executor.execute {
+            try {
+                val source = sourceUri ?: error("Open a document first")
+                val destination = File(
+                    appContext.filesDir,
+                    "bilanpdf-${System.currentTimeMillis()}.pdf"
+                )
+                runBlocking { block(source, Uri.fromFile(destination)) }
+                handler.post { result.success(destination.absolutePath) }
+            } catch (t: Throwable) {
+                Log.e(TAG, "PDF tool failed: $errorCode", t)
+                handler.post { result.error(errorCode, t.message, null) }
             }
         }
     }
