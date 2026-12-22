@@ -29,6 +29,8 @@ import com.bilandesgin.bilanpdf.source.DocumentSource
 import com.bilandesgin.bilanpdf.tools.PdfTools
 import com.bilandesgin.bilanpdf.tools.PdfCropMargins
 import com.bilandesgin.bilanpdf.tools.PdfImageFormat
+import com.bilandesgin.bilanpdf.tools.PdfTextWidget
+import com.bilandesgin.bilanpdf.tools.PdfCheckBoxWidget
 import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView
 import com.bilandesgin.bilanpdf.viewer.PageAnnotationMark
 import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
@@ -587,6 +589,40 @@ class BilanPdfPlatformView(
         runTool(result, "images_failed") { _, destination ->
             pdfTools.imagesToPdf(images.map(::toUri), destination)
         }
+
+    fun addTextField(
+        page: Int,
+        name: String,
+        left: Float,
+        bottom: Float,
+        width: Float,
+        height: Float,
+        fontSize: Float,
+        result: MethodChannel.Result
+    ) = runTool(result, "add_field_failed") { source, destination ->
+        pdfTools.addTextField(
+            source,
+            PdfTextWidget(page, name, left, bottom, width, height, fontSize),
+            destination
+        )
+    }
+
+    fun addCheckBox(
+        page: Int,
+        name: String,
+        left: Float,
+        bottom: Float,
+        width: Float,
+        height: Float,
+        checked: Boolean,
+        result: MethodChannel.Result
+    ) = runTool(result, "add_field_failed") { source, destination ->
+        pdfTools.addCheckBox(
+            source,
+            PdfCheckBoxWidget(page, name, left, bottom, width, height, checked),
+            destination
+        )
+    }
 
     fun extractImages(result: MethodChannel.Result) {
         runOnWorker(result, "extract_images_failed") {

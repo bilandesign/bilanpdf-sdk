@@ -178,6 +178,21 @@ class BilanPdfLibrary {
     return map.map((key, value) => MapEntry(key.toString(), value));
   }
 
+  /// Recently read documents, newest first.
+  static Future<List<BilanPdfRecentDocument>> recent({int limit = 20}) async {
+    final raw = await _invoke<List<dynamic>>('libraryRecent', {'limit': limit}) ??
+        const [];
+    return raw
+        .map((item) => BilanPdfRecentDocument.fromMap(item as Map<dynamic, dynamic>))
+        .toList();
+  }
+
+  /// Bookmark, note and annotation counters.
+  static Future<Map<String, dynamic>> readingStatistics() async {
+    final map = await _invoke<Map<dynamic, dynamic>>('readingStatistics') ?? const {};
+    return map.map((key, value) => MapEntry(key.toString(), value));
+  }
+
   static Future<T?> _invoke<T>(String method, [dynamic arguments]) async {
     try {
       return await _channel.invokeMethod<T>(method, arguments);
@@ -221,4 +236,28 @@ class BilanPdfFolder {
   final int id;
   final String displayName;
   final String treeUri;
+}
+
+/// A recently read document.
+class BilanPdfRecentDocument {
+  const BilanPdfRecentDocument({
+    required this.documentId,
+    required this.title,
+    required this.startedAt,
+    required this.lastPage,
+  });
+
+  factory BilanPdfRecentDocument.fromMap(Map<dynamic, dynamic> map) {
+    return BilanPdfRecentDocument(
+      documentId: (map['documentId'] as num).toInt(),
+      title: map['title'] as String,
+      startedAt: (map['startedAt'] as num).toInt(),
+      lastPage: (map['lastPage'] as num).toInt(),
+    );
+  }
+
+  final int documentId;
+  final String title;
+  final int startedAt;
+  final int lastPage;
 }

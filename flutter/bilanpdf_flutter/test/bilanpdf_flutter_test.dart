@@ -47,6 +47,15 @@ void main() {
           return [
             {'path': '/tmp/p1-1.png', 'page': 0, 'width': 100, 'height': 200},
           ];
+        case 'addTextField':
+        case 'addCheckBox':
+          return '/tmp/field.pdf';
+        case 'libraryRecent':
+          return [
+            {'documentId': 3, 'title': 'Book', 'startedAt': 1, 'lastPage': 2},
+          ];
+        case 'readingStatistics':
+          return {'bookmarks': 1, 'notes': 2, 'annotations': 3};
         case 'libraryAdd':
           return {'documentId': 3, 'locationId': 7, 'isNew': true};
         case 'libraryList':
@@ -436,6 +445,48 @@ void main() {
     ]);
     expect((calls[0].arguments as Map<dynamic, dynamic>)['others'], ['/tmp/other.pdf']);
     expect((calls[1].arguments as Map<dynamic, dynamic>)['atIndex'], 2);
+  });
+
+  test('form creation and reading history reach the channel', () async {
+    final controller = BilanPdfController();
+
+    expect(
+      await controller.addTextField(
+        page: 0,
+        name: 'email',
+        left: 10,
+        bottom: 10,
+        width: 100,
+        height: 20,
+      ),
+      '/tmp/field.pdf',
+    );
+    expect(
+      await controller.addCheckBox(
+        page: 0,
+        name: 'agree',
+        left: 10,
+        bottom: 40,
+        width: 12,
+        height: 12,
+        checked: true,
+      ),
+      '/tmp/field.pdf',
+    );
+    final recent = await BilanPdfLibrary.recent(limit: 5);
+    expect(recent.single.title, 'Book');
+    expect(recent.single.lastPage, 2);
+    final stats = await BilanPdfLibrary.readingStatistics();
+    expect(stats['notes'], 2);
+
+    expect(calls.map((call) => call.method), [
+      'addTextField',
+      'addCheckBox',
+      'libraryRecent',
+      'readingStatistics',
+    ]);
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['checked'], true);
+    expect((calls[2].arguments as Map<dynamic, dynamic>)['limit'], 5);
   });
 
   test('navigation methods reach the channel', () async {

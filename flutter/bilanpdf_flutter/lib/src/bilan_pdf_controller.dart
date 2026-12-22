@@ -421,4 +421,46 @@ class BilanPdfController {
         .map((image) => BilanPdfExtractedImage.fromMap(image as Map<dynamic, dynamic>))
         .toList();
   }
+
+  /// Adds a fillable text field and returns the new PDF path.
+  Future<String?> addTextField({
+    required int page,
+    required String name,
+    required double left,
+    required double bottom,
+    required double width,
+    required double height,
+    double fontSize = 12,
+  }) =>
+      _invoke<String>('addTextField', {
+        'viewId': viewId,
+        'page': page,
+        'name': name,
+        'left': left,
+        'bottom': bottom,
+        'width': width,
+        'height': height,
+        'fontSize': fontSize,
+      });
+
+  /// Adds a checkbox and returns the new PDF path.
+  Future<String?> addCheckBox({
+    required int page,
+    required String name,
+    required double left,
+    required double bottom,
+    required double width,
+    required double height,
+    bool checked = false,
+  }) =>
+      _invoke<String>('addCheckBox', {
+        'viewId': viewId,
+        'page': page,
+        'name': name,
+        'left': left,
+        'bottom': bottom,
+        'width': width,
+        'height': height,
+        'checked': checked,
+      });
 }

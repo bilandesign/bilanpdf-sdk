@@ -8,6 +8,7 @@ import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
 import com.bilandesgin.bilanpdf.storage.BilanPdfDatabase
 import com.bilandesgin.bilanpdf.storage.db.DocumentWithLocations
 import com.bilandesgin.bilanpdf.storage.repository.LibraryRepository
+import com.bilandesgin.bilanpdf.storage.repository.ReadingRepository
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -33,6 +34,7 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     // Only touched on libraryExecutor.
     private var database: BilanPdfDatabase? = null
     private var library: LibraryRepository? = null
+    private var readingRepository: ReadingRepository? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
@@ -213,6 +215,26 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result
             )
             "extractImages" -> view.extractImages(result)
+            "addTextField" -> view.addTextField(
+                call.argument("page") ?: 0,
+                call.argument("name") ?: "",
+                (call.argument<Double>("left") ?: 0.0).toFloat(),
+                (call.argument<Double>("bottom") ?: 0.0).toFloat(),
+                (call.argument<Double>("width") ?: 0.0).toFloat(),
+                (call.argument<Double>("height") ?: 0.0).toFloat(),
+                (call.argument<Double>("fontSize") ?: 12.0).toFloat(),
+                result
+            )
+            "addCheckBox" -> view.addCheckBox(
+                call.argument("page") ?: 0,
+                call.argument("name") ?: "",
+                (call.argument<Double>("left") ?: 0.0).toFloat(),
+                (call.argument<Double>("bottom") ?: 0.0).toFloat(),
+                (call.argument<Double>("width") ?: 0.0).toFloat(),
+                (call.argument<Double>("height") ?: 0.0).toFloat(),
+                call.argument("checked") ?: false,
+                result
+            )
             "close" -> result.success(view.close())
             else -> result.notImplemented()
         }
@@ -287,6 +309,25 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     "sessions" to stats.sessionCount
                 )
             }
+            "libraryRecent" -> runLibrary(result) {
+                val limit = call.argument<Int>("limit") ?: 20
+                runBlocking { library().recentDocuments(limit) }.map {
+                    mapOf(
+                        "documentId" to it.documentId,
+                        "title" to it.title,
+                        "startedAt" to it.startedAt,
+                        "lastPage" to it.lastPage
+                    )
+                }
+            }
+            "readingStatistics" -> runLibrary(result) {
+                val stats = runBlocking { reading().statistics() }
+                mapOf(
+                    "bookmarks" to stats.bookmarkCount,
+                    "notes" to stats.noteCount,
+                    "annotations" to stats.annotationCount
+                )
+            }
             else -> return false
         }
         return true
@@ -309,6 +350,12 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         database = db
         return LibraryRepository(db.libraryDao(), appContext.contentResolver)
             .also { library = it }
+    }
+
+    private fun reading(): ReadingRepository {
+        readingRepository?.let { return it }
+        val db = database ?: BilanPdfDatabase.build(appContext).also { database = it }
+        return ReadingRepository(db.readingDao()).also { readingRepository = it }
     }
 
     private fun DocumentWithLocations.toMap(): Map<String, Any?> = mapOf(
