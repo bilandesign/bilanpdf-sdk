@@ -187,3 +187,27 @@ class BilanPdfSearchableResult {
   final String path;
   final int pages;
 }
+
+/// One embedded image extracted from a PDF page.
+class BilanPdfExtractedImage {
+  const BilanPdfExtractedImage({
+    required this.path,
+    required this.page,
+    required this.width,
+    required this.height,
+  });
+
+  factory BilanPdfExtractedImage.fromMap(Map<dynamic, dynamic> map) {
+    return BilanPdfExtractedImage(
+      path: map['path'] as String,
+      page: (map['page'] as num).toInt(),
+      width: (map['width'] as num).toInt(),
+      height: (map['height'] as num).toInt(),
+    );
+  }
+
+  final String path;
+  final int page;
+  final int width;
+  final int height;
+}

@@ -39,6 +39,14 @@ void main() {
         case 'protectWithPassword':
         case 'removePassword':
           return '/tmp/tool2.pdf';
+        case 'mergeWith':
+        case 'insertPagesFrom':
+        case 'imagesToPdf':
+          return '/tmp/tool3.pdf';
+        case 'extractImages':
+          return [
+            {'path': '/tmp/p1-1.png', 'page': 0, 'width': 100, 'height': 200},
+          ];
         case 'libraryAdd':
           return {'documentId': 3, 'locationId': 7, 'isNew': true};
         case 'libraryList':
@@ -407,6 +415,27 @@ void main() {
       'libraryRemoveTag',
       'libraryRemoveFolder',
     ]);
+  });
+
+  test('document composition and image extraction reach the channel', () async {
+    final controller = BilanPdfController();
+
+    expect(await controller.mergeWith(['/tmp/other.pdf']), '/tmp/tool3.pdf');
+    expect(await controller.insertPagesFrom('/tmp/other.pdf', atIndex: 2), '/tmp/tool3.pdf');
+    expect(await controller.imagesToPdf(['/tmp/a.png', '/tmp/b.jpg']), '/tmp/tool3.pdf');
+    final images = await controller.extractImages();
+
+    expect(images.single.path, '/tmp/p1-1.png');
+    expect(images.single.page, 0);
+    expect(images.single.width, 100);
+    expect(calls.map((call) => call.method), [
+      'mergeWith',
+      'insertPagesFrom',
+      'imagesToPdf',
+      'extractImages',
+    ]);
+    expect((calls[0].arguments as Map<dynamic, dynamic>)['others'], ['/tmp/other.pdf']);
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['atIndex'], 2);
   });
 
   test('navigation methods reach the channel', () async {

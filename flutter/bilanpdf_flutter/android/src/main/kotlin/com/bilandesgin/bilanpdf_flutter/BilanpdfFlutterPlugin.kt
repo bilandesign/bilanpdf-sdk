@@ -199,6 +199,20 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 call.argument("password") ?: "",
                 result
             )
+            "mergeWith" -> view.mergeWith(
+                call.argument<List<String>>("others") ?: emptyList(),
+                result
+            )
+            "insertPagesFrom" -> view.insertPagesFrom(
+                call.argument("other") ?: "",
+                call.argument("atIndex") ?: 0,
+                result
+            )
+            "imagesToPdf" -> view.imagesToPdf(
+                call.argument<List<String>>("images") ?: emptyList(),
+                result
+            )
+            "extractImages" -> view.extractImages(result)
             "close" -> result.success(view.close())
             else -> result.notImplemented()
         }

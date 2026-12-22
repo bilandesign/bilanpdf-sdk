@@ -396,4 +396,29 @@ class BilanPdfController {
         'viewId': viewId,
         'password': password,
       });
+
+  /// Merges the current document with [others] and returns the new path.
+  Future<String?> mergeWith(List<String> others) =>
+      _invoke<String>('mergeWith', {'viewId': viewId, 'others': others});
+
+  /// Inserts every page of [other] at [atIndex] and returns the new path.
+  Future<String?> insertPagesFrom(String other, {int atIndex = 0}) =>
+      _invoke<String>('insertPagesFrom', {
+        'viewId': viewId,
+        'other': other,
+        'atIndex': atIndex,
+      });
+
+  /// Creates a PDF from image files and returns its path.
+  Future<String?> imagesToPdf(List<String> images) =>
+      _invoke<String>('imagesToPdf', {'viewId': viewId, 'images': images});
+
+  /// Extracts embedded images and returns their paths and sizes.
+  Future<List<BilanPdfExtractedImage>> extractImages() async {
+    final raw =
+        await _invoke<List<dynamic>>('extractImages', {'viewId': viewId}) ?? const [];
+    return raw
+        .map((image) => BilanPdfExtractedImage.fromMap(image as Map<dynamic, dynamic>))
+        .toList();
+  }
 }

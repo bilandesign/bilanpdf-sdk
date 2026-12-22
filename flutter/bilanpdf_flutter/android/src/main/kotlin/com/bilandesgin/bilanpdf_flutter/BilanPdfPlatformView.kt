@@ -28,6 +28,7 @@ import com.bilandesgin.bilanpdf.signatures.SignerCredentials
 import com.bilandesgin.bilanpdf.source.DocumentSource
 import com.bilandesgin.bilanpdf.tools.PdfTools
 import com.bilandesgin.bilanpdf.tools.PdfCropMargins
+import com.bilandesgin.bilanpdf.tools.PdfImageFormat
 import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView
 import com.bilandesgin.bilanpdf.viewer.PageAnnotationMark
 import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
@@ -572,6 +573,49 @@ class BilanPdfPlatformView(
             pdfTools.removePassword(source, password, destination)
         }
 
+    fun mergeWith(others: List<String>, result: MethodChannel.Result) =
+        runTool(result, "merge_failed") { source, destination ->
+            pdfTools.merge(listOf(source) + others.map(::toUri), destination)
+        }
+
+    fun insertPagesFrom(other: String, atIndex: Int, result: MethodChannel.Result) =
+        runTool(result, "insert_failed") { source, destination ->
+            pdfTools.insertPages(source, toUri(other), atIndex, destination)
+        }
+
+    fun imagesToPdf(images: List<String>, result: MethodChannel.Result) =
+        runTool(result, "images_failed") { _, destination ->
+            pdfTools.imagesToPdf(images.map(::toUri), destination)
+        }
+
+    fun extractImages(result: MethodChannel.Result) {
+        runOnWorker(result, "extract_images_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val outputDir = File(appContext.filesDir, "images-${System.currentTimeMillis()}")
+                .apply { mkdirs() }
+            runBlocking {
+                pdfTools.extractImages(source) { slot ->
+                    val extension = if (slot.format == PdfImageFormat.JPEG) "jpg" else "png"
+                    Uri.fromFile(
+                        File(outputDir, "p${slot.pageIndex + 1}-${slot.imageIndex + 1}.$extension")
+                    )
+                }
+            }.map {
+                mapOf(
+                    "path" to it.destination.path,
+                    "page" to it.slot.pageIndex,
+                    "width" to it.slot.width,
+                    "height" to it.slot.height
+                )
+            }
+        }
+    }
+
+    private fun toUri(value: String): Uri {
+        val parsed = Uri.parse(value)
+        return if (parsed.scheme == null) Uri.fromFile(File(value)) else parsed
+    }
+
     /**
      * Runs a document tool on the source and returns the path of the new PDF.
      * The work stays on the platform view's worker thread.
@@ -581,17 +625,29 @@ class BilanPdfPlatformView(
         errorCode: String,
         block: suspend (source: Uri, destination: Uri) -> Unit
     ) {
+        runOnWorker(result, errorCode) {
+            val source = sourceUri ?: error("Open a document first")
+            val destination = File(
+                appContext.filesDir,
+                "bilanpdf-${System.currentTimeMillis()}.pdf"
+            )
+            runBlocking { block(source, Uri.fromFile(destination)) }
+            destination.absolutePath
+        }
+    }
+
+    /** Runs [block] on the worker thread and posts its value (or error) back. */
+    private fun runOnWorker(
+        result: MethodChannel.Result,
+        errorCode: String,
+        block: () -> Any?
+    ) {
         executor.execute {
             try {
-                val source = sourceUri ?: error("Open a document first")
-                val destination = File(
-                    appContext.filesDir,
-                    "bilanpdf-${System.currentTimeMillis()}.pdf"
-                )
-                runBlocking { block(source, Uri.fromFile(destination)) }
-                handler.post { result.success(destination.absolutePath) }
+                val value = block()
+                handler.post { result.success(value) }
             } catch (t: Throwable) {
-                Log.e(TAG, "PDF tool failed: $errorCode", t)
+                Log.e(TAG, "Native call failed: $errorCode", t)
                 handler.post { result.error(errorCode, t.message, null) }
             }
         }
