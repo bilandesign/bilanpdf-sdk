@@ -14,7 +14,7 @@ Legend:
 
 ## Android SDK
 
-Verified on an Android 16 (API 36) x86_64 emulator with 16 KB pages and on the JVM.
+Verified on an Android 17 (API 37.2) x86_64 emulator with 16 KB pages and on the JVM.
 Counts are test methods, not assertions.
 
 | Module | JVM tests | Device tests | Status |
