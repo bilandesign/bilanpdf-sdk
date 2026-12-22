@@ -388,7 +388,7 @@ class AnnotationsJava(context: Context) {
     fun export(source: Uri, annotations: List<PdfAnnotation>, destination: Uri) =
         runBlocking { exporter.export(source, annotations, destination) }
 
-    fun import(source: Uri): List<PdfAnnotation> = runBlocking { importer.import(source) }
+    fun importAnnotations(source: Uri): List<PdfAnnotation> = runBlocking { importer.import(source) }
 }
 
 /**

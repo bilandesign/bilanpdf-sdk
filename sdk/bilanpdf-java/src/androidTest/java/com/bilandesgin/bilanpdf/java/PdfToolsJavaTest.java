@@ -179,6 +179,76 @@ public class PdfToolsJavaTest {
         assertEquals("Java Signer", info.getSignerName());
     }
 
+    @Test
+    public void libraryAndReadingFacadesRoundTrip() throws Exception {
+        BilanPdfDatabase database = Room.inMemoryDatabaseBuilder(context, BilanPdfDatabase.class)
+                .build();
+        try {
+            File pdf = new File(directory, "library.pdf");
+            createPdf(pdf, "Library page");
+
+            LibraryJava library = new LibraryJava(context, database);
+            AddDocumentResult added = library.addDocument(Uri.fromFile(pdf));
+            assertNotNull(added);
+            assertEquals(1, library.documentCount());
+            assertEquals(1, library.listDocuments().size());
+
+            library.setFavorite(added.getDocumentId(), true);
+            assertEquals(1, library.listFavorites().size());
+            library.addTag(added.getDocumentId(), "java");
+            assertEquals(1, library.tags(added.getDocumentId()).size());
+
+            ReadingJava reading = new ReadingJava(database);
+            long bookmarkId = reading.addBookmark(added.getDocumentId(), 0, "start");
+            assertEquals(1, reading.bookmarks(added.getDocumentId()).size());
+            reading.saveProgress(added.getDocumentId(), 1, 0, 1f, "vertical");
+            assertNotNull(reading.progress(added.getDocumentId()));
+            reading.removeBookmark(bookmarkId);
+            assertEquals(0, reading.bookmarks(added.getDocumentId()).size());
+        } finally {
+            database.close();
+        }
+    }
+
+    @Test
+    public void annotationsFacadeRoundTrips() throws Exception {
+        File source = new File(directory, "annotations-source.pdf");
+        createPdf(source, "Annotate me");
+        File destination = new File(directory, "annotations-out.pdf");
+
+        AnnotationsJava annotations = new AnnotationsJava(context);
+        PdfAnnotation annotation = new PdfAnnotation(
+                "annotation-1",
+                0,
+                AnnotationType.HIGHLIGHT,
+                0xFFFFEB3B,
+                Arrays.asList(new NormalizedRect(0.1f, 0.1f, 0.5f, 0.2f)),
+                "note"
+        );
+        annotations.export(
+                Uri.fromFile(source),
+                Arrays.asList(annotation),
+                Uri.fromFile(destination)
+        );
+
+        java.util.List<PdfAnnotation> imported = annotations.importAnnotations(Uri.fromFile(destination));
+        assertEquals(1, imported.size());
+        assertEquals("annotation-1", imported.get(0).getId());
+    }
+
+    @Test
+    public void viewerListenerAdaptersAcceptJavaLambdas() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            BilanPdfPageView view = new BilanPdfPageView(context);
+            JavaPdfViewListeners.onPageRendered(view, page -> { });
+            JavaPdfViewListeners.onError(view, error -> { });
+            JavaPdfViewListeners.onLinkTapped(view, (page, link) -> { });
+            JavaPdfViewListeners.onTextSelected(view, (page, runs) -> { });
+            JavaPdfViewListeners.onHighlightAdded(view, (page, mark) -> { });
+            view.release();
+        });
+    }
+
     private static byte[] readBytes(File file) throws Exception {
         try (FileInputStream input = new FileInputStream(file);
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
