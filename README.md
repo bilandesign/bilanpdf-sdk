@@ -10,7 +10,7 @@ Arabic-first and Latin documents. It provides rendering, a paged viewer,
 a local library, text search, annotations, OCR, editing tools and digital
 signatures, with Java, Jetpack Compose and Flutter bindings.
 
-- No ads, no tracking and no cloud services: everything runs on the device.
+- No tracking and no cloud services: everything runs on the device.
 - 14 Maven modules, so apps can depend only on what they need.
 - Apache-2.0 licensed.
 
@@ -140,5 +140,5 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 Third-party components keep their own licenses; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-BilanPDF and BilanDesgin are trademarks of their owner. PDFium,
-PdfiumAndroid and PDFBox are independent projects.
+BilanDesgin is the trademark of its owner; BilanPDF is one of its projects.
+PDFium, PdfiumAndroid and PDFBox are independent projects.

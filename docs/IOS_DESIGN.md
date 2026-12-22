@@ -5,7 +5,7 @@
 
 ## ما نُفذ (غير متحقق)
 
-- `ios/bilanpdf_flutter.podspec` وإعلان `ios` في `pubspec.yaml`.
+- `ios/bilanpdf_flutter.podspec` وتسجيل `ios` في `pubspec.yaml`.
 - `BilanpdfFlutterPlugin.swift`: تسجيل القناة والـ platform view.
 - `BilanPdfPlatformView.swift` فوق PDFKit:
   - فتح من asset أو ملف/URI، والانتقال إلى صفحة.
