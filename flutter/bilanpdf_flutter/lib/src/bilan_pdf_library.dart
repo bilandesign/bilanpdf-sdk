@@ -130,6 +130,54 @@ class BilanPdfLibrary {
     });
   }
 
+  /// Adds a tag to a document (creates it if needed).
+  static Future<BilanPdfTag> addTag(int documentId, String name) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('libraryAddTag', {
+      'documentId': documentId,
+      'name': name,
+    });
+    if (map == null) {
+      throw const BilanPdfException('library_failed', 'No result from the native side');
+    }
+    return BilanPdfTag.fromMap(map);
+  }
+
+  static Future<void> removeTag(int documentId, int tagId) {
+    return _invoke<void>('libraryRemoveTag', {
+      'documentId': documentId,
+      'tagId': tagId,
+    });
+  }
+
+  /// Tags of one document.
+  static Future<List<BilanPdfTag>> tags(int documentId) async {
+    final raw = await _invoke<List<dynamic>>('libraryTags', {'documentId': documentId}) ??
+        const [];
+    return raw.map((tag) => BilanPdfTag.fromMap(tag as Map<dynamic, dynamic>)).toList();
+  }
+
+  /// Every tag in the library.
+  static Future<List<BilanPdfTag>> allTags() async {
+    final raw = await _invoke<List<dynamic>>('libraryAllTags') ?? const [];
+    return raw.map((tag) => BilanPdfTag.fromMap(tag as Map<dynamic, dynamic>)).toList();
+  }
+
+  /// Directories added through SAF.
+  static Future<List<BilanPdfFolder>> folders() async {
+    final raw = await _invoke<List<dynamic>>('libraryFolders') ?? const [];
+    return raw.map((folder) => BilanPdfFolder.fromMap(folder as Map<dynamic, dynamic>)).toList();
+  }
+
+  static Future<void> removeFolder(int folderId) {
+    return _invoke<void>('libraryRemoveFolder', {'folderId': folderId});
+  }
+
+  /// Counters: documents, locations, sizeBytes, favorites, tags, sessions.
+  static Future<Map<String, dynamic>> statistics() async {
+    final map = await _invoke<Map<dynamic, dynamic>>('libraryStatistics') ?? const {};
+    return map.map((key, value) => MapEntry(key.toString(), value));
+  }
+
   static Future<T?> _invoke<T>(String method, [dynamic arguments]) async {
     try {
       return await _channel.invokeMethod<T>(method, arguments);
@@ -137,4 +185,40 @@ class BilanPdfLibrary {
       throw BilanPdfException(error.code, error.message, error.details);
     }
   }
+}
+
+/// A tag shared by any number of documents.
+class BilanPdfTag {
+  const BilanPdfTag({required this.id, required this.name});
+
+  factory BilanPdfTag.fromMap(Map<dynamic, dynamic> map) {
+    return BilanPdfTag(
+      id: (map['id'] as num).toInt(),
+      name: map['name'] as String,
+    );
+  }
+
+  final int id;
+  final String name;
+}
+
+/// A directory added through the Storage Access Framework.
+class BilanPdfFolder {
+  const BilanPdfFolder({
+    required this.id,
+    required this.displayName,
+    required this.treeUri,
+  });
+
+  factory BilanPdfFolder.fromMap(Map<dynamic, dynamic> map) {
+    return BilanPdfFolder(
+      id: (map['id'] as num).toInt(),
+      displayName: map['displayName'] as String,
+      treeUri: map['treeUri'] as String,
+    );
+  }
+
+  final int id;
+  final String displayName;
+  final String treeUri;
 }

@@ -232,6 +232,47 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 runBlocking { library().setFavorite(id, favorite) }
                 null
             }
+            "libraryAddTag" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                val name = call.argument<String>("name") ?: error("name is required")
+                runBlocking { library().addTag(id, name) }.let {
+                    mapOf("id" to it.id, "name" to it.name)
+                }
+            }
+            "libraryRemoveTag" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                val tagId = call.argument<Int>("tagId")?.toLong() ?: error("tagId is required")
+                runBlocking { library().removeTag(id, tagId) }
+                null
+            }
+            "libraryTags" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                runBlocking { library().tags(id) }.map { mapOf("id" to it.id, "name" to it.name) }
+            }
+            "libraryAllTags" -> runLibrary(result) {
+                runBlocking { library().allTags() }.map { mapOf("id" to it.id, "name" to it.name) }
+            }
+            "libraryFolders" -> runLibrary(result) {
+                runBlocking { library().folders() }.map {
+                    mapOf("id" to it.id, "displayName" to it.displayName, "treeUri" to it.treeUri)
+                }
+            }
+            "libraryRemoveFolder" -> runLibrary(result) {
+                val id = call.argument<Int>("folderId")?.toLong() ?: error("folderId is required")
+                runBlocking { library().removeFolder(id) }
+                null
+            }
+            "libraryStatistics" -> runLibrary(result) {
+                val stats = runBlocking { library().statistics() }
+                mapOf(
+                    "documents" to stats.documentCount,
+                    "locations" to stats.locationCount,
+                    "sizeBytes" to stats.totalSizeBytes,
+                    "favorites" to stats.favoriteCount,
+                    "tags" to stats.tagCount,
+                    "sessions" to stats.sessionCount
+                )
+            }
             else -> return false
         }
         return true

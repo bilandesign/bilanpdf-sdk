@@ -62,6 +62,26 @@ void main() {
           ];
         case 'libraryRemoveLocation':
           return true;
+        case 'libraryAddTag':
+          return {'id': 9, 'name': 'java'};
+        case 'libraryTags':
+        case 'libraryAllTags':
+          return [
+            {'id': 9, 'name': 'java'},
+          ];
+        case 'libraryFolders':
+          return [
+            {'id': 1, 'displayName': 'Books', 'treeUri': 'content://tree/1'},
+          ];
+        case 'libraryStatistics':
+          return {
+            'documents': 1,
+            'locations': 1,
+            'sizeBytes': 10,
+            'favorites': 1,
+            'tags': 1,
+            'sessions': 2,
+          };
         default:
           return null;
       }
@@ -363,6 +383,30 @@ void main() {
     expect((calls[2].arguments as Map<dynamic, dynamic>)['startAt'], 3);
     expect((calls[3].arguments as Map<dynamic, dynamic>)['text'], 'Bilan');
     expect((calls[4].arguments as Map<dynamic, dynamic>)['password'], 'secret');
+  });
+
+  test('library management calls reach the channel', () async {
+    final tag = await BilanPdfLibrary.addTag(3, 'java');
+    expect(tag.id, 9);
+    expect(tag.name, 'java');
+    expect((await BilanPdfLibrary.tags(3)).single.name, 'java');
+    expect((await BilanPdfLibrary.allTags()).single.id, 9);
+    expect((await BilanPdfLibrary.folders()).single.displayName, 'Books');
+    final stats = await BilanPdfLibrary.statistics();
+    expect(stats['documents'], 1);
+    expect(stats['sizeBytes'], 10);
+    await BilanPdfLibrary.removeTag(3, 9);
+    await BilanPdfLibrary.removeFolder(1);
+
+    expect(calls.map((call) => call.method), [
+      'libraryAddTag',
+      'libraryTags',
+      'libraryAllTags',
+      'libraryFolders',
+      'libraryStatistics',
+      'libraryRemoveTag',
+      'libraryRemoveFolder',
+    ]);
   });
 
   test('navigation methods reach the channel', () async {
