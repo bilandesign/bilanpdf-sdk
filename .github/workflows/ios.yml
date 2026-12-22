@@ -1,0 +1,51 @@
+name: iOS build
+
+# Compiles the PDFKit-based iOS implementation of the Flutter plugin on a
+# macOS runner. It is unverified code, so this workflow is the first real test.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'flutter/bilanpdf_flutter/ios/**'
+      - 'flutter/bilanpdf_flutter/lib/**'
+      - 'flutter/bilanpdf_flutter/example/lib/**'
+      - '.github/workflows/ios.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the example for iOS
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate the iOS runner (missing in the repository)
+        working-directory: flutter/bilanpdf_flutter/example
+        run: |
+          flutter pub get
+          flutter create --platforms=ios .
+
+      - name: Build for iOS without signing
+        working-directory: flutter/bilanpdf_flutter/example
+        run: flutter build ios --debug --no-codesign
+
+      - name: Upload the Xcode log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-logs
+          path: |
+            flutter/bilanpdf_flutter/example/build/ios/**/*.log
+            flutter/bilanpdf_flutter/example/ios/Podfile.lock
+          if-no-files-found: ignore
