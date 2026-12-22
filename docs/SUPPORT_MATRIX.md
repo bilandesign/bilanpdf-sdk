@@ -49,6 +49,7 @@ The 16 KB check passes on the reader APK and on `libbilanpdf_text.so`
 | **iOS standalone SDK** | 🟡 | Same Swift implementation, unverified |
 | **Web / WASM** | 💬 | Rust core is designed to compile to `wasm32`, but no web package exists |
 | **Real ARM64 device** | ⏸ | Emulator only; a physical device was not used. Memory/performance on hardware unknown |
+| **Consumer Kotlin version** | 🟡 | 0.1.0 needs Kotlin 2.4+ to read its 2.5 metadata. AGP 9.5.3's built-in Kotlin 2.2 fails; verified with 2.4.20. Fix planned for 0.1.1 |
 | **Android 6–9 (API 23–28)** | 🟡 | `minSdk` is 23, but tests run on API 36. Old SQLite/ART behavior is untested |
 | **Tablets / foldables** | ✅/🟡 | Navigation rail verified on an emulated tablet; multi-window flows are basic |
 | **RTL / Arabic UI** | ✅ | Default layout; English/French/Spanish/Portuguese/German translations included in the reader app of the main repository |

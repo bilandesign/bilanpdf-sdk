@@ -52,6 +52,10 @@ platforms or devices.
 - Android `minSdk` 23, `compileSdk` 37.1
 - JDK 21 (17 minimum)
 - Gradle via the included wrapper
+- **Kotlin 2.4+ for consumers.** The 0.1.0 artifacts use Kotlin 2.5
+  metadata; AGP 9.5.3's built-in Kotlin 2.2 cannot read it
+  (`incompatible version of Kotlin metadata`). Verified with Kotlin 2.4.20
+  in the Flutter example. A future release will lower the metadata version.
 
 ## Installation
 
