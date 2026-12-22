@@ -193,6 +193,16 @@ class BilanPdfLibrary {
     return map.map((key, value) => MapEntry(key.toString(), value));
   }
 
+  /// Writes a full database backup and returns its path.
+  static Future<String?> backup() => _invoke<String>('libraryBackup');
+
+  /// Validates and stages a restore; the app must restart to apply it.
+  static Future<Map<String, dynamic>> restore(String path) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('libraryRestore', {'path': path}) ??
+        const {};
+    return map.map((key, value) => MapEntry(key.toString(), value));
+  }
+
   static Future<T?> _invoke<T>(String method, [dynamic arguments]) async {
     try {
       return await _channel.invokeMethod<T>(method, arguments);

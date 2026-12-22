@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
 import com.bilandesgin.bilanpdf.storage.BilanPdfDatabase
+import com.bilandesgin.bilanpdf.storage.backup.DatabaseBackup
 import com.bilandesgin.bilanpdf.storage.db.DocumentWithLocations
 import com.bilandesgin.bilanpdf.storage.repository.LibraryRepository
 import com.bilandesgin.bilanpdf.storage.repository.ReadingRepository
@@ -13,6 +14,7 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -360,6 +362,29 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     "bookmarks" to stats.bookmarkCount,
                     "notes" to stats.noteCount,
                     "annotations" to stats.annotationCount
+                )
+            }
+            "libraryBackup" -> runLibrary(result) {
+                val db = database ?: BilanPdfDatabase.build(appContext).also { database = it }
+                val destination = File(
+                    appContext.filesDir,
+                    "bilanpdf-backup-${System.currentTimeMillis()}.db"
+                )
+                runBlocking { DatabaseBackup(appContext).export(db, Uri.fromFile(destination)) }
+                destination.absolutePath
+            }
+            "libraryRestore" -> runLibrary(result) {
+                val db = database ?: BilanPdfDatabase.build(appContext).also { database = it }
+                val path = call.argument<String>("path") ?: error("path is required")
+                val backup = DatabaseBackup(appContext)
+                val info = runBlocking {
+                    backup.prepareRestore(db, Uri.fromFile(File(path)))
+                } ?: error("The selected file is not a valid BilanPDF backup")
+                if (!backup.commitPendingRestore()) error("Cannot stage the restore")
+                mapOf(
+                    "documents" to info.documents,
+                    "locations" to info.locations,
+                    "schemaVersion" to info.schemaVersion
                 )
             }
             else -> return false

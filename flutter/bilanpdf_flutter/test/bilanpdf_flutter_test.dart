@@ -60,6 +60,10 @@ void main() {
           ];
         case 'readingStatistics':
           return {'bookmarks': 1, 'notes': 2, 'annotations': 3};
+        case 'libraryBackup':
+          return '/tmp/backup.db';
+        case 'libraryRestore':
+          return {'documents': 1, 'locations': 1, 'schemaVersion': 8};
         case 'libraryAdd':
           return {'documentId': 3, 'locationId': 7, 'isNew': true};
         case 'libraryList':
@@ -539,6 +543,16 @@ void main() {
     final stamp = calls[2].arguments as Map<dynamic, dynamic>;
     expect(stamp['image'], '/tmp/signature.png');
     expect(stamp['left'], 0.5);
+  });
+
+  test('library backup and restore reach the channel', () async {
+    expect(await BilanPdfLibrary.backup(), '/tmp/backup.db');
+    final info = await BilanPdfLibrary.restore('/tmp/backup.db');
+
+    expect(info['documents'], 1);
+    expect(info['schemaVersion'], 8);
+    expect(calls.map((call) => call.method), ['libraryBackup', 'libraryRestore']);
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['path'], '/tmp/backup.db');
   });
 
   test('navigation methods reach the channel', () async {
