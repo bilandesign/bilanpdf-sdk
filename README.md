@@ -38,6 +38,7 @@ platforms or devices.
 | `bilanpdf-viewer` | `BilanPdfPageView`: paged viewer, selection, marker, links, annotations, tiles |
 | `bilanpdf-compose` | Jetpack Compose wrapper (`BilanPdfViewer`, state, document helper) |
 | `bilanpdf-storage` | Room database, SAF library, reading data, search index, backup/restore |
+| `bilanpdf-duplicates` | SHA-256 fingerprinting, duplicate grouping and byte verification |
 | `bilanpdf-search` | Text extraction, normalization, FTS search and BM25 ranking |
 | `bilanpdf-annotations` | Annotation export/import to PDF |
 | `bilanpdf-tools` | 23 PDF editing operations (merge, split, forms, compression, …) |

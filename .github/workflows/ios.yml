@@ -38,14 +38,15 @@ jobs:
 
       - name: Build for iOS without signing
         working-directory: flutter/bilanpdf_flutter/example
-        run: flutter build ios --debug --no-codesign
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter build ios --debug --no-codesign 2>&1 | tee ios-build.log
 
-      - name: Upload the Xcode log on failure
-        if: failure()
+      - name: Upload the Xcode log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-build-logs
-          path: |
-            flutter/bilanpdf_flutter/example/build/ios/**/*.log
-            flutter/bilanpdf_flutter/example/ios/Podfile.lock
-          if-no-files-found: ignore
+          name: ios-build-log
+          path: flutter/bilanpdf_flutter/example/ios-build.log
+          if-no-files-found: warn
