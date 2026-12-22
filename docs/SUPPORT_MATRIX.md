@@ -33,8 +33,9 @@ Counts are test methods, not assertions.
 | `bilanpdf-java` | — | 3 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
 | `bilanpdf-native` (Rust) | 7 (Rust) | 3 | ✅ parity + ~11x benchmark |
+| `bilanpdf-compat-androidpdfviewer` | — | 1 | ✅ legacy AndroidPdfViewer API |
 
-**Totals (SDK):** 97 JVM tests, 109 device tests, 7 Rust tests. All passing.
+**Totals (SDK):** 97 JVM tests, 110 device tests, 7 Rust tests. All passing.
 The 16 KB check passes on the reader APK and on `libbilanpdf_text.so`
 (arm64).
 

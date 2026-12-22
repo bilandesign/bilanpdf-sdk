@@ -36,6 +36,8 @@ dependencies {
     api(project(":sdk:bilanpdf-signatures"))
     api(project(":sdk:bilanpdf-export"))
     api(project(":sdk:bilanpdf-annotations"))
+    api(project(":sdk:bilanpdf-storage"))
+    api(project(":sdk:bilanpdf-viewer"))
     implementation(project(":sdk:bilanpdf-search"))
     implementation(libs.kotlinx.coroutines.android)
 

@@ -11,7 +11,7 @@ a local library, text search, annotations, OCR, editing tools and digital
 signatures, with Java, Jetpack Compose and Flutter bindings.
 
 - No tracking and no cloud services: everything runs on the device.
-- 14 Maven modules, so apps can depend only on what they need.
+- 15 Maven modules, so apps can depend only on what they need.
 - Apache-2.0 licensed.
 
 ## Supported platforms
@@ -47,6 +47,7 @@ platforms or devices.
 | `bilanpdf-export` | Text/Markdown/page images/annotations/DOCX export |
 | `bilanpdf-native` | Optional Rust text core over JNI (with a Kotlin fallback) |
 | `bilanpdf-java` | Blocking Java-friendly facades |
+| `bilanpdf-compat-androidpdfviewer` | Drop-in `com.github.barteksc.pdfviewer` API over BilanPDF |
 
 ## Requirements
 

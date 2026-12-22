@@ -2,6 +2,10 @@ package com.bilandesgin.bilanpdf.java
 
 import android.content.Context
 import android.net.Uri
+import com.bilandesgin.bilanpdf.annotations.AnnotationExporter
+import com.bilandesgin.bilanpdf.annotations.AnnotationImporter
+import com.bilandesgin.bilanpdf.annotations.PdfAnnotation
+import com.bilandesgin.bilanpdf.engine.PdfLink
 import com.bilandesgin.bilanpdf.export.DocumentExporter
 import com.bilandesgin.bilanpdf.search.PdfBoxTextExtractor
 import com.bilandesgin.bilanpdf.search.SearchRepository
@@ -10,8 +14,25 @@ import com.bilandesgin.bilanpdf.signatures.PdfSignatureOptions
 import com.bilandesgin.bilanpdf.signatures.PdfSignatureVerifier
 import com.bilandesgin.bilanpdf.signatures.PdfSigner
 import com.bilandesgin.bilanpdf.signatures.SignerCredentials
+import com.bilandesgin.bilanpdf.storage.BilanPdfDatabase
+import com.bilandesgin.bilanpdf.storage.db.DocumentWithLocations
 import com.bilandesgin.bilanpdf.storage.db.DocumentTextDao
 import com.bilandesgin.bilanpdf.storage.db.SearchHit
+import com.bilandesgin.bilanpdf.storage.db.entity.BookmarkEntity
+import com.bilandesgin.bilanpdf.storage.db.entity.FolderEntity
+import com.bilandesgin.bilanpdf.storage.db.entity.PrivateNoteEntity
+import com.bilandesgin.bilanpdf.storage.db.entity.ReadingProgressEntity
+import com.bilandesgin.bilanpdf.storage.db.entity.TagEntity
+import com.bilandesgin.bilanpdf.storage.model.AccessState
+import com.bilandesgin.bilanpdf.storage.model.AnnotationType
+import com.bilandesgin.bilanpdf.storage.model.AnnotationWithRects
+import com.bilandesgin.bilanpdf.storage.model.NormalizedRect
+import com.bilandesgin.bilanpdf.storage.repository.AddDocumentResult
+import com.bilandesgin.bilanpdf.storage.repository.FolderScanResult
+import com.bilandesgin.bilanpdf.storage.repository.LibraryRepository
+import com.bilandesgin.bilanpdf.storage.repository.LibraryStatistics
+import com.bilandesgin.bilanpdf.storage.repository.ReadingRepository
+import com.bilandesgin.bilanpdf.storage.repository.ReadingStatistics
 import com.bilandesgin.bilanpdf.tools.PdfCheckBoxWidget
 import com.bilandesgin.bilanpdf.tools.PdfChoiceWidget
 import com.bilandesgin.bilanpdf.tools.PdfExtractedImage
@@ -20,8 +41,14 @@ import com.bilandesgin.bilanpdf.tools.PdfImageSlot
 import com.bilandesgin.bilanpdf.tools.PdfStampPlacement
 import com.bilandesgin.bilanpdf.tools.PdfTextWidget
 import com.bilandesgin.bilanpdf.tools.PdfTools
+import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView
+import com.bilandesgin.bilanpdf.viewer.PageAnnotationMark
+import com.bilandesgin.bilanpdf.viewer.PageTextRun
 import kotlinx.coroutines.runBlocking
 import java.security.cert.X509Certificate
+import java.util.function.BiConsumer
+import java.util.function.Consumer
+import java.util.function.IntConsumer
 
 /**
  * Blocking, Java-friendly facade over [PdfTools].
@@ -212,4 +239,193 @@ class DocumentExporterJava(context: Context) {
     ) = blocking { exporter.exportAnnotations(source, annotations, destination) }
 
     private fun <T> blocking(block: suspend () -> T): T = runBlocking { block() }
+}
+
+/**
+ * Blocking, Java-friendly facade over [LibraryRepository].
+ *
+ * Build the database once (`BilanPdfDatabase.build(context)`) and pass it in;
+ * call from a background thread.
+ */
+class LibraryJava(context: Context, database: BilanPdfDatabase) {
+
+    private val repository = LibraryRepository(database.libraryDao(), context.contentResolver)
+
+    @JvmOverloads
+    fun addDocument(uri: Uri, folderId: Long? = null): AddDocumentResult? =
+        blocking { repository.addDocument(uri, folderId) }
+
+    fun addFolder(treeUri: Uri): FolderScanResult = blocking { repository.addFolder(treeUri) }
+
+    fun listDocuments(): List<DocumentWithLocations> = blocking { repository.listDocuments() }
+
+    fun listFavorites(): List<DocumentWithLocations> = blocking { repository.listFavorites() }
+
+    @JvmOverloads
+    fun searchDocuments(query: String, limit: Int = 20): List<DocumentWithLocations> =
+        blocking { repository.searchDocuments(query, limit) }
+
+    fun document(documentId: Long): DocumentWithLocations? = blocking { repository.document(documentId) }
+
+    fun documentCount(): Int = blocking { repository.documentCount() }
+
+    fun setFavorite(documentId: Long, favorite: Boolean) =
+        blocking { repository.setFavorite(documentId, favorite) }
+
+    fun renameDocument(documentId: Long, title: String) =
+        blocking { repository.renameDocument(documentId, title) }
+
+    fun updatePageCount(documentId: Long, pageCount: Int) =
+        blocking { repository.updatePageCount(documentId, pageCount) }
+
+    fun removeLocation(locationId: Long): Boolean = blocking { repository.removeLocation(locationId) }
+
+    fun deleteOriginal(locationId: Long): Boolean = blocking { repository.deleteOriginal(locationId) }
+
+    fun relinkLocation(locationId: Long, uri: Uri): Boolean =
+        blocking { repository.relinkLocation(locationId, uri) }
+
+    fun markAccessState(uri: Uri, state: AccessState) =
+        blocking { repository.markAccessState(uri, state) }
+
+    fun addTag(documentId: Long, name: String): TagEntity =
+        blocking { repository.addTag(documentId, name) }
+
+    fun removeTag(documentId: Long, tagId: Long) = blocking { repository.removeTag(documentId, tagId) }
+
+    fun tags(documentId: Long): List<TagEntity> = blocking { repository.tags(documentId) }
+
+    fun allTags(): List<TagEntity> = blocking { repository.allTags() }
+
+    fun documentsWithTag(tagId: Long): List<DocumentWithLocations> =
+        blocking { repository.documentsWithTag(tagId) }
+
+    fun folders(): List<FolderEntity> = blocking { repository.folders() }
+
+    fun removeFolder(folderId: Long) = blocking { repository.removeFolder(folderId) }
+
+    fun statistics(): LibraryStatistics = blocking { repository.statistics() }
+
+    private fun <T> blocking(block: suspend () -> T): T = runBlocking { block() }
+}
+
+/** Blocking, Java-friendly facade over [ReadingRepository]. */
+class ReadingJava(database: BilanPdfDatabase) {
+
+    private val repository = ReadingRepository(database.readingDao())
+
+    @JvmOverloads
+    fun addBookmark(documentId: Long, pageIndex: Int, label: String? = null): Long =
+        blocking { repository.addBookmark(documentId, pageIndex, label) }
+
+    fun bookmarks(documentId: Long): List<BookmarkEntity> = blocking { repository.bookmarks(documentId) }
+
+    fun removeBookmark(id: Long) = blocking { repository.removeBookmark(id) }
+
+    @JvmOverloads
+    fun addNote(documentId: Long, pageIndex: Int, note: String, quote: String? = null): Long =
+        blocking { repository.addNote(documentId, pageIndex, note, quote) }
+
+    fun notes(documentId: Long): List<PrivateNoteEntity> = blocking { repository.notes(documentId) }
+
+    @JvmOverloads
+    fun searchNotes(query: String, limit: Int = 20): List<PrivateNoteEntity> =
+        blocking { repository.searchNotes(query, limit) }
+
+    fun removeNote(id: Long) = blocking { repository.removeNote(id) }
+
+    fun addQuote(documentId: Long, pageIndex: Int, quote: String): Long =
+        blocking { repository.addQuote(documentId, pageIndex, quote) }
+
+    fun quotes(documentId: Long): List<PrivateNoteEntity> = blocking { repository.quotes(documentId) }
+
+    @JvmOverloads
+    fun saveProgress(
+        documentId: Long,
+        pageIndex: Int,
+        scrollY: Int = 0,
+        zoom: Float = 1f,
+        displayMode: String = "vertical"
+    ) = blocking { repository.saveProgress(documentId, pageIndex, scrollY, zoom, displayMode) }
+
+    fun progress(documentId: Long): ReadingProgressEntity? = blocking { repository.progress(documentId) }
+
+    fun clearProgress(documentId: Long) = blocking { repository.clearProgress(documentId) }
+
+    @JvmOverloads
+    fun addAnnotation(
+        documentId: Long,
+        pageIndex: Int,
+        type: AnnotationType,
+        color: Int,
+        rects: List<NormalizedRect>,
+        contents: String? = null,
+        id: String? = null
+    ): AnnotationWithRects = blocking {
+        if (id == null) {
+            repository.addAnnotation(documentId, pageIndex, type, color, rects, contents)
+        } else {
+            repository.addAnnotation(documentId, pageIndex, type, color, rects, contents, id)
+        }
+    }
+
+    fun annotations(documentId: Long): List<AnnotationWithRects> =
+        blocking { repository.annotations(documentId) }
+
+    fun removeAnnotation(id: String) = blocking { repository.removeAnnotation(id) }
+
+    fun statistics(): ReadingStatistics = blocking { repository.statistics() }
+
+    private fun <T> blocking(block: suspend () -> T): T = runBlocking { block() }
+}
+
+/** Blocking, Java-friendly facade over the annotation exporter/importer. */
+class AnnotationsJava(context: Context) {
+
+    private val exporter = AnnotationExporter(context)
+    private val importer = AnnotationImporter(context)
+
+    fun export(source: Uri, annotations: List<PdfAnnotation>, destination: Uri) =
+        runBlocking { exporter.export(source, annotations, destination) }
+
+    fun import(source: Uri): List<PdfAnnotation> = runBlocking { importer.import(source) }
+}
+
+/**
+ * Adapters that turn Kotlin function properties of [BilanPdfPageView] into
+ * standard Java functional interfaces, so Java callers do not have to return
+ * `kotlin.Unit`.
+ */
+object JavaPdfViewListeners {
+
+    @JvmStatic
+    fun onPageRendered(view: BilanPdfPageView, listener: IntConsumer?) {
+        view.onPageRendered = listener?.let { callback -> { page: Int -> callback.accept(page) } }
+    }
+
+    @JvmStatic
+    fun onError(view: BilanPdfPageView, listener: Consumer<Throwable>?) {
+        view.onError = listener?.let { callback -> { error -> callback.accept(error) } }
+    }
+
+    @JvmStatic
+    fun onLinkTapped(view: BilanPdfPageView, listener: BiConsumer<Int, PdfLink>?) {
+        view.onLinkTapped = listener?.let { callback ->
+            { page, link -> callback.accept(page, link) }
+        }
+    }
+
+    @JvmStatic
+    fun onTextSelected(view: BilanPdfPageView, listener: BiConsumer<Int, List<PageTextRun>>?) {
+        view.onTextSelected = listener?.let { callback ->
+            { page, runs -> callback.accept(page, runs) }
+        }
+    }
+
+    @JvmStatic
+    fun onHighlightAdded(view: BilanPdfPageView, listener: BiConsumer<Int, PageAnnotationMark>?) {
+        view.onHighlightAdded = listener?.let { callback ->
+            { page, mark -> callback.accept(page, mark) }
+        }
+    }
 }

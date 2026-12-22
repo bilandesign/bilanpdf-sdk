@@ -1,16 +1,24 @@
 package com.bilandesgin.bilanpdf.java;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.net.Uri;
 
+import androidx.room.Room;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.bilandesgin.bilanpdf.storage.BilanPdfDatabase;
+import com.bilandesgin.bilanpdf.storage.model.AnnotationType;
+import com.bilandesgin.bilanpdf.storage.model.NormalizedRect;
+import com.bilandesgin.bilanpdf.storage.repository.AddDocumentResult;
+import com.bilandesgin.bilanpdf.annotations.PdfAnnotation;
 import com.bilandesgin.bilanpdf.signatures.PdfSignatureInfo;
 import com.bilandesgin.bilanpdf.signatures.PdfSignatureOptions;
+import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.pdmodel.PDPage;
