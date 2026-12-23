@@ -38,3 +38,10 @@ its own renderer and UI.
 
 > The WASM check is not part of CI yet; run the commands above locally when working on the web core.
 
+
+## Exports
+
+- `normalize_js(text)` - Arabic/Latin normalization used by search.
+- `to_logical_js(text)` - best-effort visual-to-logical Arabic reordering.
+- `is_rtl_js(text)` - true when the text has a strong RTL character.
+

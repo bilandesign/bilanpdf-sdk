@@ -169,3 +169,144 @@ mod tests {
 pub fn normalize_js(input: &str) -> String {
     normalize(input)
 }
+
+// ---------------------------------------------------------------------------
+// Bidi: visual -> logical text (port of the Kotlin ArabicText heuristic)
+// ---------------------------------------------------------------------------
+
+struct Run {
+    text: String,
+    rtl: bool,
+}
+
+fn bidi_normalize(input: &str) -> String {
+    let stripped: String = input
+        .chars()
+        .filter(|c| !matches!(*c, '\u{0640}' | '\u{064B}'..='\u{065F}' | '\u{0670}'))
+        .collect();
+    stripped.nfkc().collect()
+}
+
+/// true = RTL, false = LTR, None = neutral.
+fn direction(c: char) -> Option<bool> {
+    match c {
+        '\u{0660}'..='\u{0669}' | '\u{06F0}'..='\u{06F9}' => None, // Arabic-Indic digits
+        '\u{0590}'..='\u{08FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}' => Some(true),
+        _ if c.is_alphabetic() || c.is_numeric() => Some(false),
+        _ => None,
+    }
+}
+
+fn split_runs(text: &str) -> Vec<Run> {
+    let mut runs = Vec::new();
+    let mut current = String::new();
+    let mut neutral = String::new();
+    let mut current_rtl = false;
+
+    for ch in text.chars() {
+        match direction(ch) {
+            None => neutral.push(ch),
+            Some(dir) => {
+                if current.is_empty() {
+                    current.push_str(&neutral);
+                    neutral.clear();
+                    current_rtl = dir;
+                    current.push(ch);
+                } else if dir == current_rtl {
+                    current.push_str(&neutral);
+                    neutral.clear();
+                    current.push(ch);
+                } else {
+                    runs.push(Run { text: std::mem::take(&mut current), rtl: current_rtl });
+                    current.push_str(&neutral);
+                    neutral.clear();
+                    current_rtl = dir;
+                    current.push(ch);
+                }
+            }
+        }
+    }
+
+    if !neutral.is_empty() {
+        if current.is_empty() {
+            runs.push(Run { text: neutral, rtl: false });
+        } else {
+            current.push_str(&neutral);
+        }
+    }
+    if !current.is_empty() {
+        runs.push(Run { text: current, rtl: current_rtl });
+    }
+    runs
+}
+
+/// Best-effort conversion of Arabic text extracted in visual order to logical
+/// order (same heuristic as the Kotlin `ArabicText.toLogical`).
+pub fn to_logical(input: &str) -> String {
+    if input.is_empty() {
+        return String::new();
+    }
+    let normalized = bidi_normalize(input);
+    let runs = split_runs(&normalized);
+    if !runs.iter().any(|run| run.rtl) {
+        return normalized;
+    }
+
+    let mut out = String::new();
+    for run in runs.iter().rev() {
+        if run.rtl {
+            out.extend(run.text.chars().rev());
+        } else {
+            out.push_str(&run.text);
+        }
+    }
+    out.trim().to_string()
+}
+
+/// True when the text contains a strong right-to-left character.
+pub fn is_rtl(text: &str) -> bool {
+    text.chars().any(|c| direction(c) == Some(true))
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn to_logical_js(input: &str) -> String {
+    to_logical(input)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn is_rtl_js(input: &str) -> bool {
+    is_rtl(input)
+}
+
+    #[test]
+    fn reorders_visual_arabic_to_logical() {
+        assert_eq!("العربية", to_logical("ةيبرعلا"));
+    }
+
+    #[test]
+    fn bidi_keeps_latin_order() {
+        assert_eq!("BilanPDF", to_logical("BilanPDF"));
+    }
+
+    #[test]
+    fn bidi_puts_arabic_before_latin() {
+        assert_eq!("اختبار BilanPDF", to_logical("BilanPDF رابتخا"));
+    }
+
+    #[test]
+    fn bidi_keeps_numbers_readable() {
+        assert_eq!("العربية 123", to_logical("123 ةيبرعلا"));
+    }
+
+    #[test]
+    fn bidi_maps_presentation_forms() {
+        assert_eq!("العربية", to_logical("ﺔﻴﺑﺮﻌﻟﺍ"));
+    }
+
+    #[test]
+    fn detects_rtl() {
+        assert!(is_rtl("مرحبا"));
+        assert!(!is_rtl("hello 123"));
+    }
