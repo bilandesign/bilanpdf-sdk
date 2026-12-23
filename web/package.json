@@ -1,0 +1,9 @@
+{
+  "name": "bilanpdf-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WebAssembly text core of the BilanPDF SDK",
+  "scripts": {
+    "test": "node test/normalize.test.mjs"
+  }
+}

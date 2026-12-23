@@ -43,3 +43,7 @@ logs/
 .DS_Store
 Thumbs.db
 *.log
+
+# WebAssembly build output
+web/pkg/
+web/node_modules/

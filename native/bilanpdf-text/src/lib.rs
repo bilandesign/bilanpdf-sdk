@@ -1,7 +1,8 @@
 //! Text normalization shared by the Android (and future iOS) layers.
 //!
-//! Mirrors the Kotlin `TextNormalizer` so both implementations can be compared
-//! on a corpus.
+//! This is the Rust pilot approved for BilanPDF: it mirrors the Kotlin
+//! `TextNormalizer` so both implementations can be compared on a corpus before
+//! deciding whether to adopt Rust for shared logic.
 
 use jni::objects::{JClass, JString};
 use jni::sys::jstring;
@@ -160,4 +161,11 @@ mod tests {
     fn keeps_arabic_when_folding_latin() {
         assert_eq!("العلم hello", normalize("العلم Héllo"));
     }
+}
+
+/// WebAssembly entry point: the same normalization used by Android.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn normalize_js(input: &str) -> String {
+    normalize(input)
 }
