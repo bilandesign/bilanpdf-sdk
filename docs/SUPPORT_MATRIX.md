@@ -21,7 +21,7 @@ Counts are test methods, not assertions.
 |---|---:|---:|---|
 | `bilanpdf-core` | 16 | — | ✅ |
 | `bilanpdf-engine-pdfium` | — | 5 | ✅ region rendering, 16 KB verified |
-| `bilanpdf-storage` | — | 34 | ✅ migrations 1→8, SAF, backup/restore |
+| `bilanpdf-storage` | — | 34 | ✅ migrations 1→9, SAF, backup/restore |
 | `bilanpdf-duplicates` | — | 10 | ✅ byte-verified groups |
 | `bilanpdf-search` | 28 | 2 | ✅ BM25, Latin/Arabic normalization |
 | `bilanpdf-annotations` | — | 5 | ✅ |
@@ -35,7 +35,7 @@ Counts are test methods, not assertions.
 | `bilanpdf-native` (Rust) | 7 (Rust) | 3 | ✅ parity + ~11x benchmark |
 | `bilanpdf-compat-androidpdfviewer` | — | 1 | ✅ legacy AndroidPdfViewer API |
 
-**Totals (SDK):** 97 JVM tests, 110 device tests, 7 Rust tests. All passing.
+**Totals (SDK):** 96 JVM tests, 116 device tests, 7 Rust tests. All passing.
 The 16 KB check passes on the reader APK and on `libbilanpdf_text.so`
 (arm64).
 
