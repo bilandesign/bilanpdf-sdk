@@ -31,6 +31,8 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
+        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
     }
 }
 
@@ -39,6 +41,7 @@ ksp {
 }
 
 dependencies {
+    api(libs.kotlin.stdlib)
     api(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)

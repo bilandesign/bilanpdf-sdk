@@ -37,10 +37,13 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
+        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
     }
 }
 
 dependencies {
+    api(libs.kotlin.stdlib)
     implementation(project(":sdk:bilanpdf-core"))
     implementation(project(":sdk:bilanpdf-search"))
     api(libs.tesseract4android)

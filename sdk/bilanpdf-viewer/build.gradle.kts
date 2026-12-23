@@ -26,10 +26,13 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
+        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
     }
 }
 
 dependencies {
+    api(libs.kotlin.stdlib)
     api(project(":sdk:bilanpdf-core"))
     // BilanPdfPageView is a RecyclerView, so the type is part of this module's
     // public API and must be visible to consumers (for example bilanpdf-compose).
