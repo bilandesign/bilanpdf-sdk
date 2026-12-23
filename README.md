@@ -1,4 +1,8 @@
-# BilanPDF
+<p align="center">
+  <img src="docs/images/logo-sdk.png" alt="BilanPDF logo" width="140">
+</p>
+
+<h1 align="center">BilanPDF</h1>
 
 [![CI](https://github.com/bilandesign/bilanpdf/actions/workflows/ci.yml/badge.svg)](https://github.com/bilandesign/bilanpdf/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
