@@ -78,3 +78,6 @@ The demo (pdf.js rendering + WASM search) is **not verified in a browser yet**; 
 
 OCR: the demo has an experimental «OCR» button (tesseract.js, language data from `web/prepare-ocr.ps1`). It is not covered by the automated test yet.
 
+
+Library: `web/src/library.mjs` stores documents, locations, tags, favorites, reading progress, bookmarks and notes in IndexedDB (no server). Covered by the browser test.
+

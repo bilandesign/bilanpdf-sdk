@@ -139,6 +139,55 @@ try {
     throw error;
   }
   console.log('web OCR passed');
+
+  // IndexedDB library.
+  const library = await demo.evaluate(async () => {
+    const lib = await import('/src/library.mjs');
+    await lib.clearLibrary();
+    const first = await lib.addDocument({
+      title: 'Alpha Book',
+      uri: 'content://a',
+      displayName: 'alpha.pdf',
+    });
+    await lib.addDocument({ title: 'Beta Book', uri: 'content://b', displayName: 'beta.pdf' });
+    await lib.addDocument({ title: 'Alpha Book', uri: 'content://a', displayName: 'alpha.pdf' });
+
+    const all = await lib.listDocuments();
+    const found = await lib.searchDocuments('beta');
+    await lib.setFavorite(first, true);
+    const tag = await lib.addTag(first, 'web');
+    const tags = await lib.tags(first);
+    await lib.saveProgress(first, { page: 4, zoom: 2, displayMode: 'horizontal' });
+    const progress = await lib.getProgress(first);
+    await lib.addBookmark(first, 2, 'chapter');
+    const bookmarks = await lib.bookmarks(first);
+    await lib.addNote(first, 3, 'remember this');
+    const notes = await lib.notes(first);
+    const favorite = (await lib.listDocuments()).find((document) => document.id === first);
+
+    return {
+      count: all.length,
+      found: found.map((document) => document.title),
+      favorite: favorite.favorite,
+      tag: tag.name,
+      tags: tags.map((entry) => entry.name),
+      page: progress.page,
+      zoom: progress.zoom,
+      bookmarks: bookmarks.length,
+      notes: notes.map((note) => note.text),
+    };
+  });
+
+  assert.strictEqual(library.count, 2);
+  assert.deepStrictEqual(library.found, ['Beta Book']);
+  assert.strictEqual(library.favorite, true);
+  assert.strictEqual(library.tag, 'web');
+  assert.deepStrictEqual(library.tags, ['web']);
+  assert.strictEqual(library.page, 4);
+  assert.strictEqual(library.zoom, 2);
+  assert.strictEqual(library.bookmarks, 1);
+  assert.deepStrictEqual(library.notes, ['remember this']);
+  console.log('web library tests passed');
 } finally {
   await browser.close();
   server.close();

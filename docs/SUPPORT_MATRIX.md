@@ -48,7 +48,7 @@ The 16 KB check passes on the reader APK and on `libbilanpdf_text.so`
 | **Flutter plugin, Android** | ✅ | `flutter analyze` clean, 13 Dart tests, example APK built |
 | **Flutter plugin, iOS** | 🟡 | Swift/PDFKit implementation written; never compiled (needs macOS/Xcode). Compression, signing and library return `not_implemented` |
 | **iOS standalone SDK** | 🟡 | Same Swift implementation, unverified |
-| **Web / WASM** | 🟡 | Text core, demo (pdf.js render + WASM search) and OCR (tesseract.js) verified in headless Chrome. No published npm package, storage or signatures yet |
+| **Web / WASM** | 🟡 | Text core, demo (pdf.js render + WASM search), OCR (tesseract.js) and an IndexedDB library verified in headless Chrome. No published npm package or digital signatures yet |
 | **Real ARM64 device** | ⏸ | Emulator only; a physical device was not used. Memory/performance on hardware unknown |
 | **Consumer Kotlin version** | ✅ | Verified with AGP 9.5.3's built-in Kotlin 2.2 (the SDK uses languageVersion 2.2 and declares stdlib 2.2.0) |
 | **Android 6–9 (API 23–28)** | 🟡 | `minSdk` is 23, but tests run on API 36. Old SQLite/ART behavior is untested |
