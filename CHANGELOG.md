@@ -4,13 +4,51 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-23
+
+Second release: platform completion, search upgrade and long-term signatures.
+**iOS is included but unverified** (see Known limitations).
+
+### Added
+
+- **AndroidPdfViewer compatibility:** `bilanpdf-compat-androidpdfviewer`
+  recreates `com.github.barteksc.pdfviewer` (`PDFView`, `Configurator`,
+  listeners) over BilanPDF, so existing apps only change their dependency.
+- **Java completion:** `LibraryJava`, `ReadingJava`, `AnnotationsJava`,
+  `JavaPdfViewListeners`, alongside `PdfToolsJava`, `SearchJava`,
+  `PdfSignerJava` and `DocumentExporterJava`.
+- **Compose completion:** declarative annotations/links/text runs, selection
+  mode, marker color and highlight callback on `BilanPdfViewer`.
+- **Marker and clipboard in the SDK:** `SelectionMode.MARKER`,
+  `undoLastHighlight`, `PdfTextClipboard`.
+- **Long-term signatures:** DSS with VRI, OCSP/CRL fetching
+  (`HttpRevocationSource`) and PAdES-LTA archive timestamps
+  (`PdfLtv.addArchiveTimestamp`).
+- **Flutter expansion:** DOCX, OCR/searchable PDF, page rotation, annotations
+  export/import, reading data (bookmarks, notes, quotes), library management
+  (tags, folders, statistics, history, backup/restore) and 22 PDF tools.
+- **Web (WASM):** shared Rust text core (normalize, bidi, RTL, join), a JS
+  wrapper with TypeScript types, a browser demo (pdf.js + WASM search), OCR
+  through tesseract.js and an IndexedDB library. Verified in headless Chrome.
+- **iOS (unverified):** Swift/PDFKit platform view in the Flutter plugin with
+  a generated Xcode runner project.
+- Display rotation, print and read-aloud, reflow mode, split two-document
+  reader, tablet navigation rail and six UI languages.
 
 ### Changed
 
-- Search now uses FTS5 with SQLite's native `bm25()` ranking. The database runs
-  on bundled SQLite (`androidx.sqlite:sqlite-bundled`), so FTS5 works from API
-  23; the `SearchRanker` was removed. Migration 8→9 rebuilds the index.
+- Search uses FTS5 with SQLite's native `bm25()`, backed by bundled SQLite;
+  `SearchRanker` was removed and migration 8→9 rebuilds the index.
+- Modules compile with Kotlin `languageVersion`/`apiVersion` 2.2 and declare
+  `kotlin-stdlib:2.2.0`, so AGP 9.5.3's built-in Kotlin 2.2 can consume them.
+
+### Known limitations
+
+- iOS has never been compiled or tested (needs macOS/Xcode); the macOS CI
+  runner was not assigned.
+- The LTV result has not been checked by an external validator (Adobe/veraPDF).
+- Web has no published npm package and no digital signatures yet.
+- Real-device ARM64, memory and performance tests are still pending.
 
 ## [0.1.0] - 2026-12-22
 
