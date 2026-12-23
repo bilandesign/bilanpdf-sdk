@@ -3,20 +3,29 @@
 **Status: text core only.** The PDF viewer for the browser is not implemented yet.
 
 The Rust text core (`native/bilanpdf-text`) compiles to WebAssembly, giving the
-same language-aware normalization on the Web as on Android:
+same language-aware logic on the Web as on Android:
 
 - Arabic diacritic removal and letter unification.
 - European Latin diacritic folding (French, Spanish, Portuguese, German).
 - Whitespace normalization.
+- Visual-to-logical Arabic reordering and RTL detection.
+- Joining selected text fragments.
 
 ## Build
 
+Requires `rustup target add wasm32-unknown-unknown` and
+`cargo install wasm-bindgen-cli --version 0.2.130`.
+
 ```powershell
-rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.130
-cargo build --manifest-path native/bilanpdf-text/Cargo.toml --target wasm32-unknown-unknown --release
-wasm-bindgen native/bilanpdf-text/target/wasm32-unknown-unknown/release/bilanpdf_text.wasm --target nodejs --out-dir web/pkg
+.\web\build.ps1
 ```
+
+It produces:
+
+- `web/pkg/` - Node/CommonJS bindings used by the tests.
+- `web/pkg-web/` - browser bindings (ES module + `.wasm`).
+
+Both are generated and not committed.
 
 ## Test
 
@@ -24,7 +33,20 @@ wasm-bindgen native/bilanpdf-text/target/wasm32-unknown-unknown/release/bilanpdf
 node web/test/normalize.test.mjs
 ```
 
-`web/pkg` is generated and not committed.
+## Usage
+
+```js
+import { normalize, toLogical, isRtl, joinFragments } from './web/src/index.mjs';
+
+normalize('École');        // 'ecole'
+normalize('العَرَبِيَّة');  // 'العربيه'
+toLogical('ةيبرعلا');      // 'العربية'
+isRtl('مرحبا');            // true
+joinFragments(['a', '', ' b']); // 'a b'
+```
+
+In the browser, import `web/pkg-web/bilanpdf_text.js` (the generated ES module)
+after serving the `.wasm` file next to it.
 
 ## Not implemented yet
 
@@ -33,15 +55,5 @@ node web/test/normalize.test.mjs
 - Storage / library on the Web.
 - Signatures and OCR on the Web.
 
-The goal is to share the pure logic through Rust/WASM while each platform keeps
-its own renderer and UI.
-
-> The WASM check is not part of CI yet; run the commands above locally when working on the web core.
-
-
-## Exports
-
-- `normalize_js(text)` - Arabic/Latin normalization used by search.
-- `to_logical_js(text)` - best-effort visual-to-logical Arabic reordering.
-- `is_rtl_js(text)` - true when the text has a strong RTL character.
-
+The goal is to share pure logic through Rust/WASM while each platform keeps its
+own renderer and UI.

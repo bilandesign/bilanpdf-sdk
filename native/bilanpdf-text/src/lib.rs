@@ -310,3 +310,15 @@ pub fn is_rtl_js(input: &str) -> bool {
         assert!(is_rtl("مرحبا"));
         assert!(!is_rtl("hello 123"));
     }
+
+/// Joins selected fragments in reading order, dropping blanks.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn join_fragments_js(fragments: Vec<String>) -> String {
+    fragments
+        .into_iter()
+        .map(|fragment| fragment.trim().to_string())
+        .filter(|fragment| !fragment.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}

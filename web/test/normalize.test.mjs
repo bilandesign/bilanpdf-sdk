@@ -1,23 +1,20 @@
 // Smoke tests for the WASM text core.
-// Build web/pkg first (see web/README.md).
-import { createRequire } from 'node:module';
+// Build web/pkg first: ./web/build.ps1 -SkipNode
 import assert from 'node:assert';
+import { isRtl, joinFragments, normalize, toLogical } from '../src/index.mjs';
 
-const require = createRequire(import.meta.url);
-const core = require('../pkg/bilanpdf_text.js');
+assert.strictEqual(normalize('  Hello\t World  '), 'hello world');
+assert.strictEqual(normalize('École Niño Ação Größe'), 'ecole nino acao grosse');
+assert.strictEqual(normalize('العَرَبِيَّة'), 'العربيه');
+assert.strictEqual(normalize('أحمد على مدرسة'), 'احمد علي مدرسه');
+assert.strictEqual(normalize(''), '');
 
-assert.strictEqual(core.normalize_js('  Hello\t World  '), 'hello world');
-assert.strictEqual(core.normalize_js('École Niño Ação Größe'), 'ecole nino acao grosse');
-assert.strictEqual(core.normalize_js('العَرَبِيَّة'), 'العربيه');
-assert.strictEqual(core.normalize_js('أحمد على مدرسة'), 'احمد علي مدرسه');
-assert.strictEqual(core.normalize_js(''), '');
+assert.strictEqual(toLogical('ةيبرعلا'), 'العربية');
+assert.strictEqual(toLogical('BilanPDF رابتخا'), 'اختبار BilanPDF');
+assert.strictEqual(toLogical('123 ةيبرعلا'), 'العربية 123');
+assert.strictEqual(isRtl('مرحبا'), true);
+assert.strictEqual(isRtl('hello'), false);
 
-console.log('wasm normalize tests passed');
+assert.strictEqual(joinFragments([' a ', '', ' b']), 'a b');
 
-assert.strictEqual(core.to_logical_js('ةيبرعلا'), 'العربية');
-assert.strictEqual(core.to_logical_js('BilanPDF رابتخا'), 'اختبار BilanPDF');
-assert.strictEqual(core.to_logical_js('123 ةيبرعلا'), 'العربية 123');
-assert.strictEqual(core.is_rtl_js('مرحبا'), true);
-assert.strictEqual(core.is_rtl_js('hello'), false);
-
-console.log('wasm bidi tests passed');
+console.log('wasm text core tests passed');

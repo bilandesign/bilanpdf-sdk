@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "description": "WebAssembly text core of the BilanPDF SDK",
+  "main": "src/index.mjs",
+  "types": "src/index.d.ts",
   "scripts": {
+    "build": "pwsh ./build.ps1",
     "test": "node test/normalize.test.mjs"
   }
 }
