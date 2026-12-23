@@ -57,3 +57,13 @@ after serving the `.wasm` file next to it.
 
 The goal is to share pure logic through Rust/WASM while each platform keeps its
 own renderer and UI.
+
+## Browser demo
+
+```powershell
+.\\web\\build.ps1 -SkipNode   # generates web/pkg-web too
+python -m http.server 8000
+# open http://localhost:8000/web/demo/
+```n
+The demo (pdf.js rendering + WASM search) is **not verified in a browser yet**; only its pure search helper and the WASM core are covered by Node tests.
+

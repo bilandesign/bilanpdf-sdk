@@ -1,0 +1,79 @@
+// Minimal browser demo: pdf.js renders, the BilanPDF WASM core normalizes
+// Arabic/Latin text for the search.
+//
+// Serve the repository over HTTP (module imports and fetch of the .wasm do
+// not work from file://), for example: python -m http.server 8000
+// Then open http://localhost:8000/web/demo/
+import init, { normalize_js } from '../pkg-web/bilanpdf_text.js';
+import { findPages } from '../src/search.mjs';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const fileInput = document.getElementById('file');
+const queryInput = document.getElementById('query');
+const searchButton = document.getElementById('search');
+const status = document.getElementById('status');
+const pages = document.getElementById('pages');
+const hitsList = document.getElementById('hits');
+
+/** @type {string[]} */
+let pageTexts = [];
+/** @type {HTMLCanvasElement[]} */
+let canvases = [];
+
+await init();
+
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files?.[0];
+  if (!file) return;
+
+  status.textContent = 'جارٍ الفتح…';
+  const data = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data }).promise;
+
+  pageTexts = [];
+  canvases = [];
+  pages.replaceChildren();
+  hitsList.replaceChildren();
+
+  for (let number = 1; number <= pdf.numPages; number++) {
+    const page = await pdf.getPage(number);
+    const content = await page.getTextContent();
+    pageTexts.push(content.items.map((item) => item.str).join(' '));
+
+    const viewport = page.getViewport({ scale: 1.2 });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    canvas.dataset.page = String(number - 1);
+    pages.appendChild(canvas);
+    canvases.push(canvas);
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+  }
+
+  status.textContent = `${pdf.numPages} صفحة جاهزة.`;
+});
+
+searchButton.addEventListener('click', () => {
+  const hits = findPages(normalize_js, pageTexts, queryInput.value);
+  hitsList.replaceChildren();
+  canvases.forEach((canvas) => canvas.classList.remove('match'));
+
+  if (hits.length === 0) {
+    status.textContent = 'لا نتائج.';
+    return;
+  }
+
+  status.textContent = `${hits.length} صفحة مطابقة.`;
+  for (const hit of hits) {
+    canvases[hit.page].classList.add('match');
+
+    const item = document.createElement('li');
+    item.textContent = `صفحة ${hit.page + 1}: ${hit.snippet}`;
+    item.addEventListener('click', () => {
+      canvases[hit.page].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    hitsList.appendChild(item);
+  }
+});
