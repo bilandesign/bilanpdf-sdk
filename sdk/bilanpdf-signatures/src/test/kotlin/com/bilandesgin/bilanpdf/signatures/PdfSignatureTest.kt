@@ -256,6 +256,67 @@ class PdfSignatureTest {
         assertNotNull(token.timeStampInfo)
     }
 
+    private fun timestampSource(tsa: Identity): TimestampSource {
+        val digestProvider = org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder()
+            .build()
+        val tsaSigner = JcaContentSignerBuilder("SHA256withRSA").build(tsa.keyPair.private)
+        val signerInfoGenerator = org.bouncycastle.cms.jcajce.JcaSignerInfoGeneratorBuilder(
+            digestProvider
+        ).build(tsaSigner, tsa.certificate)
+        val tokenGenerator = org.bouncycastle.tsp.TimeStampTokenGenerator(
+            signerInfoGenerator,
+            digestProvider.get(
+                org.bouncycastle.asn1.x509.AlgorithmIdentifier(
+                    org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_sha256
+                )
+            ),
+            org.bouncycastle.asn1.ASN1ObjectIdentifier("1.2.3.4.1")
+        )
+        tokenGenerator.addCertificates(
+            org.bouncycastle.util.CollectionStore(
+                listOf(org.bouncycastle.cert.jcajce.JcaX509CertificateHolder(tsa.certificate))
+            )
+        )
+        val responseGenerator = org.bouncycastle.tsp.TimeStampResponseGenerator(
+            tokenGenerator,
+            org.bouncycastle.tsp.TSPAlgorithms.ALLOWED
+        )
+        return TimestampSource { requestBytes ->
+            responseGenerator.generate(
+                org.bouncycastle.tsp.TimeStampRequest(requestBytes),
+                BigInteger.ONE,
+                Date()
+            ).encoded
+        }
+    }
+
+    @Test
+    fun `adds a verifiable archive timestamp`() {
+        val identity = newIdentity("Archive Signer")
+        val tsa = newIdentity("Archive TSA", timeStamping = true)
+
+        val signed = sign(samplePdf(), identity, PdfSignatureOptions())
+        val withDss = PdfLtv.addValidationInfo(
+            signed,
+            LtvMaterial(certificates = listOf(identity.certificate.encoded))
+        )
+
+        val archived = PdfLtv.addArchiveTimestamp(withDss, timestampSource(tsa))
+
+        assertTrue(archived.size > withDss.size)
+        val all = PdfSignatureVerifier.verifyAll(archived, setOf(tsa.certificate))
+        assertEquals(2, all.size)
+        assertTrue(all[0].valid)
+        assertFalse(all[0].isDocumentTimestamp)
+
+        val stamp = all[1]
+        assertTrue(stamp.isDocumentTimestamp)
+        assertTrue(stamp.valid)
+        assertTrue(stamp.digestMatches)
+        assertTrue(stamp.coversWholeDocument)
+        assertEquals(true, stamp.chainTrusted)
+    }
+
     private fun pkcs12(identity: Identity, password: CharArray): ByteArray {
         val store = java.security.KeyStore.getInstance("PKCS12")
         store.load(null, null)

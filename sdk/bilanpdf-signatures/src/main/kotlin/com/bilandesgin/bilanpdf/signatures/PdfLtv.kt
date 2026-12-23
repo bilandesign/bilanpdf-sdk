@@ -5,6 +5,9 @@ import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
+import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface
+import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions
 import java.io.ByteArrayOutputStream
 
 /**
@@ -77,6 +80,83 @@ object PdfLtv {
             )
         }
     }
+
+    /**
+     * Adds a PAdES-LTA archive timestamp: a document time-stamp signature
+     * (`/Type /DocTimeStamp`, `/SubFilter /ETSI.RFC3161`) over the whole file,
+     * including the DSS added by [addValidationInfo].
+     *
+     * @return the PDF with one more incremental revision.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun addArchiveTimestamp(
+        pdf: ByteArray,
+        timestampSource: TimestampSource,
+        digestAlgorithm: String = "SHA-256",
+        reservedBytes: Int = 16 * 1024
+    ): ByteArray {
+        require(reservedBytes >= 1024) { "reservedBytes must be at least 1024" }
+        val digestOid = digestOid(digestAlgorithm)
+            ?: throw PdfSignatureException("Unsupported digest algorithm $digestAlgorithm")
+
+        try {
+            val output = ByteArrayOutputStream(pdf.size + reservedBytes + 4096)
+            PDDocument.load(pdf).use { document ->
+                val signature = PDSignature().apply {
+                    setType(COSName.DOC_TIME_STAMP)
+                    setFilter(PDSignature.FILTER_ADOBE_PPKLITE)
+                    setSubFilter(COSName.getPDFName("ETSI.RFC3161"))
+                    signDate = java.util.Calendar.getInstance()
+                }
+
+                val signer = SignatureInterface { content ->
+                    val bytes = content.readBytes()
+                    val digest = java.security.MessageDigest.getInstance(digestAlgorithm)
+                        .digest(bytes)
+                    val requestGenerator = org.bouncycastle.tsp.TimeStampRequestGenerator()
+                    requestGenerator.setCertReq(true)
+                    val request = requestGenerator.generate(
+                        digestOid,
+                        digest,
+                        java.math.BigInteger(64, java.security.SecureRandom())
+                    )
+                    val response = org.bouncycastle.tsp.TimeStampResponse(
+                        timestampSource.request(request.encoded)
+                    )
+                    response.validate(request)
+                    response.timeStampToken?.encoded
+                        ?: throw PdfSignatureException("The timestamp authority returned no token")
+                }
+
+                val options = SignatureOptions().apply {
+                    preferredSignatureSize = reservedBytes
+                }
+                try {
+                    document.addSignature(signature, signer, options)
+                    document.saveIncremental(output)
+                } finally {
+                    options.close()
+                }
+            }
+            return output.toByteArray()
+        } catch (t: Throwable) {
+            throw PdfSignatureException(
+                "Failed to add an archive timestamp: ${t.message ?: t.javaClass.simpleName}",
+                t
+            )
+        }
+    }
+
+    /** OID of a digest algorithm accepted by RFC 3161. */
+    private fun digestOid(algorithm: String): org.bouncycastle.asn1.ASN1ObjectIdentifier? =
+        when (algorithm.uppercase()) {
+            "SHA-1" -> org.bouncycastle.asn1.oiw.OIWObjectIdentifiers.idSHA1
+            "SHA-256" -> org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_sha256
+            "SHA-384" -> org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_sha384
+            "SHA-512" -> org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_sha512
+            else -> null
+        }
 
     private fun addStreams(
         document: PDDocument,

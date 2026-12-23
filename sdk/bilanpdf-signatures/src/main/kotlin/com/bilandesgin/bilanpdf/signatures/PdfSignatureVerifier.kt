@@ -1,5 +1,6 @@
 package com.bilandesgin.bilanpdf.signatures
 
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
 import org.bouncycastle.asn1.ASN1OctetString
@@ -41,7 +42,9 @@ data class PdfSignatureInfo(
     val coversWholeDocument: Boolean,
     val signatureValid: Boolean,
     val digestMatches: Boolean,
-    val chainTrusted: Boolean?
+    val chainTrusted: Boolean?,
+    /** True for a PAdES-LTA archive timestamp (`/Type /DocTimeStamp`). */
+    val isDocumentTimestamp: Boolean = false
 ) {
     val valid: Boolean get() = signatureValid && digestMatches
 }
@@ -100,6 +103,11 @@ object PdfSignatureVerifier {
 
         val signedContent = signature.getSignedContent(pdf)
         val rawContents = signature.getContents(pdf)
+
+        if (isDocumentTimestamp(signature)) {
+            return timestampInfo(signature, pdf, range, signedContent, rawContents, trustedRoots)
+        }
+
         val cleaned = DerContents.trim(rawContents)
         val contents = if (cleaned.isEmpty()) {
             throw PdfSignatureException("Signature has empty contents")
@@ -187,6 +195,111 @@ object PdfSignatureVerifier {
             signatureValid = allSignaturesValid,
             digestMatches = allDigestsMatch,
             chainTrusted = chainTrusted
+        )
+    }
+
+    private fun isDocumentTimestamp(signature: PDSignature): Boolean {
+        val type = signature.cosObject.getDictionaryObject(COSName.TYPE)
+        return type == COSName.DOC_TIME_STAMP || signature.subFilter == "ETSI.RFC3161"
+    }
+
+    /**
+     * Verifies a PAdES-LTA document timestamp: the RFC 3161 token signature and
+     * its message imprint over the signed bytes.
+     */
+    private fun timestampInfo(
+        signature: PDSignature,
+        pdf: ByteArray,
+        range: IntArray,
+        signedContent: ByteArray,
+        rawContents: ByteArray,
+        trustedRoots: Set<X509Certificate>
+    ): PdfSignatureInfo {
+        val trimmed = DerContents.trim(rawContents)
+        if (trimmed.isEmpty()) throw PdfSignatureException("Timestamp has empty contents")
+
+        val token = try {
+            org.bouncycastle.tsp.TimeStampToken(
+                org.bouncycastle.asn1.cms.ContentInfo.getInstance(
+                    org.bouncycastle.asn1.ASN1Primitive.fromByteArray(trimmed)
+                )
+            )
+        } catch (t: Throwable) {
+            throw PdfSignatureException("Timestamp contents are not a valid RFC 3161 token", t)
+        }
+
+        val info = token.timeStampInfo
+        val digestAlgorithm = digestName(info.hashAlgorithm.algorithm.id)
+        val digestMatches = digestAlgorithm != null && try {
+            java.security.MessageDigest.getInstance(digestAlgorithm)
+                .digest(signedContent)
+                .contentEquals(info.messageImprintDigest)
+        } catch (_: Throwable) {
+            false
+        }
+
+        val provider = BouncyCastleProvider()
+        val holders = token.certificates.getMatches(null).mapNotNull {
+            it as? org.bouncycastle.cert.X509CertificateHolder
+        }
+        val converter = JcaX509CertificateConverter().setProvider(provider)
+        val certificates = holders.mapNotNull {
+            try {
+                converter.getCertificate(it)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        val sid = token.sid
+        val certificate = holders
+            .firstOrNull { it.issuer == sid.issuer && it.serialNumber == sid.serialNumber }
+            ?.let {
+                try {
+                    converter.getCertificate(it)
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+
+        val signatureValid = if (certificate == null) {
+            false
+        } else {
+            try {
+                token.validate(
+                    org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder()
+                        .setProvider(provider)
+                        .build(certificate)
+                )
+                true
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        val coversWholeDocument =
+            range[0] == 0 && range[2].toLong() + range[3].toLong() == pdf.size.toLong()
+        val chainTrusted = if (trustedRoots.isEmpty() || certificate == null) {
+            null
+        } else {
+            chainTrusted(certificate, certificates, trustedRoots)
+        }
+
+        return PdfSignatureInfo(
+            signerName = certificate?.let { commonName(it.subjectX500Principal.name) },
+            signerSubject = certificate?.subjectX500Principal?.name,
+            signerIssuer = certificate?.issuerX500Principal?.name,
+            signingTime = info.genTime,
+            reason = null,
+            location = null,
+            contactInfo = null,
+            subFilter = signature.subFilter,
+            digestAlgorithm = digestAlgorithm,
+            signatureAlgorithmOid = null,
+            coversWholeDocument = coversWholeDocument,
+            signatureValid = signatureValid,
+            digestMatches = digestMatches,
+            chainTrusted = chainTrusted,
+            isDocumentTimestamp = true
         )
     }
 
