@@ -111,6 +111,7 @@ See [TESTING.md](TESTING.md) for the full matrix and expected results.
 
 - [API guide](docs/API_GUIDE.md)
 - [Support matrix](docs/SUPPORT_MATRIX.md)
+- [Comparison with other libraries](docs/COMPARISON.md)
 - [Viewer design](docs/VIEWER_DESIGN.md)
 - [Search design](docs/SEARCH_DESIGN.md)
 - [Language support](docs/LANGUAGE_SUPPORT.md)
