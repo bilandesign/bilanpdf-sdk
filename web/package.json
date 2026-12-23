@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "pdfjs-dist": "^3.11.174",
-    "puppeteer-core": "^26.3.0"
+    "puppeteer-core": "^26.3.0",
+    "tesseract.js": "^7.0.0"
   }
 }

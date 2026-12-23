@@ -8,13 +8,22 @@
 // test/browser.html and checks the values computed by the WASM module.
 import assert from 'node:assert';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import puppeteer from 'puppeteer-core';
 
 const root = normalize(fileURLToPath(new URL('..', import.meta.url)));
+
+// tesseract.js fetches <lang>.traineddata.gz; serve the SDK's bundled data.
+const ocrLangDir = join(root, 'ocr-lang');
+await mkdir(ocrLangDir, { recursive: true });
+const engData = await readFile(
+  join(root, '..', 'sdk', 'bilanpdf-ocr', 'src', 'main', 'assets', 'tessdata', 'eng.traineddata')
+);
+await writeFile(join(ocrLangDir, 'eng.traineddata.gz'), gzipSync(engData));
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -22,6 +31,7 @@ const CONTENT_TYPES = {
   '.mjs': 'text/javascript',
   '.wasm': 'application/wasm',
   '.json': 'application/json',
+  '.gz': 'application/gzip',
 };
 
 const server = createServer(async (request, response) => {

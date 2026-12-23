@@ -75,3 +75,6 @@ python -m http.server 8000
 ```n
 The demo (pdf.js rendering + WASM search) is **not verified in a browser yet**; only its pure search helper and the WASM core are covered by Node tests.
 
+
+OCR: the demo has an experimental «OCR» button (tesseract.js, language data from `web/prepare-ocr.ps1`). It is not covered by the automated test yet.
+

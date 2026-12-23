@@ -49,3 +49,5 @@ web/pkg/
 web/node_modules/
 
 web/pkg-web/
+
+web/ocr-lang/

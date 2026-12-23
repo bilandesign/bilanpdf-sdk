@@ -77,3 +77,34 @@ searchButton.addEventListener('click', () => {
     hitsList.appendChild(item);
   }
 });
+
+const ocrButton = document.getElementById('ocr');
+const ocrText = document.getElementById('ocr-text');
+
+// OCR of the first rendered page with tesseract.js (WASM).
+// Language data is served from web/ocr-lang (see web/prepare-ocr.ps1).
+ocrButton.addEventListener('click', async () => {
+  if (canvases.length === 0) return;
+
+  ocrButton.disabled = true;
+  ocrText.textContent = 'جارٍ التعرف الضوئي…';
+  let worker;
+  try {
+    // Loaded on demand so the demo works without tesseract.js installed.
+    const { createWorker } = await import(
+      '../node_modules/tesseract.js/dist/tesseract.esm.min.js'
+    );
+    worker = await createWorker('eng', 1, {
+      langPath: '/ocr-lang',
+      corePath: '/node_modules/tesseract.js-core',
+      gzip: true,
+    });
+    const { data } = await worker.recognize(canvases[0]);
+    ocrText.textContent = (data.text || '').trim();
+  } catch (error) {
+    ocrText.textContent = String(error);
+  } finally {
+    if (worker) await worker.terminate();
+    ocrButton.disabled = false;
+  }
+});

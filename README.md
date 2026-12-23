@@ -23,7 +23,7 @@ signatures, with Java, Jetpack Compose and Flutter bindings.
 | Jetpack Compose | ✅ supported |
 | Flutter (Android) | ✅ supported |
 | iOS (Swift, Flutter plugin) | 🟡 implementation written, **not yet compiled or tested** |
-| Web (WASM/JS) | 💬 planned, not implemented |
+| Web (WASM/JS) | 🟡 text core and demo verified; SDK web package not implemented |
 
 See [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) for the
 tested/unverified breakdown per module and how to report results on other
