@@ -2,9 +2,11 @@ package com.bilandesgin.bilanpdf.search
 
 import android.net.Uri
 import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bilandesgin.bilanpdf.storage.BilanPdfDatabase
+import com.bilandesgin.bilanpdf.storage.db.SearchIndexCallback
 import com.bilandesgin.bilanpdf.storage.repository.LibraryRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -26,7 +28,7 @@ class SearchRepositoryTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        database = Room.inMemoryDatabaseBuilder(context, BilanPdfDatabase::class.java).build()
+        database = Room.inMemoryDatabaseBuilder(context, BilanPdfDatabase::class.java).setDriver(BundledSQLiteDriver()).addCallback(SearchIndexCallback).build()
         library = LibraryRepository(
             dao = database.libraryDao(),
             contentResolver = context.contentResolver,

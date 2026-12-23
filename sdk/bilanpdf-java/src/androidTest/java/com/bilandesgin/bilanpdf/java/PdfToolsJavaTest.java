@@ -8,6 +8,7 @@ import android.content.Context;
 import android.net.Uri;
 
 import androidx.room.Room;
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -182,6 +183,7 @@ public class PdfToolsJavaTest {
     @Test
     public void libraryAndReadingFacadesRoundTrip() throws Exception {
         BilanPdfDatabase database = Room.inMemoryDatabaseBuilder(context, BilanPdfDatabase.class)
+                .setDriver(new BundledSQLiteDriver())
                 .build();
         try {
             File pdf = new File(directory, "library.pdf");

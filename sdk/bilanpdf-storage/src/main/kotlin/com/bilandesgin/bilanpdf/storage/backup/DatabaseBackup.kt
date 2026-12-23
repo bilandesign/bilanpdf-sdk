@@ -3,7 +3,7 @@ package com.bilandesgin.bilanpdf.storage.backup
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
-import android.os.Build
+import androidx.room.useWriterConnection
 import com.bilandesgin.bilanpdf.storage.BilanPdfDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,11 +20,11 @@ data class BackupInfo(
 /**
  * Full-file backup and restore of the BilanPDF Room database.
  *
- * Export takes a consistent snapshot (`VACUUM INTO` on API 30+, a checkpointed
- * copy inside a write transaction below it). Restore never swaps the database
- * while it is open: it validates the file, stores it as pending, and
- * [applyPendingRestore] replaces the database on the next process start
- * (called from `Application.onCreate` before Room opens it).
+ * Export takes a consistent snapshot with `VACUUM INTO` through the configured
+ * SQLite driver (the bundled one supports it on every API level). Restore never
+ * swaps the database while it is open: it validates the file, stores it as
+ * pending, and [applyPendingRestore] replaces the database on the next process
+ * start (called from `Application.onCreate` before Room opens it).
  */
 class DatabaseBackup(context: Context) {
 
@@ -35,7 +35,12 @@ class DatabaseBackup(context: Context) {
         withContext(Dispatchers.IO) {
             val temp = File(appContext.cacheDir, "bilanpdf-backup-${System.nanoTime()}.db")
             try {
-                createSnapshot(database, temp)
+                database.useWriterConnection { connection ->
+                    connection.usePrepared("VACUUM INTO ?") { statement ->
+                        statement.bindText(1, temp.absolutePath)
+                        statement.step()
+                    }
+                }
                 appContext.contentResolver.openOutputStream(destination, "w")?.use { output ->
                     temp.inputStream().use { it.copyTo(output) }
                 } ?: throw IOException("Cannot open output $destination")
@@ -60,7 +65,7 @@ class DatabaseBackup(context: Context) {
                 temp.outputStream().use { input.copyTo(it) }
             } ?: return@withContext null
 
-            val currentVersion = database.openHelper.readableDatabase.version
+            val currentVersion = schemaVersion(database)
             val info = inspect(temp, currentVersion) ?: return@withContext null
             temp.copyTo(stagedFile(), overwrite = true)
             info
@@ -68,6 +73,14 @@ class DatabaseBackup(context: Context) {
             temp.delete()
         }
     }
+
+    /** Reads `PRAGMA user_version` through the configured driver. */
+    internal suspend fun schemaVersion(database: BilanPdfDatabase): Int =
+        database.useWriterConnection { connection ->
+            connection.usePrepared("PRAGMA user_version") { statement ->
+                if (statement.step()) statement.getInt(0) else 0
+            }
+        }
 
     /**
      * Marks the validated restore as pending; it is applied on the next start.
@@ -117,25 +130,6 @@ class DatabaseBackup(context: Context) {
     private fun pendingFile(): File = File(appContext.filesDir, PENDING_NAME)
 
     private fun stagedFile(): File = File(appContext.filesDir, STAGED_NAME)
-
-    private fun createSnapshot(database: BilanPdfDatabase, target: File) {
-        val db = database.openHelper.writableDatabase
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            db.execSQL("VACUUM INTO ?", arrayOf(target.absolutePath))
-        } else {
-            db.query("PRAGMA wal_checkpoint(TRUNCATE)").close()
-            // Hold the write lock while copying so no page changes underneath.
-            db.beginTransaction()
-            try {
-                val source = File(appContext.getDatabasePath(BilanPdfDatabase.DEFAULT_NAME).path)
-                    .takeIf { it.isFile }
-                    ?: File(db.path ?: error("The database has no path"))
-                source.copyTo(target, overwrite = true)
-            } finally {
-                db.endTransaction()
-            }
-        }
-    }
 
     /**
      * Checks the SQLite header, integrity, schema version and required tables.

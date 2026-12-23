@@ -12,13 +12,13 @@ import com.bilandesgin.bilanpdf.storage.db.DocumentTextDao
 import com.bilandesgin.bilanpdf.storage.db.LibraryDao
 import com.bilandesgin.bilanpdf.storage.db.ReadingDao
 import com.bilandesgin.bilanpdf.storage.db.entity.AnnotationEntity
+import com.bilandesgin.bilanpdf.storage.db.executeStatement
 import com.bilandesgin.bilanpdf.storage.db.entity.AnnotationRectEntity
 import com.bilandesgin.bilanpdf.storage.db.entity.BookmarkEntity
 import com.bilandesgin.bilanpdf.storage.db.entity.DocumentEntity
 import com.bilandesgin.bilanpdf.storage.db.entity.DocumentLocationEntity
 import com.bilandesgin.bilanpdf.storage.db.entity.DocumentTagEntity
 import com.bilandesgin.bilanpdf.storage.db.entity.DocumentTextEntity
-import com.bilandesgin.bilanpdf.storage.db.entity.DocumentTextFts
 import com.bilandesgin.bilanpdf.storage.db.entity.FolderEntity
 import com.bilandesgin.bilanpdf.storage.db.entity.LocationFingerprintEntity
 import com.bilandesgin.bilanpdf.storage.db.entity.PrivateNoteEntity
@@ -38,12 +38,11 @@ import com.bilandesgin.bilanpdf.storage.db.entity.TagEntity
         PrivateNoteEntity::class,
         ReadingProgressEntity::class,
         DocumentTextEntity::class,
-        DocumentTextFts::class,
         ReadingSessionEntity::class,
         TagEntity::class,
         DocumentTagEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -320,6 +319,26 @@ abstract class BilanPdfDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Moves the search index from Room's FTS4 to FTS5 (native bm25) and
+         * rebuilds it from document_text. Runs on the bundled SQLite driver,
+         * which provides FTS5 on every API level.
+         */
+        @JvmField
+        val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                com.bilandesgin.bilanpdf.storage.db.SearchIndex.migrate { sql ->
+                    db.execSQL(sql)
+                }
+            }
+
+            override fun migrate(connection: androidx.sqlite.SQLiteConnection) {
+                com.bilandesgin.bilanpdf.storage.db.SearchIndex.migrate { sql ->
+                    connection.executeStatement(sql)
+                }
+            }
+        }
+
         @JvmStatic
         @JvmOverloads
         fun build(context: Context, name: String = DEFAULT_NAME): BilanPdfDatabase =
@@ -329,6 +348,7 @@ abstract class BilanPdfDatabase : RoomDatabase() {
                 name
             )
                 .setDriver(androidx.sqlite.driver.bundled.BundledSQLiteDriver())
+                .addCallback(com.bilandesgin.bilanpdf.storage.db.SearchIndexCallback)
                 .addMigrations(
                     MIGRATION_1_2,
                     MIGRATION_2_3,
@@ -336,7 +356,8 @@ abstract class BilanPdfDatabase : RoomDatabase() {
                     MIGRATION_4_5,
                     MIGRATION_5_6,
                     MIGRATION_6_7,
-                    MIGRATION_7_8
+                    MIGRATION_7_8,
+                    MIGRATION_8_9
                 )
                 .build()
     }

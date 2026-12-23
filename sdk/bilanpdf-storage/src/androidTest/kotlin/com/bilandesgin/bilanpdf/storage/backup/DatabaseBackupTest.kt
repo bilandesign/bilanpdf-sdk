@@ -3,6 +3,7 @@ package com.bilandesgin.bilanpdf.storage.backup
 import android.content.Context
 import android.net.Uri
 import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bilandesgin.bilanpdf.storage.BilanPdfDatabase
@@ -31,7 +32,7 @@ class DatabaseBackupTest {
     fun setUp() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
         databaseName = "backup-test-${System.nanoTime()}.db"
-        database = Room.databaseBuilder(context, BilanPdfDatabase::class.java, databaseName).build()
+        database = Room.databaseBuilder(context, BilanPdfDatabase::class.java, databaseName).setDriver(BundledSQLiteDriver()).build()
         root = File(context.filesDir, "backup-test-${System.nanoTime()}").apply { mkdirs() }
         backup = DatabaseBackup(context)
     }
@@ -58,7 +59,7 @@ class DatabaseBackupTest {
         val size = backup.export(database, Uri.fromFile(destination))
 
         assertTrue(size > 0)
-        val info = backup.inspect(destination, database.openHelper.readableDatabase.version)
+        val info = backup.inspect(destination, backup.schemaVersion(database))
         assertNotNull(info)
         assertEquals(1, info!!.documents)
         assertEquals(1, info.locations)

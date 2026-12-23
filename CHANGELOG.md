@@ -4,6 +4,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Search now uses FTS5 with SQLite's native `bm25()` ranking. The database runs
+  on bundled SQLite (`androidx.sqlite:sqlite-bundled`), so FTS5 works from API
+  23; the `SearchRanker` was removed. Migration 8→9 rebuilds the index.
+
 ## [0.1.0] - 2026-12-22
 
 First public release of the BilanPDF SDK (14 Maven modules published under

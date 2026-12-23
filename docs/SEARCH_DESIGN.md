@@ -27,12 +27,12 @@ Uri
                     └── document_text (text + normalizedText)
                           │ triggers
                           ▼
-                    document_text_fts (FTS4 + unicode61)
+                    document_text_fts (FTS5 + unicode61)
 ```
 
-- FTS4 بامتداد **external content**: النص لا يُخزّن مرتين؛ الفهرس يشير إلى `document_text`.
-- Room يولّد مشغلات المزامنة (بعد الإدراج والتحديث، وقبل الحذف والتحديث).
-- الترحيل `MIGRATION_4_5` ينشئ الجدول والمشغلات نفسها، ثم يعيد بناء الفهرس من الصفوف الموجودة:
+- FTS5 بامتداد **external content**: النص لا يُخزّن مرتين؛ الفهرس يشير إلى `document_text`.
+- مشغلات المزامنة (بعد الإدراج والتحديث، وقبل الحذف والتحديث) تُنشأ في `SearchIndex` لا Room، لأن الجدول ليس كيان Room. الترحيل `MIGRATION_8_9` يحذف FTS4 القديم ومشغلاته ثم ينشئ FTS5 ويعيد بناء الفهرس من الصفوف الموجودة:
+- SQLite المضمّنة (`androidx.sqlite:sqlite-bundled`) هي التي توفر FTS5، لأن SQLite النظام لا يدعمها.
 
 ```sql
 INSERT INTO document_text_fts(document_text_fts) VALUES('rebuild')
@@ -53,9 +53,11 @@ INSERT INTO document_text_fts(document_text_fts) VALUES('rebuild')
 
 ```sql
 SELECT t.documentId, t.pageIndex, t.text
-FROM document_text t
-JOIN document_text_fts f ON t.id = f.rowid
-WHERE document_text_fts MATCH :query
+FROM document_text_fts
+JOIN document_text t ON t.id = document_text_fts.rowid
+WHERE document_text_fts MATCH ?
+ORDER BY bm25(document_text_fts)
+LIMIT ?
 ```
 
 **لماذا الاقتباس؟** حتى لا يفسر المستخدم الرموز `OR` و`NEAR` و`*` و`-` كصيغة FTS، فتُعامل كنص حرفي.
@@ -88,7 +90,7 @@ WHERE document_text_fts MATCH :query
 | القيد | الأثر | المعالجة الحالية/المقترحة |
 |---|---|---|
 | مطابقة الرموز الكاملة أولاً | «علم» لا تطابق «العلم» لأنهما رمزان مختلفان | البادئة `token*` تُجرّب تلقائياً فقط إذا لم توجد نتائج دقيقة |
-| ترتيب على المرشحين | BM25 (Okapi) يُحسب فوق النتائج المرشحة من FTS4، فلا يعرف إحصاءات كامل المدونة | الانتقال إلى FTS5 `bm25` عند توفره |
+| ترتيب على المرشحين | BM25 محسوب فوق المرشحين فقط | تم الانتقال إلى FTS5 عبر SQLite المضمّنة وترتيب `bm25()` الأصلي على كامل الفهرس |
 | مقتطف بسيط | `SearchSnippet` يقتطع حول أول مطابقة نصية؛ لا تظليل داخل الصفحة | إبراز النتائج عند توفر طبقة نص PDFium |
 | ذاكرة PDFBox | `MemoryUsageSetting.setupMixed(32MB)` يسمح بالامتداد إلى ملف مؤقت | ضبط الحد بعد قياس مستندات 300–500 صفحة |
 | ملفات ممسوحة ضوئياً | لا نص مضمّن | `OcrTextExtractor` يشغّل OCR للصفحات بلا نص، والقارئ يستخدمه تلقائياً عند الفهرسة |
@@ -105,7 +107,7 @@ WHERE document_text_fts MATCH :query
 4. نقل توقيع إعادة الفهرسة من `SharedPreferences` في التطبيق إلى طبقة التخزين (بصمة أو size/mtime).
 5. البحث في الملاحظات الخاصة أيضاً.
 6. اختبار tokenizer مع نصوص مشكولة ومختلطة.
-7. الانتقال إلى FTS5 عند توفر Room كافٍ، لاستخدام `bm25` الأصلي و`snippet`.
+7. ~~الانتقال إلى FTS5~~ — تم: SQLite المضمّنة + FTS5 مع `bm25()` الأصلي (الترحيل 8→9).
 
 ---
 

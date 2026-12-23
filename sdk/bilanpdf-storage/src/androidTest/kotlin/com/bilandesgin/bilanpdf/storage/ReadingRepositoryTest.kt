@@ -2,6 +2,7 @@ package com.bilandesgin.bilanpdf.storage
 
 import android.net.Uri
 import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bilandesgin.bilanpdf.storage.model.AnnotationType
@@ -30,7 +31,7 @@ class ReadingRepositoryTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        database = Room.inMemoryDatabaseBuilder(context, BilanPdfDatabase::class.java).build()
+        database = Room.inMemoryDatabaseBuilder(context, BilanPdfDatabase::class.java).setDriver(BundledSQLiteDriver()).build()
         library = LibraryRepository(
             dao = database.libraryDao(),
             contentResolver = context.contentResolver,

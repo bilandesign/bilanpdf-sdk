@@ -15,7 +15,7 @@
 | `bilanpdf-engine-pdfium` | `...engine.pdfium` | تنفيذ PDFium |
 | `bilanpdf-storage` | `...storage` | Room + SAF + بيانات القراءة |
 | `bilanpdf-duplicates` | `...duplicates` | SHA-256 ودمج المحتوى المتطابق |
-| `bilanpdf-search` | `...search` | استخراج النص، التطبيع، FTS4، إحداثيات الكلمات |
+| `bilanpdf-search` | `...search` | استخراج النص، التطبيع، FTS5، إحداثيات الكلمات |
 | `bilanpdf-annotations` | `...annotations` | تصدير/استيراد التعليقات |
 | `bilanpdf-tools` | `...tools` | معالجة PDF عبر PDFBox |
 | `bilanpdf-signatures` | `...signatures` | توقيع PDF رقمي PAdES والتحقق |
@@ -270,8 +270,8 @@ val inside: List<SearchHit> = search.searchInDocument(documentId, "العلم")
 
 - التطبيع: تشكيل، تطويل، بidi controls، توحيد ألف/ياء/تاء مربوطة، NFKC.
 - الاستعلام الدقيق أولاً ثم بادئة `token*` عند عدم وجود نتائج.
-- `SearchRanker` يرتب بعدد تكرار الرموز، و`SearchSnippet.around` يقتطع حول المطابقة.
-- FTS4 + `unicode61`، مع إعادة ترتيب النتائج بـ BM25 في `SearchRanker`.
+- `SearchSnippet.around` يقتطع حول المطابقة.
+- FTS5 + `unicode61` عبر SQLite المضمّنة، والترتيب بـ `bm25()` الأصلي في SQLite (لا يوجد `SearchRanker` بعد الآن).
 
 ### إحداثيات الكلمات
 

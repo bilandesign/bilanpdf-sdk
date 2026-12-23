@@ -2,6 +2,7 @@ package com.bilandesgin.bilanpdf.duplicates
 
 import android.net.Uri
 import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bilandesgin.bilanpdf.storage.BilanPdfDatabase
@@ -30,7 +31,7 @@ class DuplicateDetectorTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        database = Room.inMemoryDatabaseBuilder(context, BilanPdfDatabase::class.java).build()
+        database = Room.inMemoryDatabaseBuilder(context, BilanPdfDatabase::class.java).setDriver(BundledSQLiteDriver()).build()
         repository = LibraryRepository(
             dao = database.libraryDao(),
             contentResolver = context.contentResolver,

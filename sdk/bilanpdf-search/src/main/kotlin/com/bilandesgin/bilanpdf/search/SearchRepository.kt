@@ -1,6 +1,8 @@
 package com.bilandesgin.bilanpdf.search
 
 import android.net.Uri
+import androidx.sqlite.db.SupportSQLiteQuery
+import androidx.sqlite.db.SimpleSQLiteQuery
 import com.bilandesgin.bilanpdf.storage.db.DocumentTextDao
 import com.bilandesgin.bilanpdf.storage.db.SearchHit
 import com.bilandesgin.bilanpdf.storage.db.entity.DocumentTextEntity
@@ -13,8 +15,9 @@ data class IndexResult(
 /**
  * Extracts, normalizes and stores page text, then searches it.
  *
- * Matching uses the FTS4 index over normalized text (whole tokens, implicitly
- * ANDed); hits are reordered with BM25 and callers build snippets separately.
+ * Matching uses the FTS5 index over normalized text (whole tokens, implicitly
+ * ANDed) and SQLite's native `bm25()` orders the hits; callers build snippets
+ * separately.
  */
 class SearchRepository(
     private val dao: DocumentTextDao,
@@ -57,9 +60,9 @@ class SearchRepository(
     suspend fun search(query: String, limit: Int = 50): List<SearchHit> {
         require(limit > 0) { "limit must be positive" }
         val ftsQuery = toFtsQuery(query) ?: return emptyList()
-        val fetch = fetchLimit(limit)
-        val hits = searchWithFallback(query, ftsQuery, fetch) { q, l -> dao.search(q, l) }
-        return SearchRanker.rank(hits, query, limit)
+        return searchWithFallback(query, ftsQuery, limit) { q, l ->
+            dao.searchRaw(contentQuery(q, l))
+        }
     }
 
     /** Searches one document, without letting other documents consume [limit]. */
@@ -70,11 +73,33 @@ class SearchRepository(
     ): List<SearchHit> {
         require(limit > 0) { "limit must be positive" }
         val ftsQuery = toFtsQuery(query) ?: return emptyList()
-        val fetch = fetchLimit(limit)
-        val hits = searchWithFallback(query, ftsQuery, fetch) { q, l ->
-            dao.searchInDocument(documentId, q, l)
+        return searchWithFallback(query, ftsQuery, limit) { q, l ->
+            dao.searchRaw(contentQuery(q, l, documentId))
         }
-        return SearchRanker.rank(hits, query, limit)
+    }
+
+    /**
+     * FTS5 query ordered by bm25. `document_text_fts` is an external-content
+     * index over `document_text.normalizedText`.
+     */
+    private fun contentQuery(
+        ftsQuery: String,
+        limit: Int,
+        documentId: Long? = null
+    ): SupportSQLiteQuery {
+        val sql = StringBuilder(
+            "SELECT t.documentId, t.pageIndex, t.text FROM document_text_fts " +
+                "JOIN document_text t ON t.id = document_text_fts.rowid " +
+                "WHERE document_text_fts MATCH ?"
+        )
+        val args = mutableListOf<Any>(ftsQuery)
+        if (documentId != null) {
+            sql.append(" AND t.documentId = ?")
+            args.add(documentId)
+        }
+        sql.append(" ORDER BY bm25(document_text_fts) LIMIT ?")
+        args.add(limit)
+        return SimpleSQLiteQuery(sql.toString(), args.toTypedArray())
     }
 
     suspend fun isIndexed(documentId: Long): Boolean = dao.pageCount(documentId) > 0
@@ -86,26 +111,18 @@ class SearchRepository(
 
     /**
      * Runs the exact query first, then a prefix query when it found nothing.
-     * More rows are fetched than requested so [SearchRanker] has room to sort.
      */
     private suspend fun searchWithFallback(
         query: String,
         ftsQuery: String,
-        fetchLimit: Int,
+        limit: Int,
         run: suspend (query: String, limit: Int) -> List<SearchHit>
     ): List<SearchHit> {
-        val exact = run(ftsQuery, fetchLimit)
+        val exact = run(ftsQuery, limit)
         if (exact.isNotEmpty()) return exact
 
         val prefix = TextNormalizer.normalize(query).toFtsPrefixQuery() ?: return emptyList()
         if (prefix == ftsQuery) return emptyList()
-        return run(prefix, fetchLimit)
-    }
-
-    private fun fetchLimit(limit: Int): Int =
-        (limit.toLong() * RANK_FACTOR).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-
-    private companion object {
-        const val RANK_FACTOR = 4
+        return run(prefix, limit)
     }
 }

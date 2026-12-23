@@ -4,7 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
+import androidx.sqlite.db.SupportSQLiteQuery
 import com.bilandesgin.bilanpdf.storage.db.entity.DocumentTextEntity
 
 @Dao
@@ -28,19 +30,10 @@ interface DocumentTextDao {
     @Query("SELECT * FROM document_text WHERE documentId = :documentId ORDER BY pageIndex")
     suspend fun pages(documentId: Long): List<DocumentTextEntity>
 
-    @Query(
-        "SELECT t.documentId, t.pageIndex, t.text FROM document_text t " +
-            "JOIN document_text_fts f ON t.id = f.rowid " +
-            "WHERE document_text_fts MATCH :query " +
-            "ORDER BY t.documentId, t.pageIndex LIMIT :limit"
-    )
-    suspend fun search(query: String, limit: Int): List<SearchHit>
-
-    @Query(
-        "SELECT t.documentId, t.pageIndex, t.text FROM document_text t " +
-            "JOIN document_text_fts f ON t.id = f.rowid " +
-            "WHERE document_text_fts MATCH :query AND t.documentId = :documentId " +
-            "ORDER BY t.pageIndex LIMIT :limit"
-    )
-    suspend fun searchInDocument(documentId: Long, query: String, limit: Int): List<SearchHit>
+    /**
+     * Runs an FTS5 search built by the search layer:
+     * `SELECT ... FROM document_text_fts ... MATCH ? ORDER BY bm25(...)`.
+     */
+    @RawQuery
+    suspend fun searchRaw(query: SupportSQLiteQuery): List<SearchHit>
 }

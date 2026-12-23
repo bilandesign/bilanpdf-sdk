@@ -45,6 +45,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.sqlite.bundled)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.pdfbox.android)

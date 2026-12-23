@@ -21,12 +21,12 @@ Counts are test methods, not assertions.
 |---|---:|---:|---|
 | `bilanpdf-core` | 16 | — | ✅ |
 | `bilanpdf-engine-pdfium` | — | 5 | ✅ region rendering, 16 KB verified |
-| `bilanpdf-storage` | — | 33 | ✅ migrations 1→8, SAF, backup/restore |
+| `bilanpdf-storage` | — | 34 | ✅ migrations 1→8, SAF, backup/restore |
 | `bilanpdf-duplicates` | — | 10 | ✅ byte-verified groups |
-| `bilanpdf-search` | 34 | 2 | ✅ BM25, Latin/Arabic normalization |
+| `bilanpdf-search` | 28 | 2 | ✅ BM25, Latin/Arabic normalization |
 | `bilanpdf-annotations` | — | 5 | ✅ |
 | `bilanpdf-tools` | — | 25 | ✅ 23 operations |
-| `bilanpdf-signatures` | 10 | 2 | ✅ visible/invisible, timestamp, DSS |
+| `bilanpdf-signatures` | 15 | 2 | ✅ visible/invisible, timestamp, DSS |
 | `bilanpdf-ocr` | 8 | 8 | ✅ Arabic/English, searchable PDF |
 | `bilanpdf-viewer` | 23 | 8 | ✅ tiles, marker, rotation |
 | `bilanpdf-compose` | — | 3 | ✅ |
@@ -57,10 +57,8 @@ The 16 KB check passes on the reader APK and on `libbilanpdf_text.so`
 
 ## Known gaps
 
-- FTS5 is deferred: Android's platform SQLite does not provide it (`no such
-  module: fts5`, verified on API 36).
-- Long-term signature validation is partial: DSS material can be embedded, but
-  OCSP/CRL fetching, VRI entries and archive timestamps are not implemented.
+- Long-term signature validation is complete at the DSS/VRI/revocation level,
+  but the result has not been checked by an external validator (Adobe/veraPDF).
 - DOCX conversion preserves text, RTL and page breaks, not the original layout.
 - iOS and Web have no automated tests.
 
