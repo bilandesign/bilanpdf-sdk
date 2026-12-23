@@ -1,0 +1,114 @@
+// Runs the browser (ES module) WASM build in headless Chrome/Edge.
+//
+// Prerequisites:
+//   pwsh web/build.ps1 -SkipNode   # generates web/pkg-web
+//   npm install                   # puppeteer-core
+//
+// The test starts a tiny static server for the web/ folder, loads
+// test/browser.html and checks the values computed by the WASM module.
+import assert from 'node:assert';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+
+const root = normalize(fileURLToPath(new URL('..', import.meta.url)));
+
+const CONTENT_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.wasm': 'application/wasm',
+  '.json': 'application/json',
+};
+
+const server = createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url, 'http://localhost');
+    const path = normalize(join(root, decodeURIComponent(url.pathname)));
+    if (!path.startsWith(root)) {
+      response.writeHead(403).end();
+      return;
+    }
+    const body = await readFile(path);
+    response.writeHead(200, {
+      'content-type': CONTENT_TYPES[extname(path)] ?? 'application/octet-stream',
+    });
+    response.end(body);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const port = server.address().port;
+
+function findBrowser() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const candidates = [
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ];
+  return candidates.find(existsSync);
+}
+
+const executablePath = findBrowser();
+assert.ok(executablePath, 'no Chrome/Edge found; set CHROME_PATH');
+
+const browser = await puppeteer.launch({ executablePath, headless: true });
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+
+  await page.goto(`http://127.0.0.1:${port}/test/browser.html`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__results || window.__error, { timeout: 20_000 });
+  const results = await page.evaluate(() => window.__results ?? { error: window.__error });
+
+  assert.deepStrictEqual(errors, []);
+  assert.strictEqual(results.error, undefined);
+  assert.strictEqual(results.normalize, 'ecole nino');
+  assert.strictEqual(results.arabic, 'العربيه');
+  assert.strictEqual(results.logical, 'العربية');
+  assert.strictEqual(results.rtl, true);
+  assert.strictEqual(results.joined, 'a b');
+
+  console.log('browser wasm tests passed');
+
+  // End-to-end demo: load a real PDF, render it with pdf.js and search it
+  // through the WASM core.
+  const samplePdf = fileURLToPath(
+    new URL('../../sdk/bilanpdf-viewer/src/androidTest/assets/sample.pdf', import.meta.url)
+  );
+  const demo = await browser.newPage();
+  const demoErrors = [];
+  demo.on('pageerror', (error) => demoErrors.push(String(error)));
+
+  await demo.goto(`http://127.0.0.1:${port}/demo/index.html`, { waitUntil: 'load' });
+  const fileInput = await demo.$('#file');
+  await fileInput.uploadFile(samplePdf);
+
+  await demo.waitForFunction(
+    () => document.querySelectorAll('#pages canvas').length === 3,
+    { timeout: 60_000 }
+  );
+  await demo.type('#query', 'Page');
+  await demo.click('#search');
+  await demo.waitForFunction(
+    () => document.querySelectorAll('#hits li').length > 0,
+    { timeout: 20_000 }
+  );
+
+  const hits = await demo.$$eval('#hits li', (items) => items.length);
+  assert.ok(hits >= 1, 'expected search hits in the demo');
+  assert.deepStrictEqual(demoErrors, []);
+
+  console.log('web demo end-to-end passed');
+} finally {
+  await browser.close();
+  server.close();
+}

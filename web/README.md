@@ -31,7 +31,15 @@ Both are generated and not committed.
 
 ```powershell
 node web/test/normalize.test.mjs
+node web/test/search.test.mjs
+
+# In a real browser (headless Chrome/Edge through puppeteer-core):
+npm install
+node web/test/browser.test.mjs
 ```
+
+The browser test serves `web/` locally, checks the browser WASM build and runs
+the demo end to end (pdf.js renders a PDF and the WASM core searches it).
 
 ## Usage
 

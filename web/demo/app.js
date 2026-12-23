@@ -8,7 +8,7 @@ import init, { normalize_js } from '../pkg-web/bilanpdf_text.js';
 import { findPages } from '../src/search.mjs';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  '../node_modules/pdfjs-dist/build/pdf.worker.min.js';
 
 const fileInput = document.getElementById('file');
 const queryInput = document.getElementById('query');

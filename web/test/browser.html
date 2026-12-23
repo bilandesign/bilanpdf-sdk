@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>BilanPDF WASM browser test</title>
+</head>
+<body>
+<script type="module">
+  import init, {
+    is_rtl_js,
+    join_fragments_js,
+    normalize_js,
+    to_logical_js,
+  } from '../pkg-web/bilanpdf_text.js';
+
+  try {
+    await init();
+    window.__results = {
+      normalize: normalize_js('  École Niño  '),
+      arabic: normalize_js('العَرَبِيَّة'),
+      logical: to_logical_js('ةيبرعلا'),
+      rtl: is_rtl_js('مرحبا'),
+      joined: join_fragments_js([' a ', '', 'b']),
+    };
+  } catch (error) {
+    window.__error = String(error);
+  }
+</script>
+</body>
+</html>

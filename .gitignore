@@ -47,3 +47,5 @@ Thumbs.db
 # WebAssembly build output
 web/pkg/
 web/node_modules/
+
+web/pkg-web/
