@@ -94,6 +94,64 @@ void main() {
           ];
         case 'readingAddQuote':
           return 7;
+        case 'setMarkerMode':
+          return null;
+        case 'undoLastHighlight':
+          return true;
+        case 'libraryFavorites':
+        case 'librarySearch':
+        case 'libraryDocumentsWithTag':
+          return [
+            {
+              'id': 3,
+              'title': 'Book',
+              'favorite': true,
+              'pageCount': 5,
+              'updatedAt': 1,
+              'locations': [
+                {
+                  'id': 7,
+                  'uri': 'content://doc/1',
+                  'displayName': 'book.pdf',
+                  'sizeBytes': 10,
+                  'accessState': 'OK',
+                },
+              ],
+            },
+          ];
+        case 'libraryDocument':
+          return {
+            'id': 3,
+            'title': 'Book',
+            'favorite': true,
+            'pageCount': 5,
+            'updatedAt': 1,
+            'locations': const [],
+          };
+        case 'libraryAddFolder':
+          return {'discovered': 2, 'added': 1, 'skipped': 1, 'failed': 0};
+        case 'libraryRelink':
+        case 'libraryDeleteOriginal':
+          return true;
+        case 'readingProgress':
+          return {'page': 2, 'zoom': 1.0, 'displayMode': 'vertical'};
+        case 'readingSearchNotes':
+          return [
+            {'id': 2, 'page': 1, 'text': 'note'},
+          ];
+        case 'readingAnnotations':
+          return [
+            {
+              'id': 'a1',
+              'page': 0,
+              'type': 'HIGHLIGHT',
+              'color': -1,
+              'contents': null,
+              'rects': [
+                {'left': 0.1, 'top': 0.1, 'right': 0.2, 'bottom': 0.2},
+              ],
+            },
+          ];
         case 'libraryAdd':
           return {'documentId': 3, 'locationId': 7, 'isNew': true};
         case 'libraryList':
@@ -619,6 +677,49 @@ void main() {
       'readingAddQuote',
     ]);
     expect((calls[1].arguments as Map<dynamic, dynamic>)['label'], 'x');
+  });
+
+  test('remaining library and reading calls reach the channel', () async {
+    final controller = BilanPdfController();
+    await controller.setMarkerMode(true, color: 0xFFFF0000);
+    expect(await controller.undoLastHighlight(), isTrue);
+
+    expect((await BilanPdfLibrary.favorites()).single.title, 'Book');
+    expect((await BilanPdfLibrary.document(3))!.id, 3);
+    expect((await BilanPdfLibrary.search('bo')).single.id, 3);
+    expect((await BilanPdfLibrary.documentsWithTag(9)).single.id, 3);
+    expect((await BilanPdfLibrary.addFolder('content://tree/1'))['added'], 1);
+    expect(await BilanPdfLibrary.relinkLocation(7, 'content://doc/2'), isTrue);
+    expect(await BilanPdfLibrary.deleteOriginal(7), isTrue);
+    await BilanPdfLibrary.updatePageCount(3, 8);
+
+    expect((await BilanPdfReading.progress(3))!['page'], 2);
+    await BilanPdfReading.saveProgress(3, 4, zoom: 2, displayMode: 'horizontal');
+    await BilanPdfReading.clearProgress(3);
+    expect((await BilanPdfReading.searchNotes('no')).single['text'], 'note');
+    expect((await BilanPdfReading.annotations(3)).single['id'], 'a1');
+    await BilanPdfReading.removeAnnotation('a1');
+
+    expect(calls.map((call) => call.method), [
+      'setMarkerMode',
+      'undoLastHighlight',
+      'libraryFavorites',
+      'libraryDocument',
+      'librarySearch',
+      'libraryDocumentsWithTag',
+      'libraryAddFolder',
+      'libraryRelink',
+      'libraryDeleteOriginal',
+      'libraryUpdatePageCount',
+      'readingProgress',
+      'readingSaveProgress',
+      'readingClearProgress',
+      'readingSearchNotes',
+      'readingAnnotations',
+      'readingRemoveAnnotation',
+    ]);
+    expect((calls[0].arguments as Map<dynamic, dynamic>)['color'], 0xFFFF0000.toSigned(32));
+    expect((calls[11].arguments as Map<dynamic, dynamic>)['zoom'], 2);
   });
 
   test('navigation methods reach the channel', () async {

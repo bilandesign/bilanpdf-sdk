@@ -44,6 +44,7 @@ import com.bilandesgin.bilanpdf.viewer.PageAnnotationMark
 import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
 import com.bilandesgin.bilanpdf.viewer.PageFitMode
 import com.bilandesgin.bilanpdf.viewer.PageTextRun
+import com.bilandesgin.bilanpdf.viewer.SelectionMode
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.platform.PlatformView
 import kotlinx.coroutines.runBlocking
@@ -241,6 +242,20 @@ class BilanPdfPlatformView(
     fun setSnapEnabled(enabled: Boolean) = onMain { view.setSnapEnabled(enabled) }
 
     fun setRotation(degrees: Int) = onMain { view.setRotation(degrees) }
+
+    /** Enables the marker pen with an ARGB color, or disables selection. */
+    fun setMarkerMode(enabled: Boolean, color: Int, result: MethodChannel.Result) {
+        view.markerColor = color
+        view.setSelectionMode(
+            if (enabled) SelectionMode.MARKER else SelectionMode.OFF
+        )
+        result.success(null)
+    }
+
+    /** Removes the last marker highlight; returns true when one was removed. */
+    fun undoLastHighlight(result: MethodChannel.Result) {
+        result.success(view.undoLastHighlight())
+    }
 
     fun pageCount(result: MethodChannel.Result) {
         executor.execute {

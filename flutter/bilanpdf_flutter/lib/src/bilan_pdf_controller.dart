@@ -148,6 +148,20 @@ class BilanPdfController {
     });
   }
 
+  /// Enables the marker pen (or disables selection when [enabled] is false).
+  Future<void> setMarkerMode(bool enabled, {int color = 0xFFFFEB3B}) {
+    return _invoke<void>('setMarkerMode', {
+      'viewId': viewId,
+      'enabled': enabled,
+      'color': color.toSigned(32),
+    });
+  }
+
+  /// Removes the last marker highlight.
+  Future<bool> undoLastHighlight() async {
+    return await _invoke<bool>('undoLastHighlight', {'viewId': viewId}) ?? false;
+  }
+
   Future<int> pageCount() async {
     return await _invoke<int>('pageCount', {'viewId': viewId}) ?? 0;
   }

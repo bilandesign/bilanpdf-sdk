@@ -1,5 +1,6 @@
 package com.bilandesgin.bilanpdf.viewer
 
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -534,6 +535,21 @@ class BilanPdfPageView @JvmOverloads constructor(
         tapDetector.onTouchEvent(event)
         scaleDetector.onTouchEvent(event)
         return super.dispatchTouchEvent(event)
+    }
+
+    /**
+     * Drops cached page and tile bitmaps when the system is low on memory.
+     * Call from `Activity.onTrimMemory`.
+     */
+    fun trimMemory(level: Int) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            synchronized(renderLock) {
+                cache.evictAll()
+                tileCache.evictAll()
+                tilesRendering.clear()
+                failedTiles.clear()
+            }
+        }
     }
 
     /**

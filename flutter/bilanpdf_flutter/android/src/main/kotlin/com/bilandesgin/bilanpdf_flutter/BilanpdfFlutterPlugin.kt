@@ -110,6 +110,12 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result.success(view.setSnapEnabled(call.argument("enabled") ?: false))
             "setRotation" ->
                 result.success(view.setRotation(call.argument("degrees") ?: 0))
+            "setMarkerMode" -> view.setMarkerMode(
+                call.argument("enabled") ?: false,
+                call.argument("color") ?: 0xFFFFEB3B.toInt(),
+                result
+            )
+            "undoLastHighlight" -> view.undoLastHighlight(result)
             "pageCount" -> view.pageCount(result)
             "tableOfContents" -> view.tableOfContents(result)
             "setSelectionMode" ->
@@ -436,6 +442,106 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     "locations" to info.locations,
                     "schemaVersion" to info.schemaVersion
                 )
+            }
+            "libraryFavorites" -> runLibrary(result) {
+                runBlocking { library().listFavorites() }.map { it.toMap() }
+            }
+            "libraryDocument" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                runBlocking { library().document(id) }?.toMap()
+            }
+            "librarySearch" -> runLibrary(result) {
+                val query = call.argument<String>("query") ?: error("query is required")
+                val limit = call.argument<Int>("limit") ?: 20
+                runBlocking { library().searchDocuments(query, limit) }.map { it.toMap() }
+            }
+            "libraryDocumentsWithTag" -> runLibrary(result) {
+                val id = call.argument<Int>("tagId")?.toLong() ?: error("tagId is required")
+                runBlocking { library().documentsWithTag(id) }.map { it.toMap() }
+            }
+            "libraryAddFolder" -> runLibrary(result) {
+                val raw = call.argument<String>("uri") ?: error("uri is required")
+                val parsed = Uri.parse(raw)
+                val uri = if (parsed.scheme == null) Uri.fromFile(java.io.File(raw)) else parsed
+                val scan = runBlocking { library().addFolder(uri) }
+                mapOf(
+                    "discovered" to scan.discovered,
+                    "added" to scan.added,
+                    "skipped" to scan.skipped,
+                    "failed" to scan.failed
+                )
+            }
+            "libraryRelink" -> runLibrary(result) {
+                val id = call.argument<Int>("locationId")?.toLong() ?: error("locationId is required")
+                val raw = call.argument<String>("uri") ?: error("uri is required")
+                val parsed = Uri.parse(raw)
+                val uri = if (parsed.scheme == null) Uri.fromFile(java.io.File(raw)) else parsed
+                runBlocking { library().relinkLocation(id, uri) }
+            }
+            "libraryDeleteOriginal" -> runLibrary(result) {
+                val id = call.argument<Int>("locationId")?.toLong() ?: error("locationId is required")
+                runBlocking { library().deleteOriginal(id) }
+            }
+            "libraryUpdatePageCount" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                val pageCount = call.argument<Int>("pageCount") ?: 0
+                runBlocking { library().updatePageCount(id, pageCount) }
+                null
+            }
+            "readingProgress" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                runBlocking { reading().progress(id) }?.let {
+                    mapOf(
+                        "page" to it.pageIndex,
+                        "zoom" to it.zoom,
+                        "displayMode" to it.displayMode
+                    )
+                }
+            }
+            "readingSaveProgress" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                val page = call.argument<Int>("page") ?: 0
+                val zoom = (call.argument<Double>("zoom") ?: 1.0).toFloat()
+                val mode = call.argument<String>("displayMode") ?: "vertical"
+                runBlocking { reading().saveProgress(id, page, 0, zoom, mode) }
+                null
+            }
+            "readingClearProgress" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                runBlocking { reading().clearProgress(id) }
+                null
+            }
+            "readingSearchNotes" -> runLibrary(result) {
+                val query = call.argument<String>("query") ?: error("query is required")
+                val limit = call.argument<Int>("limit") ?: 20
+                runBlocking { reading().searchNotes(query, limit) }.map {
+                    mapOf("id" to it.id, "page" to it.pageIndex, "text" to it.note)
+                }
+            }
+            "readingAnnotations" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                runBlocking { reading().annotations(id) }.map {
+                    mapOf(
+                        "id" to it.annotation.id,
+                        "page" to it.annotation.pageIndex,
+                        "type" to it.annotation.type.name,
+                        "color" to it.annotation.color,
+                        "contents" to it.annotation.contents,
+                        "rects" to it.rects.map { rect ->
+                            mapOf(
+                                "left" to rect.left,
+                                "top" to rect.top,
+                                "right" to rect.right,
+                                "bottom" to rect.bottom
+                            )
+                        }
+                    )
+                }
+            }
+            "readingRemoveAnnotation" -> runLibrary(result) {
+                val id = call.argument<String>("id") ?: error("id is required")
+                runBlocking { reading().removeAnnotation(id) }
+                null
             }
             else -> return false
         }

@@ -162,6 +162,78 @@ class BilanPdfLibrary {
     return raw.map((tag) => BilanPdfTag.fromMap(tag as Map<dynamic, dynamic>)).toList();
   }
 
+  /// Favorite documents.
+  static Future<List<BilanPdfLibraryEntry>> favorites() async {
+    final raw = await _invoke<List<dynamic>>('libraryFavorites') ?? const [];
+    return raw
+        .map((entry) => BilanPdfLibraryEntry.fromMap(entry as Map<dynamic, dynamic>))
+        .toList();
+  }
+
+  /// One document with its locations.
+  static Future<BilanPdfLibraryEntry?> document(int documentId) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('libraryDocument', {
+      'documentId': documentId,
+    });
+    return map == null ? null : BilanPdfLibraryEntry.fromMap(map);
+  }
+
+  /// Documents whose title contains [query].
+  static Future<List<BilanPdfLibraryEntry>> search(String query, {int limit = 20}) async {
+    final raw = await _invoke<List<dynamic>>('librarySearch', {
+          'query': query,
+          'limit': limit,
+        }) ??
+        const [];
+    return raw
+        .map((entry) => BilanPdfLibraryEntry.fromMap(entry as Map<dynamic, dynamic>))
+        .toList();
+  }
+
+  /// Documents carrying a tag.
+  static Future<List<BilanPdfLibraryEntry>> documentsWithTag(int tagId) async {
+    final raw = await _invoke<List<dynamic>>('libraryDocumentsWithTag', {
+      'tagId': tagId,
+    }) ??
+        const [];
+    return raw
+        .map((entry) => BilanPdfLibraryEntry.fromMap(entry as Map<dynamic, dynamic>))
+        .toList();
+  }
+
+  /// Scans a SAF tree and adds its PDFs.
+  static Future<Map<String, dynamic>> addFolder(String treeUri) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('libraryAddFolder', {
+          'uri': treeUri,
+        }) ??
+        const {};
+    return map.map((key, value) => MapEntry(key.toString(), value));
+  }
+
+  /// Points a location at a moved file.
+  static Future<bool> relinkLocation(int locationId, String uri) async {
+    return await _invoke<bool>('libraryRelink', {
+          'locationId': locationId,
+          'uri': uri,
+        }) ??
+        false;
+  }
+
+  /// Deletes the original file after the user confirmed it.
+  static Future<bool> deleteOriginal(int locationId) async {
+    return await _invoke<bool>('libraryDeleteOriginal', {
+          'locationId': locationId,
+        }) ??
+        false;
+  }
+
+  static Future<void> updatePageCount(int documentId, int pageCount) {
+    return _invoke<void>('libraryUpdatePageCount', {
+      'documentId': documentId,
+      'pageCount': pageCount,
+    });
+  }
+
   /// Directories added through SAF.
   static Future<List<BilanPdfFolder>> folders() async {
     final raw = await _invoke<List<dynamic>>('libraryFolders') ?? const [];

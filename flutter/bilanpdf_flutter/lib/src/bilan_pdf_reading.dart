@@ -64,6 +64,53 @@ class BilanPdfReading {
         0;
   }
 
+  /// Saved progress: maps with `page`, `zoom` and `displayMode`, or null.
+  static Future<Map<String, dynamic>?> progress(int documentId) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('readingProgress', {
+      'documentId': documentId,
+    });
+    return map?.map((key, value) => MapEntry(key.toString(), value));
+  }
+
+  static Future<void> saveProgress(
+    int documentId,
+    int page, {
+    double zoom = 1,
+    String displayMode = 'vertical',
+  }) {
+    return _invoke<void>('readingSaveProgress', {
+      'documentId': documentId,
+      'page': page,
+      'zoom': zoom,
+      'displayMode': displayMode,
+    });
+  }
+
+  static Future<void> clearProgress(int documentId) {
+    return _invoke<void>('readingClearProgress', {'documentId': documentId});
+  }
+
+  /// Notes matching [query].
+  static Future<List<Map<String, dynamic>>> searchNotes(String query, {int limit = 20}) async {
+    return _maps(await _invoke<List<dynamic>>('readingSearchNotes', {
+      'query': query,
+      'limit': limit,
+    }));
+  }
+
+  /// Stored annotations: maps with `id`, `page`, `type`, `color`, `contents`,
+  /// `rects`.
+  static Future<List<Map<String, dynamic>>> annotations(int documentId) async {
+    final raw = await _invoke<List<dynamic>>('readingAnnotations', {
+      'documentId': documentId,
+    });
+    return _maps(raw);
+  }
+
+  static Future<void> removeAnnotation(String id) {
+    return _invoke<void>('readingRemoveAnnotation', {'id': id});
+  }
+
   static List<Map<String, dynamic>> _maps(List<dynamic>? raw) {
     return (raw ?? const [])
         .map((item) => (item as Map<dynamic, dynamic>).map(

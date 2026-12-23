@@ -14,4 +14,5 @@
 | [CONTENT_LOCATION_DESIGN.md](CONTENT_LOCATION_DESIGN.md) | Document vs. location model |
 | [ENGINE_SELECTION.md](ENGINE_SELECTION.md) | Why PDFium |
 | [16KB_COMPATIBILITY.md](16KB_COMPATIBILITY.md) | 16 KB page-size verification |
+| [RESOURCE_MANAGEMENT.md](RESOURCE_MANAGEMENT.md) | Ownership, leak prevention and expected/exceptional states |
 | [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | What the library does (and does not) store or send |
