@@ -7,7 +7,7 @@
  */
 
 const DB_NAME = 'bilanpdf';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -29,6 +29,9 @@ function openDatabase() {
       }
       if (!db.objectStoreNames.contains('documentTags')) {
         db.createObjectStore('documentTags', { keyPath: ['documentId', 'tagId'] });
+      }
+      if (!db.objectStoreNames.contains('files')) {
+        db.createObjectStore('files', { keyPath: 'documentId' });
       }
       if (!db.objectStoreNames.contains('reading')) {
         const store = db.createObjectStore('reading', { keyPath: 'id' });
@@ -188,7 +191,32 @@ export async function notes(documentId) {
 
 /** Deletes every stored library record (used by tests and "clear data"). */
 export async function clearLibrary() {
-  for (const name of ['documents', 'locations', 'tags', 'documentTags', 'reading']) {
+  for (const name of ['documents', 'locations', 'tags', 'documentTags', 'reading', 'files']) {
     await withStore(name, 'readwrite', (store) => store.clear());
   }
+}
+
+/** Stores the PDF bytes so the document can be reopened offline. */
+export async function saveFile(documentId, data, name) {
+  await withStore('files', 'readwrite', (store) =>
+    store.put({ documentId, data, name, savedAt: Date.now() })
+  );
+}
+
+/** Returns `{documentId, data, name}` or undefined. */
+export async function loadFile(documentId) {
+  return withStore('files', 'readonly', (store) => store.get(documentId));
+}
+
+/** Deletes a document with its locations, tags links, reading data and file. */
+export async function removeDocument(documentId) {
+  await withStore('reading', 'readwrite', (store) => store.delete(documentId));
+  await withStore('files', 'readwrite', (store) => store.delete(documentId));
+  const locations = await withStore('locations', 'readonly', (store) =>
+    store.index('documentId').getAll(documentId)
+  );
+  for (const location of locations) {
+    await withStore('locations', 'readwrite', (store) => store.delete(location.id));
+  }
+  await withStore('documents', 'readwrite', (store) => store.delete(documentId));
 }

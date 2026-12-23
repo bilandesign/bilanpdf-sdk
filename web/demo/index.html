@@ -3,61 +3,68 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BilanPDF Web demo</title>
+  <title>BilanPDF Web</title>
   <style>
     :root { color-scheme: light dark; }
-    body {
-      font-family: system-ui, "Segoe UI", sans-serif;
-      margin: 0;
-      padding: 16px;
-      background: #f7f4ee;
-      color: #1f2a2a;
-    }
+    body { font-family: system-ui, "Segoe UI", sans-serif; margin: 0; padding: 16px; background: #f7f4ee; color: #1f2a2a; }
     header { margin-bottom: 12px; }
     h1 { font-size: 20px; margin: 0 0 4px; }
     header p { margin: 0; color: #5c6b6a; font-size: 13px; }
-    .bar {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-    input[type="search"] { flex: 1 1 220px; padding: 8px; }
-    button, input[type="file"] { padding: 8px; }
+    .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+    input[type="search"] { flex: 1 1 200px; padding: 8px; }
+    button, input[type="file"], input[type="number"] { padding: 6px 10px; }
+    #page-label { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
     #status { color: #5c6b6a; font-size: 13px; }
     #hits { margin: 8px 0; padding: 0; list-style: none; }
-    #hits li {
-      background: #fff;
-      border: 1px solid #dcd6cc;
-      border-radius: 6px;
-      padding: 6px 8px;
-      margin-bottom: 4px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    #pages { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+    #hits li { background: #fff; border: 1px solid #dcd6cc; border-radius: 6px; padding: 6px 8px; margin-bottom: 4px; font-size: 13px; cursor: pointer; }
+    #ocr-text { white-space: pre-wrap; background: #fff; border: 1px solid #dcd6cc; border-radius: 6px; padding: 8px; font-size: 13px; max-height: 160px; overflow: auto; }
+    main { display: flex; gap: 16px; align-items: flex-start; }
+    #pages { flex: 1; display: flex; flex-direction: column; gap: 12px; align-items: center; }
     canvas { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); max-width: 100%; }
     canvas.match { outline: 3px solid #0d9488; }
+    #pages.night canvas { filter: invert(1) hue-rotate(180deg); }
+    aside { width: 220px; background: #fff; border: 1px solid #dcd6cc; border-radius: 8px; padding: 8px; }
+    aside h2 { font-size: 14px; margin: 0 0 6px; }
+    #library { margin: 0; padding: 0; list-style: none; }
+    #library li { padding: 6px 4px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 13px; }
+    @media (max-width: 720px) { main { flex-direction: column; } aside { width: auto; align-self: stretch; } }
   </style>
 </head>
 <body>
   <header>
     <h1>BilanPDF Web</h1>
-    <p>عارض PDF تجريبي مع بحث عربي عبر نواة WASM (بلا خدمات سحابية).</p>
+    <p>عارض PDF تجريبي مع بحث عربي عبر نواة WASM ومكتبة محلية (بلا خدمات سحابية).</p>
   </header>
 
   <div class="bar">
     <input type="file" id="file" accept="application/pdf">
+    <button id="save">حفظ في المكتبة</button>
     <input type="search" id="query" placeholder="ابحث في النص…">
     <button id="search">بحث</button>
     <button id="ocr">OCR للصفحة الأولى</button>
   </div>
 
+  <div class="bar">
+    <button id="prev">‹</button>
+    <span id="page-label">-</span>
+    <button id="next">›</button>
+    <button id="zoom-out">−</button>
+    <button id="zoom-in">+</button>
+    <button id="fit-width">ملاءمة العرض</button>
+    <button id="night">ليلي</button>
+  </div>
+
   <p id="status">اختر ملف PDF.</p>
   <ul id="hits"></ul>
   <pre id="ocr-text"></pre>
-  <div id="pages"></div>
+
+  <main>
+    <div id="pages"></div>
+    <aside>
+      <h2>المكتبة</h2>
+      <ul id="library"></ul>
+    </aside>
+  </main>
 
   <script src="../node_modules/pdfjs-dist/build/pdf.min.js"></script>
   <script type="module" src="./app.js"></script>
