@@ -75,3 +75,8 @@ search + editing + signatures in one stack).
 
 For any real decision, test the library on your own PDFs and measure size,
 performance and accuracy.
+
+## Closing the gaps
+
+The point of this comparison is to grow the library, not to pick a winner. The prioritized backlog (redaction, attachments, N-up/booklet, document comparison, richer HTML export, Arabic watermark, more annotation types, full web viewer, iOS verification) is maintained with the project roadmap; items are added only with tests and honest status in SUPPORT_MATRIX.
+
