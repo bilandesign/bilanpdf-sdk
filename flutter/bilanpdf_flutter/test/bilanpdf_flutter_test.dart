@@ -54,6 +54,18 @@ void main() {
         case 'addRadioGroup':
         case 'stampImage':
           return '/tmp/field2.pdf';
+        case 'exportAnnotations':
+          return '/tmp/annotated.pdf';
+        case 'importAnnotations':
+          return [
+            {
+              'page': 0,
+              'color': -123,
+              'rects': [
+                {'left': 0.1, 'top': 0.1, 'right': 0.2, 'bottom': 0.2},
+              ],
+            },
+          ];
         case 'libraryRecent':
           return [
             {'documentId': 3, 'title': 'Book', 'startedAt': 1, 'lastPage': 2},
@@ -553,6 +565,19 @@ void main() {
     expect(info['schemaVersion'], 8);
     expect(calls.map((call) => call.method), ['libraryBackup', 'libraryRestore']);
     expect((calls[1].arguments as Map<dynamic, dynamic>)['path'], '/tmp/backup.db');
+  });
+
+  test('annotation export and import reach the channel', () async {
+    final controller = BilanPdfController();
+
+    expect(await controller.exportAnnotations(), '/tmp/annotated.pdf');
+    final imported = await controller.importAnnotations('/tmp/annotated.pdf');
+
+    expect(imported.single.page, 0);
+    expect(imported.single.color, -123);
+    expect(imported.single.rects.single.right, 0.2);
+    expect(calls.map((call) => call.method), ['exportAnnotations', 'importAnnotations']);
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['path'], '/tmp/annotated.pdf');
   });
 
   test('navigation methods reach the channel', () async {

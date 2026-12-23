@@ -105,6 +105,16 @@ class BilanPdfAnnotation {
   final int color;
   final List<BilanPdfRect> rects;
 
+  factory BilanPdfAnnotation.fromMap(Map<dynamic, dynamic> map) {
+    return BilanPdfAnnotation(
+      page: (map['page'] as num).toInt(),
+      color: (map['color'] as num).toInt(),
+      rects: ((map['rects'] as List<dynamic>?) ?? const [])
+          .map((rect) => BilanPdfRect.fromMap(rect as Map<dynamic, dynamic>))
+          .toList(),
+    );
+  }
+
   Map<String, Object> toMap() => {
         'page': page,
         'color': color.toSigned(32),

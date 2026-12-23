@@ -10,6 +10,9 @@ import android.view.View
 import com.bilandesgin.bilanpdf.BilanPDF
 import com.bilandesgin.bilanpdf.BilanPdfDocument
 import com.bilandesgin.bilanpdf.engine.PdfBookmark
+import com.bilandesgin.bilanpdf.annotations.AnnotationExporter
+import com.bilandesgin.bilanpdf.annotations.AnnotationImporter
+import com.bilandesgin.bilanpdf.annotations.PdfAnnotation
 import com.bilandesgin.bilanpdf.engine.BitmapRenderResult
 import com.bilandesgin.bilanpdf.engine.PdfLink
 import com.bilandesgin.bilanpdf.engine.RenderOptions
@@ -26,6 +29,8 @@ import com.bilandesgin.bilanpdf.signatures.PdfSignatureOptions
 import com.bilandesgin.bilanpdf.signatures.PdfSigner
 import com.bilandesgin.bilanpdf.signatures.SignerCredentials
 import com.bilandesgin.bilanpdf.source.DocumentSource
+import com.bilandesgin.bilanpdf.storage.model.AnnotationType
+import com.bilandesgin.bilanpdf.storage.model.NormalizedRect
 import com.bilandesgin.bilanpdf.tools.PdfTools
 import com.bilandesgin.bilanpdf.tools.PdfCropMargins
 import com.bilandesgin.bilanpdf.tools.PdfImageFormat
@@ -686,6 +691,59 @@ class BilanPdfPlatformView(
             PdfStampPlacement(page, left, top, width, height),
             destination
         )
+    }
+
+    /** Writes the annotations currently shown on the pages into a new PDF. */
+    fun exportAnnotations(result: MethodChannel.Result) {
+        // Snapshot on the main thread: the view mutates the marks.
+        val snapshot = annotationMarks.mapValues { it.value.toList() }
+
+        runOnWorker(result, "export_annotations_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val destination = File(
+                appContext.filesDir,
+                "bilanpdf-annotated-${System.currentTimeMillis()}.pdf"
+            )
+            val list = snapshot.entries.flatMap { (page, marks) ->
+                marks.map { mark ->
+                    PdfAnnotation(
+                        id = java.util.UUID.randomUUID().toString(),
+                        pageIndex = page,
+                        type = AnnotationType.HIGHLIGHT,
+                        color = mark.color,
+                        rects = mark.rects.map {
+                            NormalizedRect(it.left, it.top, it.right, it.bottom)
+                        },
+                        contents = null
+                    )
+                }
+            }
+            if (list.isEmpty()) error("No annotations to export")
+            runBlocking {
+                AnnotationExporter(appContext).export(source, list, Uri.fromFile(destination))
+            }
+            destination.absolutePath
+        }
+    }
+
+    /** Reads standard PDF annotations and returns them as Dart maps. */
+    fun importAnnotations(path: String, result: MethodChannel.Result) {
+        runOnWorker(result, "import_annotations_failed") {
+            runBlocking { AnnotationImporter(appContext).import(toUri(path)) }.map {
+                mapOf(
+                    "page" to it.pageIndex,
+                    "color" to it.color,
+                    "rects" to it.rects.map { rect ->
+                        mapOf(
+                            "left" to rect.left,
+                            "top" to rect.top,
+                            "right" to rect.right,
+                            "bottom" to rect.bottom
+                        )
+                    }
+                )
+            }
+        }
     }
 
     fun extractImages(result: MethodChannel.Result) {

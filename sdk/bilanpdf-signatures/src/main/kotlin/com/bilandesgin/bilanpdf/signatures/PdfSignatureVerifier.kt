@@ -100,10 +100,11 @@ object PdfSignatureVerifier {
 
         val signedContent = signature.getSignedContent(pdf)
         val rawContents = signature.getContents(pdf)
-        val contents = if (rawContents.isEmpty()) {
+        val cleaned = DerContents.trim(rawContents)
+        val contents = if (cleaned.isEmpty()) {
             throw PdfSignatureException("Signature has empty contents")
         } else {
-            rawContents.copyOf(derLength(rawContents))
+            cleaned
         }
 
         val cms = try {
@@ -304,22 +305,4 @@ object PdfSignatureVerifier {
             ?.substring(3)
             ?.takeIf { it.isNotBlank() }
             ?: distinguishedName
-
-    /**
-     * Reads the outer ASN.1 SEQUENCE length so the zero padding reserved in
-     * `/Contents` is not fed to the CMS parser.
-     */
-    private fun derLength(bytes: ByteArray): Int {
-        if (bytes.size < 2 || bytes[0] != 0x30.toByte()) return bytes.size
-        val first = bytes[1].toInt() and 0xFF
-        if (first < 0x80) return (2 + first).coerceAtMost(bytes.size)
-        val count = first and 0x7F
-        if (count == 0 || count > 4 || bytes.size < 2 + count) return bytes.size
-        var length = 0L
-        for (i in 0 until count) {
-            length = (length shl 8) or (bytes[2 + i].toLong() and 0xFF)
-        }
-        val total = 2L + count + length
-        return if (total in 2..bytes.size.toLong()) total.toInt() else bytes.size
-    }
 }

@@ -534,4 +534,20 @@ class BilanPdfController {
         'width': width,
         'height': height,
       });
+
+  /// Writes the annotations shown on the pages into a new PDF.
+  Future<String?> exportAnnotations() =>
+      _invoke<String>('exportAnnotations', {'viewId': viewId});
+
+  /// Reads standard annotations from [path] as displayable annotations.
+  Future<List<BilanPdfAnnotation>> importAnnotations(String path) async {
+    final raw = await _invoke<List<dynamic>>(
+          'importAnnotations',
+          {'viewId': viewId, 'path': path},
+        ) ??
+        const [];
+    return raw
+        .map((entry) => BilanPdfAnnotation.fromMap(entry as Map<dynamic, dynamic>))
+        .toList();
+  }
 }

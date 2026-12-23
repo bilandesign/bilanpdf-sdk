@@ -87,6 +87,7 @@ dependencies {
     implementation("io.github.bilandesign:bilanpdf-storage:0.1.0-SNAPSHOT")
     implementation("io.github.bilandesign:bilanpdf-ocr:0.1.0-SNAPSHOT")
     implementation("io.github.bilandesign:bilanpdf-export:0.1.0-SNAPSHOT")
+    implementation("io.github.bilandesign:bilanpdf-annotations:0.1.0-SNAPSHOT")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
     testImplementation("org.jetbrains.kotlin:kotlin-test")

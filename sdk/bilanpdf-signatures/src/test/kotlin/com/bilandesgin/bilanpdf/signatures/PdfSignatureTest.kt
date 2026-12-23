@@ -294,6 +294,16 @@ class PdfSignatureTest {
                 com.tom_roush.pdfbox.cos.COSName.getPDFName("OCSPs")
             ) as com.tom_roush.pdfbox.cos.COSArray
             assertEquals(1, ocsps.size())
+
+            val vri = dss.getDictionaryObject(
+                com.tom_roush.pdfbox.cos.COSName.getPDFName("VRI")
+            ) as com.tom_roush.pdfbox.cos.COSDictionary
+            val entry = vri.getDictionaryObject(vri.keySet().first())
+                as com.tom_roush.pdfbox.cos.COSDictionary
+            val vriCerts = entry.getDictionaryObject(
+                com.tom_roush.pdfbox.cos.COSName.getPDFName("Cert")
+            ) as com.tom_roush.pdfbox.cos.COSArray
+            assertEquals(1, vriCerts.size())
         }
     }
 

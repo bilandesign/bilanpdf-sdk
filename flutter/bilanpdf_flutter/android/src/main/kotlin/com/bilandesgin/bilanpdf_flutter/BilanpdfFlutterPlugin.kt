@@ -271,6 +271,11 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 (call.argument<Double>("height") ?: 0.0).toFloat(),
                 result
             )
+            "exportAnnotations" -> view.exportAnnotations(result)
+            "importAnnotations" -> view.importAnnotations(
+                call.argument("path") ?: "",
+                result
+            )
             "close" -> result.success(view.close())
             else -> result.notImplemented()
         }
