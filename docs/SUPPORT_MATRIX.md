@@ -21,7 +21,7 @@ Counts are test methods, not assertions.
 |---|---:|---:|---|
 | `bilanpdf-core` | 16 | — | ✅ |
 | `bilanpdf-engine-pdfium` | — | 5 | ✅ region rendering, 16 KB verified |
-| `bilanpdf-storage` | — | 31 | ✅ migrations 1→8, SAF, backup/restore |
+| `bilanpdf-storage` | — | 33 | ✅ migrations 1→8, SAF, backup/restore |
 | `bilanpdf-duplicates` | — | 10 | ✅ byte-verified groups |
 | `bilanpdf-search` | 34 | 2 | ✅ BM25, Latin/Arabic normalization |
 | `bilanpdf-annotations` | — | 5 | ✅ |

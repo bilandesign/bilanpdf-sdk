@@ -44,6 +44,7 @@ dependencies {
     api(libs.kotlin.stdlib)
     api(libs.room.runtime)
     implementation(libs.room.ktx)
+    implementation(libs.sqlite.bundled)
     ksp(libs.room.compiler)
     implementation(libs.kotlinx.coroutines.android)
 

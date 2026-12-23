@@ -4,6 +4,7 @@ kotlin = "2.5.0"
 kotlinCompat = "2.2.0"
 ksp = "2.3.16"
 room = "2.8.5"
+androidxSqlite = "2.6.2"
 coroutines = "1.11.0"
 junit = "4.13.2"
 pdfium = "1.9.5-beta01"
@@ -46,6 +47,7 @@ room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "androidxSqlite" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 material = { module = "com.google.android.material:material", version.ref = "material" }

@@ -328,6 +328,7 @@ abstract class BilanPdfDatabase : RoomDatabase() {
                 BilanPdfDatabase::class.java,
                 name
             )
+                .setDriver(androidx.sqlite.driver.bundled.BundledSQLiteDriver())
                 .addMigrations(
                     MIGRATION_1_2,
                     MIGRATION_2_3,
