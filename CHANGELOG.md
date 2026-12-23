@@ -27,6 +27,7 @@ Second release: platform completion, search upgrade and long-term signatures.
 - **Flutter expansion:** DOCX, OCR/searchable PDF, page rotation, annotations
   export/import, reading data (bookmarks, notes, quotes), library management
   (tags, folders, statistics, history, backup/restore) and 22 PDF tools.
+- **Secure redaction:** `PdfTools.redact` rasterizes the affected pages at a chosen DPI, paints the regions and replaces the page content (resources and annotations included), so hidden text and images cannot be recovered; other pages keep their text.
 - **Web (WASM):** shared Rust text core (normalize, bidi, RTL, join), a JS
   wrapper with TypeScript types, a browser demo (pdf.js + WASM search), OCR
   through tesseract.js and an IndexedDB library. Verified in headless Chrome.

@@ -25,7 +25,7 @@ Counts are test methods, not assertions.
 | `bilanpdf-duplicates` | — | 10 | ✅ byte-verified groups |
 | `bilanpdf-search` | 28 | 2 | ✅ BM25, Latin/Arabic normalization |
 | `bilanpdf-annotations` | — | 5 | ✅ |
-| `bilanpdf-tools` | — | 25 | ✅ 23 operations |
+| `bilanpdf-tools` | — | 28 | ✅ 23 operations |
 | `bilanpdf-signatures` | 15 | 2 | ✅ visible/invisible, timestamp, DSS |
 | `bilanpdf-ocr` | 8 | 8 | ✅ Arabic/English, searchable PDF |
 | `bilanpdf-viewer` | 23 | 8 | ✅ tiles, marker, rotation |
@@ -35,7 +35,7 @@ Counts are test methods, not assertions.
 | `bilanpdf-native` (Rust) | 7 (Rust) | 3 | ✅ parity + ~11x benchmark |
 | `bilanpdf-compat-androidpdfviewer` | — | 1 | ✅ legacy AndroidPdfViewer API |
 
-**Totals (SDK):** 96 JVM tests, 116 device tests, 7 Rust tests. All passing.
+**Totals (SDK):** 96 JVM tests, 119 device tests, 7 Rust tests. All passing.
 The 16 KB check passes on the reader APK and on `libbilanpdf_text.so`
 (arm64).
 

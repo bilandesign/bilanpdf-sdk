@@ -4,6 +4,10 @@ import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
 import com.bilandesgin.bilanpdf.BilanPdfException
 import com.bilandesgin.bilanpdf.PageIndexOutOfBoundsException
@@ -34,6 +38,7 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDRadioButton
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDChoice
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.util.Matrix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -830,6 +835,98 @@ class PdfTools(context: Context) {
             document.documentCatalog.acroForm = null
             write(document, destination)
             count
+        }
+    }
+
+    /**
+     * Securely redacts [regionsByPage] (normalized 0..1 rectangles per page)
+     * and writes the result to [destination].
+     *
+     * Each affected page is re-rendered at [dpi], the regions are painted
+     * black, and the page content is replaced by that image: the text and
+     * images under the regions (and the rest of the vector content of the
+     * page) cannot be recovered from the output. Other pages keep their text.
+     * The original file is not modified.
+     *
+     * This is the guaranteed-removal mode; a surgical mode that keeps the
+     * surrounding text layer is planned on top of PDFium page objects.
+     */
+    suspend fun redact(
+        source: Uri,
+        regionsByPage: Map<Int, List<RectF>>,
+        destination: Uri,
+        password: String? = null,
+        dpi: Int = 200
+    ) = operation {
+        require(regionsByPage.isNotEmpty()) { "regions must not be empty" }
+        require(dpi in 72..600) { "dpi must be in 72..600" }
+
+        load(source, password).use { document ->
+            val renderer = PDFRenderer(document)
+            // The redacted copy is written unencrypted; re-protect it if needed.
+            if (document.isEncrypted) document.setAllSecurityToBeRemoved(true)
+
+            for ((pageIndex, regions) in regionsByPage) {
+                document.requirePage(pageIndex)
+                if (regions.isEmpty()) continue
+
+                val page = document.pages[pageIndex]
+                val box = page.cropBox
+                val bitmap = renderer.renderImage(pageIndex, dpi / 72f)
+                try {
+                    val canvas = Canvas(bitmap)
+                    val paint = Paint().apply {
+                        color = Color.BLACK
+                        style = Paint.Style.FILL
+                    }
+                    for (region in regions) {
+                        val left = region.left.coerceIn(0f, 1f) * bitmap.width
+                        val top = region.top.coerceIn(0f, 1f) * bitmap.height
+                        val right = region.right.coerceIn(0f, 1f) * bitmap.width
+                        val bottom = region.bottom.coerceIn(0f, 1f) * bitmap.height
+                        if (right > left && bottom > top) {
+                            canvas.drawRect(left, top, right, bottom, paint)
+                        }
+                    }
+
+                    val png = ByteArrayOutputStream().use { output ->
+                        if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                            throw BilanPdfException("Cannot encode the redacted page")
+                        }
+                        output.toByteArray()
+                    }
+
+                    // The rendered image already includes the page rotation.
+                    page.rotation = 0
+                    try {
+                        page.annotations.clear()
+                    } catch (_: Exception) {
+                        // Broken annotation lists must not block redaction.
+                    }
+                    page.resources = PDResources()
+
+                    val image = PDImageXObject.createFromByteArray(document, png, "redacted")
+                    PDPageContentStream(
+                        document,
+                        page,
+                        PDPageContentStream.AppendMode.OVERWRITE,
+                        true,
+                        true
+                    ).use { stream ->
+                        stream.drawImage(
+                            image,
+                            box.lowerLeftX,
+                            box.lowerLeftY,
+                            box.width,
+                            box.height
+                        )
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+
+            write(document, destination)
         }
     }
 

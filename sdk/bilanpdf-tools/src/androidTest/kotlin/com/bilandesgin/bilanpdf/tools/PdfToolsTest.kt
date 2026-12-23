@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.RectF
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -611,6 +612,75 @@ class PdfToolsTest {
             assertEquals("Bilan", document.documentInformation.title)
             assertEquals("Designer", document.documentInformation.author)
             assertEquals("pdf, arabic", document.documentInformation.keywords)
+        }
+    }
+
+    @Test
+    fun redactsTextFromThePageContent() = runBlocking {
+        val source = File(outputDir, "redact-source.pdf")
+        createSimplePdf(source, "SECRET", "SECOND PAGE")
+
+        val destination = output("redacted.pdf")
+        tools.redact(
+            source = Uri.fromFile(source),
+            regionsByPage = mapOf(0 to listOf(RectF(0.05f, 0.05f, 0.8f, 0.35f))),
+            destination = destination
+        )
+
+        val file = File(destination.path!!)
+        PDDocument.load(file).use {
+            assertTrue(pageText(file, 1).isBlank())
+            assertTrue(pageText(file, 2).contains("SECOND PAGE"))
+        }
+        assertTrue(
+            "redacted text is still in the file",
+            !file.readBytes().toString(Charsets.ISO_8859_1).contains("SECRET")
+        )
+    }
+
+    @Test
+    fun redactsAnEncryptedDocumentWithItsPassword() = runBlocking {
+        val source = File(outputDir, "redact-protected-source.pdf")
+        createSimplePdf(source, "SECRET")
+        val protected = output("redact-protected.pdf")
+        tools.protectWithPassword(Uri.fromFile(source), protected, "secret")
+
+        val destination = output("redacted-protected.pdf")
+        tools.redact(
+            source = protected,
+            regionsByPage = mapOf(0 to listOf(RectF(0.05f, 0.05f, 0.8f, 0.35f))),
+            destination = destination,
+            password = "secret"
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            assertTrue(PDFTextStripper().getText(document).isBlank())
+        }
+    }
+
+    @Test
+    fun redactsOverlappingRegionsOnSeveralPages() = runBlocking {
+        val source = File(outputDir, "redact-multi.pdf")
+        createSimplePdf(source, "ONE", "TWO", "THREE")
+
+        val destination = output("redacted-multi.pdf")
+        tools.redact(
+            source = Uri.fromFile(source),
+            regionsByPage = mapOf(
+                0 to listOf(
+                    RectF(0f, 0f, 0.5f, 0.5f),
+                    RectF(0.25f, 0.25f, 0.75f, 0.75f)
+                ),
+                2 to listOf(RectF(0.1f, 0.1f, 0.9f, 0.9f))
+            ),
+            destination = destination
+        )
+
+        val file = File(destination.path!!)
+        PDDocument.load(file).use {
+            assertTrue(pageText(file, 1).isBlank())
+            assertTrue(pageText(file, 2).contains("TWO"))
+            assertTrue(pageText(file, 3).isBlank())
         }
     }
 
