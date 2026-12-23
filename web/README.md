@@ -35,3 +35,6 @@ node web/test/normalize.test.mjs
 
 The goal is to share the pure logic through Rust/WASM while each platform keeps
 its own renderer and UI.
+
+> The WASM check is not part of CI yet; run the commands above locally when working on the web core.
+

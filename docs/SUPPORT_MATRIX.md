@@ -64,6 +64,33 @@ The 16 KB check passes on the reader APK and on `libbilanpdf_text.so`
 - DOCX conversion preserves text, RTL and page breaks, not the original layout.
 - iOS and Web have no automated tests.
 
+## Capability parity (not API parity)
+
+The project targets **capability parity**: choosing another language or platform
+must not remove a core capability, even when the API shape, threading or
+performance differ. Compose is Kotlin-only by design, so the Java column means
+the View-based API.
+
+Legend: ✅ available and tested · 🟡 available, unverified · ⏸ blocked · ❌ not available
+
+| Capability | Kotlin/Android | Java | Compose | Flutter Android | Flutter iOS | Swift iOS | Web |
+|---|---|---|---|---|---|---|---|
+| Open and render PDF | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
+| Navigation, zoom, display modes | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
+| Text selection and copy | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
+| Marker highlights | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
+| Annotations display/add | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
+| Annotation export/import to PDF | ✅ | ✅ | ❌ | ✅ | 🟡 | 🟡 | ❌ |
+| Forms read/fill | ✅ | ✅ | ❌ | ✅ | 🟡 | 🟡 | ❌ |
+| Form creation | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Search inside documents | ✅ | ✅ | ❌ | ✅ | 🟡 | 🟡 | ❌ |
+| Library (tags, favorites, history, backup) | ✅ | ✅ | ❌ | ✅ | 🟡 | ❌ | ❌ |
+| OCR / searchable PDF | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| PDF editing tools (23) | ✅ | ✅ | ❌ | ✅ (22) | ❌ | ❌ | ❌ |
+| Digital signatures (PAdES/LTA) | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| DOCX export | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Rust shared core | ✅ | — | — | ✅ | ❌ | ❌ | 🟡 text core |
+
 ## How to report a platform result
 
 Open an issue with the **Platform test report** template and include:
