@@ -225,13 +225,17 @@ class LibraryRepositoryTest {
     }
 
     @Test
-    fun searchesDocumentsByTitleAndTag() = runBlocking {
+    fun searchesDocumentsByTitleAndFileName() = runBlocking {
         val documentId = repository.addDocument(Uri.fromFile(pdf("searchable.pdf")))!!.documentId
         repository.renameDocument(documentId, "كتاب النحو")
         assertEquals(1, repository.searchDocuments("النحو").size)
 
+        // The location's file name is matched too.
+        assertEquals(1, repository.searchDocuments("searchable").size)
+
+        // Tags are a separate filter, not part of file-name search.
         repository.addTag(documentId, "لغة")
-        assertEquals(1, repository.searchDocuments("لغة").size)
+        assertEquals(0, repository.searchDocuments("لغة").size)
     }
 
     @Test

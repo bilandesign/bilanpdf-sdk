@@ -235,8 +235,8 @@ interface LibraryDao {
     @Query(
         "SELECT * FROM documents " +
             "WHERE (title LIKE '%' || :query || '%' OR id IN (" +
-            "  SELECT documentId FROM document_tags WHERE tagId IN (" +
-            "    SELECT id FROM tags WHERE name LIKE '%' || :query || '%'))) " +
+            "  SELECT documentId FROM document_locations " +
+            "  WHERE displayName LIKE '%' || :query || '%')) " +
             "AND EXISTS (SELECT 1 FROM document_locations WHERE documentId = documents.id) " +
             "ORDER BY title LIMIT :limit"
     )
