@@ -76,6 +76,24 @@ void main() {
           return '/tmp/backup.db';
         case 'libraryRestore':
           return {'documents': 1, 'locations': 1, 'schemaVersion': 8};
+        case 'readingBookmarks':
+          return [
+            {'id': 1, 'page': 2, 'label': 'start'},
+          ];
+        case 'readingAddBookmark':
+          return 5;
+        case 'readingNotes':
+          return [
+            {'id': 2, 'page': 1, 'text': 'note'},
+          ];
+        case 'readingAddNote':
+          return 6;
+        case 'readingQuotes':
+          return [
+            {'id': 3, 'page': 0, 'quote': 'q'},
+          ];
+        case 'readingAddQuote':
+          return 7;
         case 'libraryAdd':
           return {'documentId': 3, 'locationId': 7, 'isNew': true};
         case 'libraryList':
@@ -578,6 +596,29 @@ void main() {
     expect(imported.single.rects.single.right, 0.2);
     expect(calls.map((call) => call.method), ['exportAnnotations', 'importAnnotations']);
     expect((calls[1].arguments as Map<dynamic, dynamic>)['path'], '/tmp/annotated.pdf');
+  });
+
+  test('reading data management reaches the channel', () async {
+    expect((await BilanPdfReading.bookmarks(3)).single['page'], 2);
+    expect(await BilanPdfReading.addBookmark(3, 1, label: 'x'), 5);
+    await BilanPdfReading.removeBookmark(5);
+    expect((await BilanPdfReading.notes(3)).single['text'], 'note');
+    expect(await BilanPdfReading.addNote(3, 1, 'note'), 6);
+    await BilanPdfReading.removeNote(6);
+    expect((await BilanPdfReading.quotes(3)).single['quote'], 'q');
+    expect(await BilanPdfReading.addQuote(3, 0, 'q'), 7);
+
+    expect(calls.map((call) => call.method), [
+      'readingBookmarks',
+      'readingAddBookmark',
+      'readingRemoveBookmark',
+      'readingNotes',
+      'readingAddNote',
+      'readingRemoveNote',
+      'readingQuotes',
+      'readingAddQuote',
+    ]);
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['label'], 'x');
   });
 
   test('navigation methods reach the channel', () async {

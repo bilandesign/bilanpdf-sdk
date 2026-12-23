@@ -369,6 +369,51 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     "annotations" to stats.annotationCount
                 )
             }
+            "readingBookmarks" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                runBlocking { reading().bookmarks(id) }.map {
+                    mapOf("id" to it.id, "page" to it.pageIndex, "label" to it.label)
+                }
+            }
+            "readingAddBookmark" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                val page = call.argument<Int>("page") ?: 0
+                runBlocking { reading().addBookmark(id, page, call.argument("label")) }
+            }
+            "readingRemoveBookmark" -> runLibrary(result) {
+                val id = call.argument<Int>("id")?.toLong() ?: error("id is required")
+                runBlocking { reading().removeBookmark(id) }
+                null
+            }
+            "readingNotes" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                runBlocking { reading().notes(id) }.map {
+                    mapOf("id" to it.id, "page" to it.pageIndex, "text" to it.note)
+                }
+            }
+            "readingAddNote" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                val page = call.argument<Int>("page") ?: 0
+                val text = call.argument<String>("text") ?: error("text is required")
+                runBlocking { reading().addNote(id, page, text) }
+            }
+            "readingRemoveNote" -> runLibrary(result) {
+                val id = call.argument<Int>("id")?.toLong() ?: error("id is required")
+                runBlocking { reading().removeNote(id) }
+                null
+            }
+            "readingQuotes" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                runBlocking { reading().quotes(id) }.map {
+                    mapOf("id" to it.id, "page" to it.pageIndex, "quote" to it.quote)
+                }
+            }
+            "readingAddQuote" -> runLibrary(result) {
+                val id = call.argument<Int>("documentId")?.toLong() ?: error("documentId is required")
+                val page = call.argument<Int>("page") ?: 0
+                val quote = call.argument<String>("quote") ?: error("quote is required")
+                runBlocking { reading().addQuote(id, page, quote) }
+            }
             "libraryBackup" -> runLibrary(result) {
                 val db = database ?: BilanPdfDatabase.build(appContext).also { database = it }
                 val destination = File(
