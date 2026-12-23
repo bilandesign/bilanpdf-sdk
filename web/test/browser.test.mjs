@@ -99,13 +99,20 @@ try {
   demo.on('pageerror', (error) => demoErrors.push(String(error)));
 
   await demo.goto(`http://127.0.0.1:${port}/demo/index.html`, { waitUntil: 'load' });
+  await demo.waitForFunction(() => window.__demoReady === true, { timeout: 30_000 });
   const fileInput = await demo.$('#file');
   await fileInput.uploadFile(samplePdf);
 
-  await demo.waitForFunction(
-    () => document.querySelectorAll('#pages canvas').length === 3,
-    { timeout: 60_000 }
-  );
+  try {
+    await demo.waitForFunction(
+      () => document.querySelectorAll('#pages canvas').length === 3,
+      { timeout: 60_000 }
+    );
+  } catch (error) {
+    console.error('demo errors:', demoErrors);
+    console.error('demo status:', await demo.$eval('#status', (element) => element.textContent));
+    throw error;
+  }
   await demo.type('#query', 'Page');
   await demo.click('#search');
   await demo.waitForFunction(
@@ -118,6 +125,20 @@ try {
   assert.deepStrictEqual(demoErrors, []);
 
   console.log('web demo end-to-end passed');
+
+  // OCR of the first page through tesseract.js (WASM).
+  await demo.click('#ocr');
+  try {
+    await demo.waitForFunction(
+      () => /page/i.test(document.getElementById('ocr-text').textContent || ''),
+      { timeout: 180_000 }
+    );
+  } catch (error) {
+    const text = await demo.$eval('#ocr-text', (element) => element.textContent);
+    console.error('OCR output was:', text);
+    throw error;
+  }
+  console.log('web OCR passed');
 } finally {
   await browser.close();
   server.close();

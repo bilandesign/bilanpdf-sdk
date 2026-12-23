@@ -6,6 +6,7 @@
 // Then open http://localhost:8000/web/demo/
 import init, { normalize_js } from '../pkg-web/bilanpdf_text.js';
 import { findPages } from '../src/search.mjs';
+import { recognize } from '../src/ocr.mjs';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   '../node_modules/pdfjs-dist/build/pdf.worker.min.js';
@@ -88,23 +89,15 @@ ocrButton.addEventListener('click', async () => {
 
   ocrButton.disabled = true;
   ocrText.textContent = 'جارٍ التعرف الضوئي…';
-  let worker;
   try {
-    // Loaded on demand so the demo works without tesseract.js installed.
-    const { createWorker } = await import(
-      '../node_modules/tesseract.js/dist/tesseract.esm.min.js'
-    );
-    worker = await createWorker('eng', 1, {
-      langPath: '/ocr-lang',
-      corePath: '/node_modules/tesseract.js-core',
-      gzip: true,
-    });
-    const { data } = await worker.recognize(canvases[0]);
-    ocrText.textContent = (data.text || '').trim();
+    ocrText.textContent = await recognize(canvases[0]);
   } catch (error) {
     ocrText.textContent = String(error);
   } finally {
-    if (worker) await worker.terminate();
     ocrButton.disabled = false;
   }
 });
+
+// Automation hook: the listeners are registered only after the WASM init.
+window.__demoReady = true;
+
