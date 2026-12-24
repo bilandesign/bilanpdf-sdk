@@ -700,7 +700,8 @@ controller.pageChanges.listen((page) { /* الصفحة الحالية */ });
 - `pageChanges` تُطلق أيضاً عند التمرير وتحدد الصفحة بمنتصف إطار العرض.
 - معالجة المستند: `extractText()`، `compress()` (تعيد المسار وعدد الصور)، `sign(keystorePath, password, reason)` (تعيد المسار وصلاحية التوقيع واسم الموقّع)، والنماذج: `formFields()` و`fillForm(values)`.
 - التحويل وOCR: `exportDocx(title)` (تعيد مسار Word وعدد الفقرات)، `makeSearchable()` (تعيد مسار PDF القابل للبحث وعدد الصفحات)، و`ocrPage(page)` (نص صفحة عبر OCR).
-- أدوات PDF: `extractPages`, `rotatePages`, `cropPages`, `setMetadata`, `flattenForm`, `removePages`, `reorderPages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `mergeWith`, `insertPagesFrom`, `imagesToPdf`, `extractImages`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `stampImage` (تعيد مسار الملف الجديد في `filesDir`). إجمالاً يدعم Flutter 24 من 25 أداة PDF (مع `extractText`/`compress`/`formFields`/`fillForm` أعلاه)؛ لا يتوفر `redaction` في Flutter حالياً.
+- أدوات PDF: `extractPages`, `rotatePages`, `cropPages`, `setMetadata`, `flattenForm`, `removePages`, `reorderPages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `mergeWith`, `insertPagesFrom`, `imagesToPdf`, `extractImages`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `stampImage` (تعيد مسار الملف الجديد في `filesDir`). إجمالاً يدعم Flutter 25 من 25 أداة PDF (مع `extractText`/`compress`/`formFields`/`fillForm` أعلاه).
+- الحجب (redaction): `redact(regionsByPage, mode: BilanPdfRedactionMode.secure, password: ..., dpi: 200)` يرسم مستطيلات محجوبة لكل صفحة ويعيد مسار PDF الجديد. `mode: BilanPdfRedactionMode.surgical` يزيل كائنات PDFium عبر Rust/JNI (يلزم توفر `libbilanpdf_text.so`؛ ليس ضمن APK المثال).
 - التعليقات: `exportAnnotations()` و`importAnnotations(path)` لتبادل التعليقات مع ملفات PDF.
 - بيانات القراءة: `BilanPdfReading` لإدارة الإشارات والملاحظات والاقتباسات (سرد/إضافة/حذف).
 - المكتبة: `recent()` لسجل القراءة و`readingStatistics()` لإحصاءات الإشارات والملاحظات والتعليقات.
@@ -721,4 +722,5 @@ final restored = await BilanPdfLibrary.restore(backupPath!); // يعمل بعد 
 ```
 
 - الأخطاء الأصلية تصل كـ `BilanPdfException` برمزها ورسالتها.
+- اختبار تكامل حقيقي على جهاز/محاكي: `cd flutter\bilanpdf_flutter\example; flutter test integration_test -d emulator-5554` (يستخدم `assets/arabic-test.pdf` ويتحقق من العارض والبحث والنماذج والتعليقات والأدوات وDOCX وOCR والمكتبة).
 - يلزم `publishToMavenLocal` لوحدات SDK قبل بناء مثال Flutter.

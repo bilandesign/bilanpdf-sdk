@@ -25,7 +25,7 @@ signatures, with Java, Jetpack Compose and Flutter bindings.
 | Kotlin (Android) | ✅ supported |
 | Java (Android) | ✅ supported |
 | Jetpack Compose | 🟡 viewer wrapper (`BilanPdfViewer`); tools/forms/search/library/OCR/signing/DOCX are not wrapped |
-| Flutter (Android) | 🟡 broad coverage (24 of 25 PDF tools; redaction not exposed); 24 Dart tests |
+| Flutter (Android) | 🟡 broad coverage (all 25 PDF tools exposed); 25 Dart tests and an on-device integration test |
 | iOS (Swift, Flutter plugin) | 🟡 implementation written, **not yet compiled or tested** |
 | Web (WASM/JS) | 🟡 text core, browser demo, OCR and IndexedDB library verified in headless Chrome; no npm package or Web signatures yet |
 

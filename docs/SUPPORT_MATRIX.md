@@ -45,7 +45,7 @@ on the Android test APK that packages it.
 |---|---|---|
 | **Java** (Android) | ✅ | `bilanpdf-java` instrumented tests (`PdfToolsJavaTest`, 6 tests) |
 | **Jetpack Compose** | 🟡 | Viewer wrapper only (3 instrumented tests); tools, forms, search, library, OCR, signing and DOCX export are not wrapped |
-| **Flutter plugin, Android** | 🟡 | Broad coverage: 24 of 25 PDF tools (redaction not exposed), forms, OCR, signing, DOCX and library; `flutter analyze` clean, 24 Dart tests (mocked channel), example APK built. Not covered by on-device Flutter integration tests |
+| **Flutter plugin, Android** | 🟡 | Broad coverage: all 25 PDF tools (including secure redaction), forms, OCR, signing, DOCX and library; `flutter analyze` clean, 25 Dart tests (mocked channel), example APK built, and 1 on-device integration test passed on the Android 16 x86_64 emulator (viewer, text/search/TOC/forms, annotations, page tools, watermark, secure redaction, DOCX, OCR, form filling, library, backup, reading data). Surgical redaction is not exercised by that test |
 | **Flutter plugin, iOS** | 🟡 | Swift/PDFKit implementation written; never compiled (needs macOS/Xcode). Compression, signing and library return `not_implemented` |
 | **iOS standalone SDK** | 🟡 | Same Swift implementation, unverified |
 | **Web / WASM** | 🟡 | Text core, demo (pdf.js render + WASM search), OCR (tesseract.js) and an IndexedDB library verified in headless Chrome. No published npm package or digital signatures yet |
@@ -89,7 +89,7 @@ Legend: ✅ available and tested · 🟡 partial or unverified · ⏸ blocked ·
 | Search inside documents | ✅ | ✅ | ❌ | ✅ | 🟡 | 🟡 | ❌ |
 | Library (tags, favorites, history, backup) | ✅ | ✅ | ❌ | ✅ | 🟡 | ❌ | ❌ |
 | OCR / searchable PDF | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| PDF editing tools (25) | ✅ | ✅ | ❌ | 🟡 (24 of 25; no redaction) | ❌ | ❌ | ❌ |
+| PDF editing tools (25) | ✅ | ✅ | ❌ | ✅ (secure redaction and a subset verified on device) | ❌ | ❌ | ❌ |
 | Digital signatures (PAdES/LTA) | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | DOCX export | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | Rust shared core | ✅ | — | — | ✅ | ❌ | ❌ | 🟡 text core |

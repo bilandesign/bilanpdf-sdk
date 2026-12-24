@@ -63,12 +63,18 @@ flutter test
 ```
 
 The Dart tests use a mocked method channel; the example APK build verifies the
-native Android code:
+native Android code, and an on-device integration test exercises the real
+plugin:
 
 ```powershell
 cd flutter\bilanpdf_flutter\example
 flutter build apk --debug
+flutter test integration_test -d emulator-5554
 ```
+
+The integration test opens `assets/arabic-test.pdf` and covers the viewer,
+text/search/TOC/forms, annotation export/import, page tools, watermark, secure
+redaction, DOCX export, OCR, form filling, library/backup and reading data.
 
 ## iOS and Web
 

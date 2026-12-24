@@ -47,6 +47,8 @@ void main() {
           return [
             {'path': '/tmp/p1-1.png', 'page': 0, 'width': 100, 'height': 200},
           ];
+        case 'redact':
+          return '/tmp/redacted.pdf';
         case 'addTextField':
         case 'addCheckBox':
           return '/tmp/field.pdf';
@@ -641,6 +643,32 @@ void main() {
     expect(info['schemaVersion'], 8);
     expect(calls.map((call) => call.method), ['libraryBackup', 'libraryRestore']);
     expect((calls[1].arguments as Map<dynamic, dynamic>)['path'], '/tmp/backup.db');
+  });
+
+  test('redaction reaches the channel with regions, mode and password', () async {
+    final controller = BilanPdfController();
+    final path = await controller.redact(
+      {
+        0: const [BilanPdfRect(left: 0.1, top: 0.2, right: 0.5, bottom: 0.4)],
+        2: const [BilanPdfRect(left: 0, top: 0, right: 1, bottom: 0.1)],
+      },
+      mode: BilanPdfRedactionMode.surgical,
+      password: 'secret',
+      dpi: 150,
+    );
+
+    expect(path, '/tmp/redacted.pdf');
+    expect(calls.single.method, 'redact');
+    final args = calls.single.arguments as Map<dynamic, dynamic>;
+    expect(args['viewId'], controller.viewId);
+    expect(args['mode'], 'surgical');
+    expect(args['password'], 'secret');
+    expect(args['dpi'], 150);
+    final regions = args['regions'] as Map<dynamic, dynamic>;
+    expect(regions.keys, containsAll(['0', '2']));
+    final first = (regions['0'] as List<dynamic>).single as Map<dynamic, dynamic>;
+    expect(first['left'], 0.1);
+    expect(first['bottom'], 0.4);
   });
 
   test('annotation export and import reach the channel', () async {

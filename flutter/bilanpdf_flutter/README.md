@@ -52,13 +52,29 @@ cd example\android
 ## المدعوم حالياً
 
 - فتح Asset أو URI أو مسار ملف.
-- الانتقال بين الصفحات، التكبير، أوضاع العرض، صفحتان.
-- عدد الصفحات، فهرس المستند (TOC)، الوضع الليلي، والتصاق الصفحات.
-- تحديد النص: `setSelectionMode(true)` ثم استقبال `BilanPdfSelection` من `controller.selections`، وإنشاء تظليل بـ `addAnnotation`.
-- حقول النماذج: `formFields()` و`fillForm(values)`؛ الأخيرة تكتب نسخة في كاش التطبيق وتعيد مسارها.
-- البحث داخل المستند: `search(query)` يعيد الصفحة ومقتطفاً حول المطابقة.
+- الانتقال بين الصفحات، التكبير، أوضاع العرض، صفحتان، إضاءة ليلية، والتصاق الصفحات، والتدوير `setRotation(0/90/180/270)`.
+- عدد الصفحات، فهرس المستند (TOC)، والروابط الداخلية/الخارجية.
+- تحديد النص (`setSelectionMode` + `selections`)، القلم (`setMarkerMode`)، واسترجاع آخر تظليل (`undoLastHighlight`)، وإنشاء التظليلات بـ `addAnnotation`/`setAnnotations`/`clearAnnotations`.
+- البحث داخل المستند `search(query)`، واستخراج النص `extractText()`، والضغط `compress()`.
+- النماذج: قراءة `formFields()`، تعبئة `fillForm(values)`، إنشاء الحقول (`addTextField`/`addCheckBox`/`addChoiceField`/`addRadioGroup`)، وتسطيح `flattenForm`.
+- أدوات PDF الـ25: الاستخراج/الحذف/إعادة الترتيب/الدوران/القص/الدمج/الإدراج/العلامة المائية/أرقام الصفحات/كلمة المرور/البيانات الوصفية/الصور/OCR/الحجب `redact` (آمن `secure` أو جراحي `surgical`)/التصدير DOCX.
+- التعليقات: `exportAnnotations()` و`importAnnotations(path)`.
+- المكتبة: `BilanPdfLibrary` (إضافة، مفضلة، وسوم، مجلدات، حذف مواقع، نسخ احتياطي/استعادة، إحصاءات).
+- بيانات القراءة: `BilanPdfReading` (الإشارات، التقدم، الملاحظات والبحث فيها، الاقتباسات).
+- التوقيع: `sign(keystorePath, password, reason)`، وتوليد مستند قابل للبحث `makeSearchable()`، و`ocrPage(page)`.
+
+## الاختبارات
+
+```powershell
+cd flutter\bilanpdf_flutter
+flutter analyze
+flutter test
+
+cd example
+flutter test integration_test -d emulator-5554
+```
 
 ## غير المدعوم بعد
 
-- البحث، التعليقات، المكتبة، النماذج، والوسوم من جانب Flutter.
-- iOS.
+- iOS (الواجهة مكتوبة بـ Swift/PDFKit ولم تُترجم أو تُختبر؛ يحتاج macOS/Xcode).
+- Redaction الجراحي يحتاج `libbilanpdf_text.so` من Rust وليس مضمّناً في APK المثال؛ الوضع الآمن `secure` هو الافتراضي والمُختبر.

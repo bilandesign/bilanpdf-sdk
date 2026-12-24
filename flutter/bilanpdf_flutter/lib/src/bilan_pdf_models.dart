@@ -198,6 +198,15 @@ class BilanPdfSearchableResult {
   final int pages;
 }
 
+/// How [BilanPdfController.redact] removes content under the regions.
+enum BilanPdfRedactionMode {
+  /// Rasterizes affected pages and paints the regions black.
+  secure,
+
+  /// Removes only intersecting PDF objects and annotations.
+  surgical,
+}
+
 /// One embedded image extracted from a PDF page.
 class BilanPdfExtractedImage {
   const BilanPdfExtractedImage({

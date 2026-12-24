@@ -427,6 +427,34 @@ class BilanPdfController {
   Future<String?> imagesToPdf(List<String> images) =>
       _invoke<String>('imagesToPdf', {'viewId': viewId, 'images': images});
 
+  /// Redacts normalized rectangles per page (page index -> rectangles) and
+  /// writes the result to a new PDF, returning its path.
+  ///
+  /// [BilanPdfRedactionMode.secure] rasterizes each affected page and paints
+  /// the regions black, removing the text and images under them.
+  /// [BilanPdfRedactionMode.surgical] removes only intersecting PDF objects and
+  /// annotations, keeping the rest of the page's text and vectors.
+  ///
+  /// [password] unlocks an encrypted source; the output is unencrypted.
+  Future<String?> redact(
+    Map<int, List<BilanPdfRect>> regionsByPage, {
+    BilanPdfRedactionMode mode = BilanPdfRedactionMode.secure,
+    String? password,
+    int dpi = 200,
+  }) =>
+      _invoke<String>('redact', {
+        'viewId': viewId,
+        'regions': regionsByPage.map(
+          (page, rects) => MapEntry(
+            page.toString(),
+            rects.map((rect) => rect.toMap()).toList(),
+          ),
+        ),
+        'mode': mode.name,
+        'password': password,
+        'dpi': dpi,
+      });
+
   /// Extracts embedded images and returns their paths and sizes.
   Future<List<BilanPdfExtractedImage>> extractImages() async {
     final raw =

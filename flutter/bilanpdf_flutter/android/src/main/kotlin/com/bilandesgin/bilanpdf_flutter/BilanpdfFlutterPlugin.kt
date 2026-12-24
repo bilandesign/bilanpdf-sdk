@@ -95,21 +95,38 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 page = call.argument<Int>("page") ?: 0,
                 result = result
             )
-            "goToPage" -> result.success(view.goToPage(call.argument("page") ?: 0))
-            "setZoom" ->
-                result.success(view.setZoom((call.argument<Double>("zoom") ?: 1.0).toFloat()))
-            "setDisplayMode" ->
-                result.success(view.setDisplayMode(call.argument("mode") ?: "vertical"))
-            "setFitMode" ->
-                result.success(view.setFitMode(call.argument("mode") ?: "width"))
-            "setDoublePage" ->
-                result.success(view.setDoublePage(call.argument("enabled") ?: false))
-            "setPageNightMode" ->
-                result.success(view.setPageNightMode(call.argument("enabled") ?: false))
-            "setSnapEnabled" ->
-                result.success(view.setSnapEnabled(call.argument("enabled") ?: false))
-            "setRotation" ->
-                result.success(view.setRotation(call.argument("degrees") ?: 0))
+            "goToPage" -> {
+                view.goToPage(call.argument("page") ?: 0)
+                result.success(null)
+            }
+            "setZoom" -> {
+                view.setZoom((call.argument<Double>("zoom") ?: 1.0).toFloat())
+                result.success(null)
+            }
+            "setDisplayMode" -> {
+                view.setDisplayMode(call.argument("mode") ?: "vertical")
+                result.success(null)
+            }
+            "setFitMode" -> {
+                view.setFitMode(call.argument("mode") ?: "width")
+                result.success(null)
+            }
+            "setDoublePage" -> {
+                view.setDoublePage(call.argument("enabled") ?: false)
+                result.success(null)
+            }
+            "setPageNightMode" -> {
+                view.setPageNightMode(call.argument("enabled") ?: false)
+                result.success(null)
+            }
+            "setSnapEnabled" -> {
+                view.setSnapEnabled(call.argument("enabled") ?: false)
+                result.success(null)
+            }
+            "setRotation" -> {
+                view.setRotation(call.argument("degrees") ?: 0)
+                result.success(null)
+            }
             "setMarkerMode" -> view.setMarkerMode(
                 call.argument("enabled") ?: false,
                 call.argument("color") ?: 0xFFFFEB3B.toInt(),
@@ -223,6 +240,13 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result
             )
             "extractImages" -> view.extractImages(result)
+            "redact" -> view.redact(
+                regions = call.argument("regions") as? Map<*, *> ?: emptyMap<Any, Any>(),
+                mode = call.argument("mode") ?: "secure",
+                password = call.argument("password"),
+                dpi = call.argument("dpi") ?: 200,
+                result = result
+            )
             "addTextField" -> view.addTextField(
                 call.argument("page") ?: 0,
                 call.argument("name") ?: "",
@@ -282,7 +306,10 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 call.argument("path") ?: "",
                 result
             )
-            "close" -> result.success(view.close())
+            "close" -> {
+                view.close()
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }

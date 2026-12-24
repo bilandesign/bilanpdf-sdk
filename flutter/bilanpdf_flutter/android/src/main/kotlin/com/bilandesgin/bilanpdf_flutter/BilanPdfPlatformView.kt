@@ -32,6 +32,7 @@ import com.bilandesgin.bilanpdf.source.DocumentSource
 import com.bilandesgin.bilanpdf.storage.model.AnnotationType
 import com.bilandesgin.bilanpdf.storage.model.NormalizedRect
 import com.bilandesgin.bilanpdf.tools.PdfTools
+import com.bilandesgin.bilanpdf.tools.RedactionMode
 import com.bilandesgin.bilanpdf.tools.PdfCropMargins
 import com.bilandesgin.bilanpdf.tools.PdfImageFormat
 import com.bilandesgin.bilanpdf.tools.PdfTextWidget
@@ -759,6 +760,39 @@ class BilanPdfPlatformView(
                 )
             }
         }
+    }
+
+    /**
+     * Redacts normalized rectangles per page and returns the path of the new
+     * PDF. [mode] is `secure` (default) or `surgical`.
+     */
+    fun redact(
+        regions: Map<*, *>,
+        mode: String,
+        password: String?,
+        dpi: Int,
+        result: MethodChannel.Result
+    ) = runTool(result, "redact_failed") { source, destination ->
+        val redactionMode = when (mode.lowercase()) {
+            "secure" -> RedactionMode.SECURE
+            "surgical" -> RedactionMode.SURGICAL
+            else -> error("Unknown redaction mode: $mode")
+        }
+        val regionsByPage = regions.entries.associate { (key, value) ->
+            val page = (key as? Number)?.toInt()
+                ?: key.toString().toIntOrNull()
+                ?: error("Invalid page index: $key")
+            val rects = (value as? List<*>)?.mapNotNull { it.toRectF() } ?: emptyList()
+            page to rects
+        }
+        pdfTools.redact(
+            source,
+            regionsByPage,
+            destination,
+            redactionMode,
+            password,
+            dpi
+        )
     }
 
     fun extractImages(result: MethodChannel.Result) {
