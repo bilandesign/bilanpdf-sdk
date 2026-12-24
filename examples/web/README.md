@@ -1,13 +1,14 @@
 # Web (WASM/JS)
 
-**Status: planned, not implemented.**
+**Status: partial.** The Rust text core (`native/bilanpdf-text`) compiles to
+WebAssembly. A browser demo in `web/` (pdf.js rendering + WASM search +
+tesseract.js OCR + IndexedDB library) is verified in headless Chrome, but
+there is no published npm package or full SDK Web API yet.
 
-The Rust text core (`native/bilanpdf-text`) is designed to compile to
-`wasm32-unknown-unknown`, which would give Web apps the same normalization,
-bidi and layout logic as Android and iOS. The PDF rendering and the JS/TS
-package do not exist yet.
+See [`../../web/README.md`](../../web/README.md) for build, test and demo
+instructions.
 
-Planned shape once implemented:
+Planned shape once the SDK package exists (not available yet):
 
 ```js
 import { BilanPdf } from '@bilandesign/bilanpdf';

@@ -1,6 +1,9 @@
 # BilanPDF Web (WASM)
 
-**Status: text core only.** The PDF viewer for the browser is not implemented yet.
+**Status: partial.** The shared Rust text core, browser demo, OCR and
+IndexedDB library are implemented and verified in headless Chrome. There is
+no published npm package, no complete SDK Web API and no Web digital
+signatures yet.
 
 The Rust text core (`native/bilanpdf-text`) compiles to WebAssembly, giving the
 same language-aware logic on the Web as on Android:
@@ -22,26 +25,40 @@ Requires `rustup target add wasm32-unknown-unknown` and
 
 It produces:
 
-- `web/pkg/` - Node/CommonJS bindings used by the tests.
+- `web/pkg/` - Node/CommonJS bindings used by the Node tests.
 - `web/pkg-web/` - browser bindings (ES module + `.wasm`).
 
-Both are generated and not committed.
+Both are generated and ignored by git.
+
+## Implemented
+
+- Rust/WASM text core (normalize, bidi, RTL, join) with browser bindings.
+- Browser demo (`web/demo/`): loads a local PDF, renders it with pdf.js,
+  searches it through the WASM core, and offers OCR of the first page through
+  tesseract.js (`web/prepare-ocr.ps1`).
+- `web/src/search.mjs`: JS search helpers over extracted page text.
+- `web/src/ocr.mjs`: tesseract.js OCR wrapper used by the demo.
+- `web/src/library.mjs`: IndexedDB library storing documents, tags, favorites,
+  reading progress, bookmarks and notes without a server.
+- TypeScript declarations in `web/src/index.d.ts`.
 
 ## Test
 
 ```powershell
+# from the repository root, after .\web\build.ps1
 node web/test/normalize.test.mjs
 node web/test/search.test.mjs
 
 # In a real browser (headless Chrome/Edge through puppeteer-core):
-npm install
+npm --prefix web install
 node web/test/browser.test.mjs
 ```
 
-The browser test serves `web/` locally, checks the browser WASM build and runs
-the demo end to end (pdf.js renders a PDF and the WASM core searches it).
+The browser test serves `web/` locally and verifies the browser WASM build,
+the demo end to end (pdf.js renders a PDF, WASM search returns hits),
+tesseract.js OCR of the first page, and the IndexedDB library.
 
-## Usage
+## Usage (text core)
 
 ```js
 import { normalize, toLogical, isRtl, joinFragments } from './web/src/index.mjs';
@@ -56,28 +73,26 @@ joinFragments(['a', '', ' b']); // 'a b'
 In the browser, import `web/pkg-web/bilanpdf_text.js` (the generated ES module)
 after serving the `.wasm` file next to it.
 
-## Not implemented yet
-
-- Rendering and a PDF viewer in the browser (candidates: pdf.js or PDFium-WASM).
-- A published npm package.
-- Storage / library on the Web.
-- Signatures and OCR on the Web.
-
-The goal is to share pure logic through Rust/WASM while each platform keeps its
-own renderer and UI.
-
 ## Browser demo
 
 ```powershell
-.\\web\\build.ps1 -SkipNode   # generates web/pkg-web too
+.\web\build.ps1 -SkipNode   # generates web/pkg-web too
 python -m http.server 8000
 # open http://localhost:8000/web/demo/
-```n
-The demo (pdf.js rendering + WASM search) is **not verified in a browser yet**; only its pure search helper and the WASM core are covered by Node tests.
+```
 
+Use the demo's file picker to select a PDF; the pages are rendered with
+pdf.js and the search box queries the WASM text core. OCR language data is
+prepared by `web/prepare-ocr.ps1`.
 
-OCR: the demo has an experimental «OCR» button (tesseract.js, language data from `web/prepare-ocr.ps1`). It is not covered by the automated test yet.
+## Not implemented yet
 
+- A published npm package and a stable full SDK JavaScript/TypeScript API.
+- A packaged Web viewer SDK (the current pdf.js viewer is a demo).
+- Digital signatures on the Web (planned with Rust/WASM).
+- Flutter Web binding.
+- Android/iOS feature parity (editing tools, forms, full annotations,
+  OCR PDF output, DOCX export).
 
-Library: `web/src/library.mjs` stores documents, locations, tags, favorites, reading progress, bookmarks and notes in IndexedDB (no server). Covered by the browser test.
-
+The goal is to share pure logic through Rust/WASM while each platform keeps its
+own renderer and UI.

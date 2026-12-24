@@ -118,5 +118,6 @@ android {
 | التاريخ | الحزمة | ELF | APK | تشغيل 16 KB | النتيجة |
 |---|---|---|---|---|---|
 | 2026-12-20 | `validation-app` debug APK + pdfium-android 1.9.5-beta01 | arm64-v8a وx86_64: كل LOAD = `0x4000`؛ 32-bit = `0x1000` (معلوماتي) | `zipalign -c -P 16` ناجح | Pixel_9a AVD (Android 36، PAGE_SIZE=16384): تحميل المكتبات ورسم الصفحات نجح | PASS (64-bit) |
+| 2026-12-24 | `libbilanpdf_text.so` (arm64-v8a وx86_64) + APK اختبار `bilanpdf-tools` | كل LOAD = `0x4000` للمكتبتين | `check-16kb.ps1 -Apk` ناجح | — | PASS (64-bit) |
 
 **ملاحظة:** الفحص شمل المكتبات الخمس داخل APK: `libc++_shared.so`, `libjniPdfium.so`, `libmodft2.so`, `libmodpdfium.so`, `libmodpng.so` لكل ABI.

@@ -29,7 +29,7 @@ current pass/fail status by platform is in
 .\tools\native-check\check-16kb.ps1 -Aar sdk\bilanpdf-engine-pdfium\build\outputs\aar\bilanpdf-engine-pdfium-debug.aar
 ```
 
-JVM tests cover pure logic (normalization, ranking, geometry, tile grids,
+JVM tests cover pure logic (normalization, query building, geometry, tile grids,
 bitmap sizing, PKCS#12 loading, DOCX generation, signature verification).
 Instrumented tests cover everything that needs Android: PDFium rendering,
 Room migrations, SAF, PDF tools, OCR, JNI parity, Compose, and form/signature
@@ -72,10 +72,21 @@ flutter build apk --debug
 
 ## iOS and Web
 
-There is no iOS or Web test yet (see
-[docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)). If you have a Mac, Web
-browser or real device, please run the platform tests and share the results in
-an issue using the *Platform test report* template.
+Web tests run in Node and in headless Chrome/Edge:
+
+```powershell
+# from the repository root, after web/build.ps1 generates the WASM packages
+node web/test/normalize.test.mjs
+node web/test/search.test.mjs
+npm --prefix web install
+node web/test/browser.test.mjs
+```
+
+The browser test covers the WASM build, the pdf.js demo, tesseract.js OCR and
+the IndexedDB library; see [web/README.md](web/README.md). iOS has no test yet
+(see [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md)). If you have a Mac or a
+real device, please run the platform tests and share the results in an issue
+using the *Platform test report* template.
 
 ## Emulator tips
 

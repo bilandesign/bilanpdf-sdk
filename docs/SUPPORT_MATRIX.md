@@ -8,7 +8,7 @@ Legend:
 | Mark | Meaning |
 |---|---|
 | ✅ | Implemented and verified by automated tests or a real build |
-| 🟡 | Implemented but **not verified** (written without the platform to test it) |
+| 🟡 | Partial: implemented with documented gaps, verified only in a limited environment, or written without the target platform to test it |
 | ⏸ | Blocked by a resource (device, account, macOS) |
 | 💬 | Planned, not implemented |
 
@@ -29,7 +29,7 @@ Counts are test methods, not assertions.
 | `bilanpdf-signatures` | 15 | 2 | ✅ visible/invisible, timestamp, DSS |
 | `bilanpdf-ocr` | 8 | 8 | ✅ Arabic/English, searchable PDF |
 | `bilanpdf-viewer` | 23 | 8 | ✅ tiles, marker, rotation |
-| `bilanpdf-compose` | — | 3 | ✅ |
+| `bilanpdf-compose` | — | 3 | 🟡 viewer wrapper only |
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
 | `bilanpdf-native` (Rust) | 15 (Rust) | 3 | ✅ parity + ~11x benchmark |
@@ -44,8 +44,8 @@ on the Android test APK that packages it.
 | Target | Status | Evidence / what is missing |
 |---|---|---|
 | **Java** (Android) | ✅ | `bilanpdf-java` instrumented tests (`PdfToolsJavaTest`, 6 tests) |
-| **Jetpack Compose** | ✅ | 3 instrumented tests on the emulator |
-| **Flutter plugin, Android** | ✅ | `flutter analyze` clean, 24 Dart tests, example APK built |
+| **Jetpack Compose** | 🟡 | Viewer wrapper only (3 instrumented tests); tools, forms, search, library, OCR, signing and DOCX export are not wrapped |
+| **Flutter plugin, Android** | 🟡 | Broad coverage: 24 of 25 PDF tools (redaction not exposed), forms, OCR, signing, DOCX and library; `flutter analyze` clean, 24 Dart tests (mocked channel), example APK built. Not covered by on-device Flutter integration tests |
 | **Flutter plugin, iOS** | 🟡 | Swift/PDFKit implementation written; never compiled (needs macOS/Xcode). Compression, signing and library return `not_implemented` |
 | **iOS standalone SDK** | 🟡 | Same Swift implementation, unverified |
 | **Web / WASM** | 🟡 | Text core, demo (pdf.js render + WASM search), OCR (tesseract.js) and an IndexedDB library verified in headless Chrome. No published npm package or digital signatures yet |
@@ -63,7 +63,9 @@ on the Android test APK that packages it.
 - Surgical redaction has not been checked by an external validator and does not
   scrub hidden metadata, form values or attachments; secure redaction remains the
   default.
-- iOS and Web have no automated tests.
+- iOS has no automated tests. Web has Node tests and a headless Chrome test
+  in `web/test/` (run locally; not yet wired into the CI workflow), but no
+  complete Web SDK or Web signatures.
 
 ## Capability parity (not API parity)
 
@@ -72,7 +74,7 @@ must not remove a core capability, even when the API shape, threading or
 performance differ. Compose is Kotlin-only by design, so the Java column means
 the View-based API.
 
-Legend: ✅ available and tested · 🟡 available, unverified · ⏸ blocked · ❌ not available
+Legend: ✅ available and tested · 🟡 partial or unverified · ⏸ blocked · ❌ not available
 
 | Capability | Kotlin/Android | Java | Compose | Flutter Android | Flutter iOS | Swift iOS | Web |
 |---|---|---|---|---|---|---|---|
@@ -87,7 +89,7 @@ Legend: ✅ available and tested · 🟡 available, unverified · ⏸ blocked ·
 | Search inside documents | ✅ | ✅ | ❌ | ✅ | 🟡 | 🟡 | ❌ |
 | Library (tags, favorites, history, backup) | ✅ | ✅ | ❌ | ✅ | 🟡 | ❌ | ❌ |
 | OCR / searchable PDF | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| PDF editing tools (25) | ✅ | ✅ | ❌ | ✅ (22) | ❌ | ❌ | ❌ |
+| PDF editing tools (25) | ✅ | ✅ | ❌ | 🟡 (24 of 25; no redaction) | ❌ | ❌ | ❌ |
 | Digital signatures (PAdES/LTA) | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | DOCX export | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | Rust shared core | ✅ | — | — | ✅ | ❌ | ❌ | 🟡 text core |

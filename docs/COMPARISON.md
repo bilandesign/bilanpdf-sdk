@@ -59,6 +59,9 @@ search + editing + signatures in one stack).
 - iOS is not verified, and Web is partial.
 - The LTV result has not been checked by an external validator
   (Adobe/veraPDF).
+- Surgical redaction is locally tested, but it has not been checked by an
+  external validator and does not scrub hidden metadata, form values or
+  attachments; `SECURE` redaction remains the default.
 - No commercial support or SLA.
 - Tests run on emulators, not on a real ARM64 device.
 - DOCX conversion is textual and approximate, not layout-faithful.
@@ -78,5 +81,5 @@ performance and accuracy.
 
 ## Closing the gaps
 
-The point of this comparison is to grow the library, not to pick a winner. The prioritized backlog (redaction, attachments, N-up/booklet, document comparison, richer HTML export, Arabic watermark, more annotation types, full web viewer, iOS verification) is maintained with the project roadmap; items are added only with tests and honest status in SUPPORT_MATRIX.
+The point of this comparison is to grow the library, not to pick a winner. The prioritized backlog (attachments, N-up/booklet, document comparison, richer HTML export, Arabic watermark, more annotation types, full web viewer, iOS verification, and external validation of LTV and surgical redaction) is maintained with the project roadmap; items are added only with tests and honest status in SUPPORT_MATRIX.
 

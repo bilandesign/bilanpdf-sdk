@@ -1,7 +1,7 @@
 # دليل API — BilanPDF SDK
 
-**آخر تحديث:** 21 ديسمبر 2026
-**الحالة:** 0.1.0-SNAPSHOT (واجهات قابلة للتغيير قبل 1.0)
+**آخر تحديث:** 24 ديسمبر 2026
+**الحالة:** 0.1.0 منشور؛ 0.2.0 جاهز وينتظر النشر (واجهات قابلة للتغيير قبل 1.0)
 
 مرجع عملي لكل وحدات SDK. الأمثلة مبنية على الواجهات الفعلية في الكود.
 
@@ -13,15 +13,19 @@
 |---|---|---|
 | `bilanpdf-core` | `com.bilandesgin.bilanpdf` | المستند، دورة الحياة، عقد المحرك، الأخطاء |
 | `bilanpdf-engine-pdfium` | `...engine.pdfium` | تنفيذ PDFium |
+| `bilanpdf-viewer` | `...viewer` | `BilanPdfPageView` |
+| `bilanpdf-compose` | `...compose` | `BilanPdfViewer` |
 | `bilanpdf-storage` | `...storage` | Room + SAF + بيانات القراءة |
 | `bilanpdf-duplicates` | `...duplicates` | SHA-256 ودمج المحتوى المتطابق |
 | `bilanpdf-search` | `...search` | استخراج النص، التطبيع، FTS5، إحداثيات الكلمات |
 | `bilanpdf-annotations` | `...annotations` | تصدير/استيراد التعليقات |
-| `bilanpdf-tools` | `...tools` | معالجة PDF عبر PDFBox |
-| `bilanpdf-signatures` | `...signatures` | توقيع PDF رقمي PAdES والتحقق |
+| `bilanpdf-tools` | `...tools` | معالجة PDF عبر PDFBox + Redaction آمن/جراحي عبر Rust/PDFium |
+| `bilanpdf-signatures` | `...signatures` | توقيع PDF رقمي PAdES والتحقق وLTV/DSS |
 | `bilanpdf-ocr` | `...ocr` | OCR اختياري عبر Tesseract (عربي/إنجليزي) |
-| `bilanpdf-viewer` | `...viewer` | `BilanPdfPageView` |
-| `bilanpdf-compose` | `...compose` | `BilanPdfViewer` |
+| `bilanpdf-export` | `...export` | تصدير النص/Markdown/صور الصفحات/التعليقات/DOCX |
+| `bilanpdf-native` | `...nativebridge` | نواة Rust اختيارية عبر JNI (تطبيع النص + Redaction جراحي) مع مسار Kotlin احتياطي |
+| `bilanpdf-java` | `...java` | واجهات Java حاجزة |
+| `bilanpdf-compat-androidpdfviewer` | `com.github.barteksc.pdfviewer` | طبقة توافق AndroidPdfViewer |
 
 ---
 
@@ -378,14 +382,29 @@ val all = PdfSignatureVerifier.verifyAll(pdfBytes, trustedRoots = setOf(root))
 - `reservedBytes` (افتراضي 16 KB) يحدد مساحة حقل `/Contents`.
 - `valid` يعني التحقق الرياضي فقط؛ الثقة في هوية الموقّع تتطلب جذور ثقة في `chainTrusted`.
 - `PdfVisibleSignature` يرسم توقيعاً مرئياً (صورة PNG/JPEG + مستطيل بنقاط PDF من أسفل يسار الصفحة).
-- `timestampSource = HttpTimestampSource("https://tsa.example/rfc3161")` يضيف طابعاً زمنياً RFC 3161 (PAdES-B-T)؛ التحقق طويل الأمد (LTV) غير منفذ بعد.
-- `PdfLtv.addValidationInfo(signedPdf, LtvMaterial(certificates, ocspResponses, crls))` يضيف قاموس DSS كتحديث تزايدي للتحقق طويل الأمد (PAdES-B-LT جزئياً) دون كسر التوقيع.
+- `timestampSource = HttpTimestampSource("https://tsa.example/rfc3161")` يضيف طابعاً زمنياً RFC 3161 (PAdES-B-T).
+- `PdfLtv.addValidationInfo(signedPdf, LtvMaterial(certificates, ocspResponses, crls))` يضيف قاموس DSS وVRI كتحديث تزايدي للتحقق طويل الأمد (PAdES-B-LT) دون كسر التوقيع.
+- `HttpRevocationSource()` تجلب OCSP (من امتداد AIA) وCRL (من نقاط التوزيع) عبر HTTP، ويمكن تمرير `transport` مخصص؛ فشل الشبكة يعيد `null` ولا يكسر التوقيع.
+- `PdfLtv.addArchiveTimestamp(pdf, timestampSource)` يضيف طابع أرشيف DocTimeStamp (`ETSI.RFC3161`) المطلوب لـ PAdES-LTA.
 
-## 10.4 الحدود الحالية للتوقيع طويل الأمد
+لجمع بيانات الإبطال تلقائياً:
 
-- لا يجلب OCSP/CRL تلقائياً؛ يجب تمرير المادة الجاهزة.
-- لا يكتب VRI (فهرس التحقق لكل توقيع) بعد.
-- لا يضيف طابع أرشيف (DocTimeStamp) المطلوب لـ PAdES-LTA.
+```kotlin
+val revocation = HttpRevocationSource().revocationFor(leafCertificate, issuerCertificate)
+val enriched = PdfLtv.addValidationInfo(
+    signedPdf,
+    LtvMaterial(
+        certificates = listOf(leafCertificate.encoded),
+        ocspResponses = listOfNotNull(revocation?.ocspResponse),
+        crls = listOfNotNull(revocation?.crl)
+    )
+)
+```
+
+## 10.4 ملاحظات وحدود التوقيع طويل الأمد
+
+- `PdfSignatureVerifier` يتحقق من التوقيعات المضمنة فقط؛ لا يجلب OCSP/CRL أثناء التحقق ولا يحسب حالة الإبطال. `HttpRevocationSource` اختياري لبناء `LtvMaterial` للتضمين.
+- DSS وVRI وجلب OCSP/CRL وطابع الأرشيف LTA منفذة ومغطاة باختبارات JVM، لكن النتيجة لم تُعتمد بعد من مدقق خارجي (Adobe/veraPDF/DSS).
 - `coversWholeDocument=false` يعني أن بايتات أُضيفت بعد التوقيع (تحديث تزايدي لاحق).
 - التوقيع يُغلق المستند بعد حفظ النسخة الموقعة؛ المصدر لا يُعدَّل.
 
@@ -543,8 +562,15 @@ BilanPdfViewer(
     doublePage = false,
     snapEnabled = true,
     nightMode = true,
+    rotation = 0,
+    selectionMode = SelectionMode.MARKER,
+    markerColor = 0xFFFFEB3B.toInt(),
+    annotations = marksByPage,
+    links = linksByPage,
+    textRuns = textByPage,
     onLinkTapped = { page, link -> },
     onTextSelected = { page, runs -> },
+    onHighlightAdded = { page, mark -> },
 )
 ```
 
@@ -581,6 +607,21 @@ PdfSignerJava signer = new PdfSignerJava();
 PdfSignatureInfo info = signer.sign(input, output, keystoreStream, password, new PdfSignatureOptions());
 
 new DocumentExporterJava(context).exportText(uri, destinationUri);
+
+// المكتبة وبيانات القراءة (تنشئ القاعدة مرة واحدة)
+BilanPdfDatabase database = BilanPdfDatabase.build(context);
+LibraryJava library = new LibraryJava(context, database);
+AddDocumentResult added = library.addDocument(uri);
+library.setFavorite(added.getDocumentId(), true);
+library.addTag(added.getDocumentId(), "بحث");
+
+ReadingJava reading = new ReadingJava(database);
+reading.addBookmark(added.getDocumentId(), 3, "فصل مهم");
+reading.saveProgress(added.getDocumentId(), 3);
+
+// مستمعات العارض بواجهات Java القياسية
+JavaPdfViewListeners.onPageRendered(view, page -> updateIndicator(page));
+JavaPdfViewListeners.onError(view, error -> Log.e(TAG, "pdf", error));
 ```
 
 `PdfToolsJava` و`SearchJava` تغلفان كل العمليات بـ `runBlocking` وتعيدان قيماً قابلة للاستخدام مباشرة من Java.
@@ -633,7 +674,8 @@ plugins {
 ```
 
 - `groupId = io.github.bilandesign`، `artifactId = project.name`.
-- `.\gradlew.bat publishToMavenLocal` ينشر الوحدات الأربع عشرة.
+- `.\gradlew.bat publishToMavenLocal` ينشر وحدات SDK الـ15 (كل وحدات `sdk/` تطبق `bilanpdf.publishing`).
+- نُشر `0.1.0` بـ14 وحدة على Maven Central؛ `0.2.0` (15 وحدة) جاهز وينتظر كلمة مرور مفتاح GPG ثم الرفع عبر Central Portal.
 - Maven Central يحتاج توقيع GPG وDokka javadoc وإصدار غير SNAPSHOT.
 
 ---
@@ -656,7 +698,12 @@ controller.pageChanges.listen((page) { /* الصفحة الحالية */ });
 - الضغط على رابط داخلي ينتقل تلقائياً إلى صفحة الوجهة ويُبلَّغ Dart عبر `pageChanges`.
 - الرابط الخارجي يصل كـ URI في `links`؛ فتح المتصفح مسؤولية التطبيق، ويُستحسن قصر المخططات على `http`/`https`/`mailto` كما يفعل `LinkPolicy` في تطبيق القارئ.
 - `pageChanges` تُطلق أيضاً عند التمرير وتحدد الصفحة بمنتصف إطار العرض.
-- معالجة المستند: `extractText()`، `compress()` (تعيد المسار وعدد الصور)، و`sign(keystorePath, password, reason)` (تعيد المسار وصلاحية التوقيع واسم الموقّع).
+- معالجة المستند: `extractText()`، `compress()` (تعيد المسار وعدد الصور)، `sign(keystorePath, password, reason)` (تعيد المسار وصلاحية التوقيع واسم الموقّع)، والنماذج: `formFields()` و`fillForm(values)`.
+- التحويل وOCR: `exportDocx(title)` (تعيد مسار Word وعدد الفقرات)، `makeSearchable()` (تعيد مسار PDF القابل للبحث وعدد الصفحات)، و`ocrPage(page)` (نص صفحة عبر OCR).
+- أدوات PDF: `extractPages`, `rotatePages`, `cropPages`, `setMetadata`, `flattenForm`, `removePages`, `reorderPages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `mergeWith`, `insertPagesFrom`, `imagesToPdf`, `extractImages`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `stampImage` (تعيد مسار الملف الجديد في `filesDir`). إجمالاً يدعم Flutter 24 من 25 أداة PDF (مع `extractText`/`compress`/`formFields`/`fillForm` أعلاه)؛ لا يتوفر `redaction` في Flutter حالياً.
+- التعليقات: `exportAnnotations()` و`importAnnotations(path)` لتبادل التعليقات مع ملفات PDF.
+- بيانات القراءة: `BilanPdfReading` لإدارة الإشارات والملاحظات والاقتباسات (سرد/إضافة/حذف).
+- المكتبة: `recent()` لسجل القراءة و`readingStatistics()` لإحصاءات الإشارات والملاحظات والتعليقات.
 - العرض: `setRotation(90)` لتدوير الصفحات (0/90/180/270).
 - المكتبة المستمرة عبر `BilanPdfLibrary`:
 
@@ -665,6 +712,12 @@ final added = await BilanPdfLibrary.add('content://.../book.pdf');
 final entries = await BilanPdfLibrary.list();
 await BilanPdfLibrary.setFavorite(entries.first.id, true);
 await BilanPdfLibrary.removeLocation(entries.first.locations.first.id);
+final tag = await BilanPdfLibrary.addTag(entries.first.id, 'بحث');
+final tags = await BilanPdfLibrary.allTags();
+final folders = await BilanPdfLibrary.folders();
+final stats = await BilanPdfLibrary.statistics(); // documents, locations, sizeBytes...
+final backupPath = await BilanPdfLibrary.backup();
+final restored = await BilanPdfLibrary.restore(backupPath!); // يعمل بعد إعادة التشغيل
 ```
 
 - الأخطاء الأصلية تصل كـ `BilanPdfException` برمزها ورسالتها.

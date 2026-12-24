@@ -24,10 +24,10 @@ signatures, with Java, Jetpack Compose and Flutter bindings.
 |---|---|
 | Kotlin (Android) | ✅ supported |
 | Java (Android) | ✅ supported |
-| Jetpack Compose | ✅ supported |
-| Flutter (Android) | ✅ supported |
+| Jetpack Compose | 🟡 viewer wrapper (`BilanPdfViewer`); tools/forms/search/library/OCR/signing/DOCX are not wrapped |
+| Flutter (Android) | 🟡 broad coverage (24 of 25 PDF tools; redaction not exposed); 24 Dart tests |
 | iOS (Swift, Flutter plugin) | 🟡 implementation written, **not yet compiled or tested** |
-| Web (WASM/JS) | 🟡 text core and demo verified; SDK web package not implemented |
+| Web (WASM/JS) | 🟡 text core, browser demo, OCR and IndexedDB library verified in headless Chrome; no npm package or Web signatures yet |
 
 See [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) for the
 tested/unverified breakdown per module and how to report results on other
@@ -45,11 +45,11 @@ platforms or devices.
 | `bilanpdf-duplicates` | SHA-256 fingerprinting, duplicate grouping and byte verification |
 | `bilanpdf-search` | Text extraction, normalization, FTS search and BM25 ranking |
 | `bilanpdf-annotations` | Annotation export/import to PDF |
-| `bilanpdf-tools` | 25 PDF editing operations (merge, split, forms, compression, …) |
-| `bilanpdf-signatures` | PAdES signatures, verification, timestamps, DSS |
+| `bilanpdf-tools` | 25 PDF editing operations (merge, split, forms, compression, redaction, …) |
+| `bilanpdf-signatures` | PAdES/LTA signatures, verification, timestamps, DSS/VRI and revocation fetching |
 | `bilanpdf-ocr` | Optional Tesseract OCR and searchable-PDF creation |
 | `bilanpdf-export` | Text/Markdown/page images/annotations/DOCX export |
-| `bilanpdf-native` | Optional Rust text core over JNI (with a Kotlin fallback) |
+| `bilanpdf-native` | Optional Rust text core and surgical redaction over JNI (with a Kotlin fallback) |
 | `bilanpdf-java` | Blocking Java-friendly facades |
 | `bilanpdf-compat-androidpdfviewer` | Drop-in `com.github.barteksc.pdfviewer` API over BilanPDF |
 
