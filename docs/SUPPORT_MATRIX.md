@@ -1,7 +1,7 @@
 # Support matrix: what is tested and what is not
 
-**Last updated:** 22 December 2026
-**Version:** 0.1.0
+**Last updated:** 24 December 2026
+**Version:** 0.2.0
 
 Legend:
 
@@ -25,27 +25,27 @@ Counts are test methods, not assertions.
 | `bilanpdf-duplicates` | — | 10 | ✅ byte-verified groups |
 | `bilanpdf-search` | 28 | 2 | ✅ BM25, Latin/Arabic normalization |
 | `bilanpdf-annotations` | — | 5 | ✅ |
-| `bilanpdf-tools` | — | 28 | ✅ 24 operations |
+| `bilanpdf-tools` | — | 35 | ✅ 25 operations (secure + surgical redaction) |
 | `bilanpdf-signatures` | 15 | 2 | ✅ visible/invisible, timestamp, DSS |
 | `bilanpdf-ocr` | 8 | 8 | ✅ Arabic/English, searchable PDF |
 | `bilanpdf-viewer` | 23 | 8 | ✅ tiles, marker, rotation |
 | `bilanpdf-compose` | — | 3 | ✅ |
-| `bilanpdf-java` | — | 3 | ✅ Java facades |
+| `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
-| `bilanpdf-native` (Rust) | 7 (Rust) | 3 | ✅ parity + ~11x benchmark |
+| `bilanpdf-native` (Rust) | 15 (Rust) | 3 | ✅ parity + ~11x benchmark |
 | `bilanpdf-compat-androidpdfviewer` | — | 1 | ✅ legacy AndroidPdfViewer API |
 
-**Totals (SDK):** 96 JVM tests, 119 device tests, 7 Rust tests. All passing.
-The 16 KB check passes on the reader APK and on `libbilanpdf_text.so`
-(arm64).
+**Totals (SDK):** 96 JVM tests, 126 device tests, 15 Rust tests. All passing.
+The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64) and
+on the Android test APK that packages it.
 
 ## Other platforms
 
 | Target | Status | Evidence / what is missing |
 |---|---|---|
-| **Java** (Android) | ✅ | `bilanpdf-java` instrumented tests (`PdfToolsJavaTest`, 3 tests) |
+| **Java** (Android) | ✅ | `bilanpdf-java` instrumented tests (`PdfToolsJavaTest`, 6 tests) |
 | **Jetpack Compose** | ✅ | 3 instrumented tests on the emulator |
-| **Flutter plugin, Android** | ✅ | `flutter analyze` clean, 13 Dart tests, example APK built |
+| **Flutter plugin, Android** | ✅ | `flutter analyze` clean, 24 Dart tests, example APK built |
 | **Flutter plugin, iOS** | 🟡 | Swift/PDFKit implementation written; never compiled (needs macOS/Xcode). Compression, signing and library return `not_implemented` |
 | **iOS standalone SDK** | 🟡 | Same Swift implementation, unverified |
 | **Web / WASM** | 🟡 | Text core, demo (pdf.js render + WASM search), OCR (tesseract.js) and an IndexedDB library verified in headless Chrome. No published npm package or digital signatures yet |
@@ -60,6 +60,9 @@ The 16 KB check passes on the reader APK and on `libbilanpdf_text.so`
 - Long-term signature validation is complete at the DSS/VRI/revocation level,
   but the result has not been checked by an external validator (Adobe/veraPDF).
 - DOCX conversion preserves text, RTL and page breaks, not the original layout.
+- Surgical redaction has not been checked by an external validator and does not
+  scrub hidden metadata, form values or attachments; secure redaction remains the
+  default.
 - iOS and Web have no automated tests.
 
 ## Capability parity (not API parity)
@@ -84,7 +87,7 @@ Legend: ✅ available and tested · 🟡 available, unverified · ⏸ blocked ·
 | Search inside documents | ✅ | ✅ | ❌ | ✅ | 🟡 | 🟡 | ❌ |
 | Library (tags, favorites, history, backup) | ✅ | ✅ | ❌ | ✅ | 🟡 | ❌ | ❌ |
 | OCR / searchable PDF | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| PDF editing tools (23) | ✅ | ✅ | ❌ | ✅ (22) | ❌ | ❌ | ❌ |
+| PDF editing tools (25) | ✅ | ✅ | ❌ | ✅ (22) | ❌ | ❌ | ❌ |
 | Digital signatures (PAdES/LTA) | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | DOCX export | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | Rust shared core | ✅ | — | — | ✅ | ❌ | ❌ | 🟡 text core |

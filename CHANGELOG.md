@@ -28,6 +28,7 @@ Second release: platform completion, search upgrade and long-term signatures.
   export/import, reading data (bookmarks, notes, quotes), library management
   (tags, folders, statistics, history, backup/restore) and 22 PDF tools.
 - **Secure redaction:** `PdfTools.redact` rasterizes the affected pages at a chosen DPI, paints the regions and replaces the page content (resources and annotations included), so hidden text and images cannot be recovered; other pages keep their text.
+- **Surgical redaction:** the new `RedactionMode.SURGICAL` mode of `PdfTools.redact` removes PDFium page objects and annotations intersecting the regions and paints black rectangles over them, keeping the rest of the page as text and vectors. It requires the Rust native library and Android PDFium; `RedactionMode.SECURE` remains the default and the existing signature is unchanged.
 - **Web (WASM):** shared Rust text core (normalize, bidi, RTL, join), a JS
   wrapper with TypeScript types, a browser demo (pdf.js + WASM search), OCR
   through tesseract.js and an IndexedDB library. Verified in headless Chrome.
@@ -48,6 +49,10 @@ Second release: platform completion, search upgrade and long-term signatures.
 - iOS has never been compiled or tested (needs macOS/Xcode); the macOS CI
   runner was not assigned.
 - The LTV result has not been checked by an external validator (Adobe/veraPDF).
+- Surgical redaction has not been checked by an external validator. It only
+  removes intersecting page objects and annotations; hidden content such as
+  metadata, form values and attachments is not scrubbed. Use the default
+  `SECURE` mode when that matters.
 - Web has no published npm package and no digital signatures yet.
 - Real-device ARM64, memory and performance tests are still pending.
 

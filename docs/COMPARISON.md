@@ -1,6 +1,6 @@
 # How BilanPDF compares
 
-**Last updated:** 23 December 2026
+**Last updated:** 24 December 2026
 **Version:** 0.2.0
 
 This is a positioning overview, not a benchmark. Competitor products change
@@ -14,7 +14,7 @@ BilanPDF's own verified status is in [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md).
 | PDF rendering on Android | ✅ | ✅ | ✅ (engine only) | ❌ | ✅ | Web |
 | Text search (Arabic aware) | ✅ FTS5/BM25 | ❌ | ❌ | ✅ extraction only | ✅ | ✅ |
 | OCR | ✅ optional | ❌ | ❌ | ❌ | ❌ | ❌ |
-| PDF editing (merge, crop, forms, compress, ...) | ✅ 23 operations | ❌ | ❌ | ✅ partial | ✅ | ❌ |
+| PDF editing (merge, crop, forms, compress, ...) | ✅ 25 operations | ❌ | ❌ | ✅ partial | ✅ | ❌ |
 | Digital signatures (PAdES, LTA) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Annotations / highlights | ✅ | partial | ❌ | ✅ | ✅ | ✅ |
 | Document library (tags, favorites, history, backup) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -30,7 +30,7 @@ OCR, editing, signatures and export, with several language bindings.
 | Capability | BilanPDF | PSPDFKit (Nutrient) | Apryse (PDFTron) | Adobe PDF Library | Foxit SDK |
 |---|---|---|---|---|---|
 | Multi-platform rendering | Android (iOS unverified) | ✅ Android/iOS/Web | ✅ | ✅ | ✅ |
-| Advanced editing and conversion | Partial (23 operations) | ✅ | ✅ | ✅ | ✅ |
+| Advanced editing and conversion | Partial (25 operations) | ✅ | ✅ | ✅ | ✅ |
 | PAdES / LTV signatures | ✅ (no external validator yet) | ✅ certified | ✅ certified | ✅ | ✅ |
 | OCR | ✅ Tesseract | ✅ | ✅ | ✅ | ✅ |
 | Commercial support / SLA | ❌ | ✅ | ✅ | ✅ | ✅ |

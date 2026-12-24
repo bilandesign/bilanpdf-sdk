@@ -10,7 +10,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
 import com.bilandesgin.bilanpdf.BilanPdfException
+import com.bilandesgin.bilanpdf.DocumentPasswordException
 import com.bilandesgin.bilanpdf.PageIndexOutOfBoundsException
+import com.bilandesgin.bilanpdf.nativebridge.NativeRedaction
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.cos.COSBase
@@ -22,6 +24,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
@@ -839,17 +842,11 @@ class PdfTools(context: Context) {
     }
 
     /**
-     * Securely redacts [regionsByPage] (normalized 0..1 rectangles per page)
-     * and writes the result to [destination].
+     * Securely redacts [regionsByPage] (normalized 0..1 rectangles per page) and
+     * writes the result to [destination]. The original file is not modified.
      *
-     * Each affected page is re-rendered at [dpi], the regions are painted
-     * black, and the page content is replaced by that image: the text and
-     * images under the regions (and the rest of the vector content of the
-     * page) cannot be recovered from the output. Other pages keep their text.
-     * The original file is not modified.
-     *
-     * This is the guaranteed-removal mode; a surgical mode that keeps the
-     * surrounding text layer is planned on top of PDFium page objects.
+     * Equivalent to the [RedactionMode] overload with [RedactionMode.SECURE];
+     * see that overload for the available modes.
      */
     suspend fun redact(
         source: Uri,
@@ -857,8 +854,46 @@ class PdfTools(context: Context) {
         destination: Uri,
         password: String? = null,
         dpi: Int = 200
+    ) = redact(
+        source,
+        regionsByPage,
+        destination,
+        RedactionMode.SECURE,
+        password,
+        dpi
+    )
+
+    /**
+     * Redacts [regionsByPage] (normalized 0..1 rectangles per page) and writes
+     * the result to [destination]. The original file is not modified.
+     *
+     * With [RedactionMode.SECURE], each affected page is re-rendered at [dpi],
+     * the regions are painted black, and the page content is replaced by that
+     * image: the text and images under the regions (and the rest of the vector
+     * content of the page) cannot be recovered from the output. Other pages keep
+     * their text.
+     *
+     * With [RedactionMode.SURGICAL], PDFium page objects and annotations that
+     * intersect the regions are removed and black rectangles are painted over
+     * them, while the rest of the page keeps its text and vector content.
+     * [dpi] is ignored in this mode.
+     *
+     * Both modes write an unencrypted output when the source is encrypted;
+     * re-protect it with [protectWithPassword] if needed.
+     */
+    suspend fun redact(
+        source: Uri,
+        regionsByPage: Map<Int, List<RectF>>,
+        destination: Uri,
+        mode: RedactionMode,
+        password: String? = null,
+        dpi: Int = 200
     ) = operation {
         require(regionsByPage.isNotEmpty()) { "regions must not be empty" }
+        if (mode == RedactionMode.SURGICAL) {
+            redactSurgical(source, regionsByPage, destination, password)
+            return@operation
+        }
         require(dpi in 72..600) { "dpi must be in 72..600" }
 
         load(source, password).use { document ->
@@ -928,6 +963,95 @@ class PdfTools(context: Context) {
 
             write(document, destination)
         }
+    }
+
+    private fun redactSurgical(
+        source: Uri,
+        regionsByPage: Map<Int, List<RectF>>,
+        destination: Uri,
+        password: String?
+    ) {
+        if (!NativeRedaction.isAvailable()) {
+            throw BilanPdfException(
+                "Surgical redaction requires the BilanPDF native library (Rust/PDFium)"
+            )
+        }
+        val input = contentResolver.openInputStream(source)?.use { it.readBytes() }
+            ?: throw BilanPdfException("Cannot open $source")
+
+        // Validate page indices and password with the same PDFBox path as the
+        // other tools, so callers get the familiar errors.
+        try {
+            PDDocument.load(input, password).use { document ->
+                for (pageIndex in regionsByPage.keys) {
+                    document.requirePage(pageIndex)
+                }
+            }
+        } catch (e: PageIndexOutOfBoundsException) {
+            throw e
+        } catch (e: InvalidPasswordException) {
+            throw DocumentPasswordException(
+                "The document requires a password or the password is incorrect",
+                e
+            )
+        } catch (e: Exception) {
+            throw BilanPdfException("Failed to load PDF from $source", e)
+        }
+
+        val regionCount = regionsByPage.values.sumOf { it.size }
+        val pageIndices = IntArray(regionCount)
+        val bounds = FloatArray(regionCount * 4)
+        var count = 0
+        for ((pageIndex, regions) in regionsByPage) {
+            for (region in regions) {
+                val left = minOf(region.left, region.right).coerceIn(0f, 1f)
+                val right = maxOf(region.left, region.right).coerceIn(0f, 1f)
+                val top = minOf(region.top, region.bottom).coerceIn(0f, 1f)
+                val bottom = maxOf(region.top, region.bottom).coerceIn(0f, 1f)
+                if (right <= left || bottom <= top) continue
+                pageIndices[count] = pageIndex
+                bounds[count * 4] = left
+                bounds[count * 4 + 1] = top
+                bounds[count * 4 + 2] = right
+                bounds[count * 4 + 3] = bottom
+                count++
+            }
+        }
+
+        val output = if (count == 0) {
+            input
+        } else {
+            val result = NativeRedaction.redact(
+                input = input,
+                pageIndices = pageIndices.copyOf(count),
+                bounds = bounds.copyOf(count * 4),
+                password = password
+            )
+            if (result.isSuccess) {
+                result.bytes!!
+            } else {
+                when (result.errorCode) {
+                    NativeRedaction.ERROR_PASSWORD -> throw DocumentPasswordException(
+                        "The document requires a password or the password is incorrect"
+                    )
+                    NativeRedaction.ERROR_PAGE_RANGE ->
+                        throw BilanPdfException("Page index out of range")
+                    NativeRedaction.ERROR_UNAVAILABLE -> throw BilanPdfException(
+                        "PDFium native redaction is unavailable"
+                    )
+                    NativeRedaction.ERROR_FAILED -> throw BilanPdfException(
+                        "Surgical redaction could not modify the page content"
+                    )
+                    else -> throw BilanPdfException(
+                        "Surgical redaction failed (native error ${result.errorCode})"
+                    )
+                }
+            }
+        }
+
+        val outputStream = contentResolver.openOutputStream(destination, "w")
+            ?: throw BilanPdfException("Cannot open output $destination")
+        outputStream.use { it.write(output) }
     }
 
     // ---------------------------------------------------------------------

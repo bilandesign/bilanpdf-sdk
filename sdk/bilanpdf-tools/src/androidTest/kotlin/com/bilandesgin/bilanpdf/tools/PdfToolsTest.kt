@@ -8,8 +8,12 @@ import android.graphics.RectF
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.bilandesgin.bilanpdf.BilanPdfException
+import com.bilandesgin.bilanpdf.DocumentPasswordException
 import com.bilandesgin.bilanpdf.PageIndexOutOfBoundsException
+import com.bilandesgin.bilanpdf.nativebridge.NativeRedaction
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -19,6 +23,7 @@ import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
@@ -30,6 +35,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -545,6 +551,75 @@ class PdfToolsTest {
         }
     }
 
+    /**
+     * Collects the decoded string operands from every stream in the PDF, so
+     * hex-encoded text such as `<534543524554>` is checked as `SECRET`.
+     */
+    private fun pdfStreamStrings(file: File): String {
+        val builder = StringBuilder()
+        PDDocument.load(file).use { document ->
+            for (entry in document.document.objects) {
+                val base = entry.`object`
+                if (base !is COSStream) continue
+                val bytes = try {
+                    base.createInputStream().use { it.readBytes() }
+                } catch (_: Exception) {
+                    continue
+                }
+                val parser = PDFStreamParser(bytes)
+                try {
+                    parser.parse()
+                } catch (_: Exception) {
+                    continue
+                }
+                for (token in parser.tokens) {
+                    if (token is COSString) {
+                        builder.append(token.string).append('\n')
+                    }
+                }
+            }
+        }
+        return builder.toString()
+    }
+
+    private fun createPdfWithLines(file: File, vararg lines: Pair<String, Float>) {
+        createPdfWithLayout(file, lines.map { Triple(it.first, 72f, it.second) })
+    }
+
+    private fun createPdfWithLayout(
+        file: File,
+        lines: List<Triple<String, Float, Float>>,
+        rotation: Int = 0,
+        mediaBox: PDRectangle = PDRectangle.A4,
+        cropBox: PDRectangle? = null,
+        annotations: List<Pair<String, PDRectangle>> = emptyList()
+    ) {
+        PDDocument().use { document ->
+            val page = PDPage(mediaBox)
+            page.rotation = rotation
+            if (cropBox != null) page.cropBox = cropBox
+            for ((text, rect) in annotations) {
+                val annotation = PDAnnotationText()
+                annotation.contents = text
+                annotation.rectangle = rect
+                page.annotations.add(annotation)
+            }
+            document.addPage(page)
+            PDPageContentStream(document, page).use { stream ->
+                // A separate text object per line, so surgical redaction can
+                // remove one line while keeping the other.
+                for ((text, x, y) in lines) {
+                    stream.beginText()
+                    stream.setFont(PDType1Font.HELVETICA, 18f)
+                    stream.newLineAtOffset(x, y)
+                    stream.showText(text)
+                    stream.endText()
+                }
+            }
+            document.save(file)
+        }
+    }
+
     private fun createSimplePdf(file: File, vararg texts: String) {
         PDDocument().use { document ->
             for (text in texts) {
@@ -681,6 +756,275 @@ class PdfToolsTest {
             assertTrue(pageText(file, 1).isBlank())
             assertTrue(pageText(file, 2).contains("TWO"))
             assertTrue(pageText(file, 3).isBlank())
+        }
+    }
+
+    @Test
+    fun surgicalRedactionRemovesOnlyIntersectingObjectsAndPaintsBlack() = runBlocking {
+        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        val source = File(outputDir, "surgical-source.pdf")
+        createPdfWithLines(source, "SECRET" to 700f, "KEEP" to 500f)
+
+        val destination = output("surgical.pdf")
+        tools.redact(
+            source = Uri.fromFile(source),
+            regionsByPage = mapOf(0 to listOf(RectF(0.05f, 0.10f, 0.60f, 0.22f))),
+            destination = destination,
+            mode = RedactionMode.SURGICAL
+        )
+
+        val file = File(destination.path!!)
+        val text = pageText(file, 1)
+        assertTrue("expected KEEP to remain, got: $text", text.contains("KEEP"))
+        assertTrue("SECRET should be removed, got: $text", !text.contains("SECRET"))
+        val strings = pdfStreamStrings(file)
+        assertTrue(
+            "KEEP should still be stored in the PDF streams; strings=$strings",
+            strings.contains("KEEP")
+        )
+        assertTrue(
+            "SECRET should not remain in any PDF stream; strings=$strings",
+            !strings.contains("SECRET")
+        )
+
+        // The painted black rectangle is visible at the center of the region.
+        PDDocument.load(file).use { document ->
+            val bitmap = PDFRenderer(document).renderImage(0, 1f)
+            try {
+                val pixel = bitmap.getPixel(
+                    (0.30f * bitmap.width).toInt(),
+                    (0.16f * bitmap.height).toInt()
+                )
+                assertTrue(
+                    "expected black redaction box, got #${Integer.toHexString(pixel)}",
+                    Color.red(pixel) < 16 && Color.green(pixel) < 16 && Color.blue(pixel) < 16
+                )
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    @Test
+    fun surgicalRedactionKeepsOtherPagesAndSupportsPassword() = runBlocking {
+        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        val source = File(outputDir, "surgical-multi-source.pdf")
+        createSimplePdf(source, "SECRET", "SECOND PAGE")
+        val protected = output("surgical-multi-protected.pdf")
+        tools.protectWithPassword(Uri.fromFile(source), protected, "secret")
+
+        val destination = output("surgical-multi.pdf")
+        tools.redact(
+            source = protected,
+            regionsByPage = mapOf(0 to listOf(RectF(0.05f, 0.05f, 0.8f, 0.35f))),
+            destination = destination,
+            password = "secret",
+            mode = RedactionMode.SURGICAL
+        )
+
+        val file = File(destination.path!!)
+        assertTrue(!pageText(file, 1).contains("SECRET"))
+        assertTrue(pageText(file, 2).contains("SECOND PAGE"))
+    }
+
+    @Test
+    fun surgicalRedactionRejectsWrongPasswordAndBadPage() = runBlocking {
+        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        val source = File(outputDir, "surgical-protected-source.pdf")
+        createSimplePdf(source, "SECRET")
+        val protected = output("surgical-protected.pdf")
+        tools.protectWithPassword(Uri.fromFile(source), protected, "secret")
+
+        try {
+            tools.redact(
+                source = protected,
+                regionsByPage = mapOf(0 to listOf(RectF(0.05f, 0.05f, 0.8f, 0.35f))),
+                destination = output("surgical-wrong-password.pdf"),
+                password = "wrong",
+                mode = RedactionMode.SURGICAL
+            )
+            fail("expected DocumentPasswordException")
+        } catch (_: DocumentPasswordException) {
+            // expected
+        }
+
+        try {
+            tools.redact(
+                source = Uri.fromFile(source),
+                regionsByPage = mapOf(3 to listOf(RectF(0.05f, 0.05f, 0.8f, 0.35f))),
+                destination = output("surgical-bad-page.pdf"),
+                mode = RedactionMode.SURGICAL
+            )
+            fail("expected PageIndexOutOfBoundsException")
+        } catch (_: PageIndexOutOfBoundsException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun surgicalRedactionSupportsMultipleRegionsOnOnePage() = runBlocking {
+        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        val source = File(outputDir, "surgical-regions-source.pdf")
+        createPdfWithLayout(
+            source,
+            listOf(
+                Triple("SECRET", 72f, 700f),
+                Triple("ALSO", 72f, 620f),
+                Triple("KEEP", 72f, 450f)
+            )
+        )
+        val destination = output("surgical-regions.pdf")
+        tools.redact(
+            source = Uri.fromFile(source),
+            regionsByPage = mapOf(
+                0 to listOf(
+                    RectF(0.05f, 0.10f, 0.60f, 0.22f),
+                    // Reversed corners normalize to the second line.
+                    RectF(0.60f, 0.35f, 0.05f, 0.22f)
+                )
+            ),
+            destination = destination,
+            mode = RedactionMode.SURGICAL
+        )
+
+        val file = File(destination.path!!)
+        val text = pageText(file, 1)
+        assertTrue("expected KEEP to remain, got: $text", text.contains("KEEP"))
+        assertTrue("SECRET should be removed, got: $text", !text.contains("SECRET"))
+        assertTrue("ALSO should be removed, got: $text", !text.contains("ALSO"))
+        val strings = pdfStreamStrings(file)
+        assertTrue("KEEP should remain in the page stream", strings.contains("KEEP"))
+        assertTrue("SECRET should not remain in the page stream", !strings.contains("SECRET"))
+        assertTrue("ALSO should not remain in the page stream", !strings.contains("ALSO"))
+
+        PDDocument.load(file).use { document ->
+            val bitmap = PDFRenderer(document).renderImage(0, 1f)
+            try {
+                for ((x, y) in listOf(0.30f to 0.16f, 0.30f to 0.28f)) {
+                    val pixel = bitmap.getPixel(
+                        (x * bitmap.width).toInt(),
+                        (y * bitmap.height).toInt()
+                    )
+                    assertTrue(
+                        "expected black redaction box at ($x, $y), got #${Integer.toHexString(pixel)}",
+                        Color.red(pixel) < 16 && Color.green(pixel) < 16 && Color.blue(pixel) < 16
+                    )
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    @Test
+    fun surgicalRedactionMapsCoordinatesOnRotatedPages() = runBlocking {
+        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        val source = File(outputDir, "surgical-rotated-source.pdf")
+        createPdfWithLayout(
+            source,
+            listOf(
+                Triple("SECRET", 72f, 700f),
+                Triple("KEEP", 72f, 500f)
+            ),
+            rotation = 90
+        )
+
+        val destination = output("surgical-rotated.pdf")
+        // With /Rotate 90 the first line is displayed near the right edge
+        // (x = y / 842, y = x / 595 on the 842x595 displayed page).
+        tools.redact(
+            source = Uri.fromFile(source),
+            regionsByPage = mapOf(0 to listOf(RectF(0.75f, 0.05f, 0.95f, 0.35f))),
+            destination = destination,
+            mode = RedactionMode.SURGICAL
+        )
+
+        val file = File(destination.path!!)
+        // PDFTextStripper can insert line breaks between glyphs on a rotated
+        // page, so compare without whitespace.
+        val text = pageText(file, 1).filterNot { it.isWhitespace() }
+        assertTrue("expected KEEP to remain, got: $text", text.contains("KEEP"))
+        assertTrue("SECRET should be removed, got: $text", !text.contains("SECRET"))
+        assertTrue(
+            "SECRET should not remain in the page stream",
+            !pdfStreamStrings(file).contains("SECRET")
+        )
+        PDDocument.load(file).use { document ->
+            assertEquals(90, document.pages[0].rotation)
+            val bitmap = PDFRenderer(document).renderImage(0, 1f)
+            try {
+                val pixel = bitmap.getPixel(
+                    (0.85f * bitmap.width).toInt(),
+                    (0.20f * bitmap.height).toInt()
+                )
+                assertTrue(
+                    "expected black redaction box on rotated page, got #${Integer.toHexString(pixel)}",
+                    Color.red(pixel) < 16 && Color.green(pixel) < 16 && Color.blue(pixel) < 16
+                )
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    @Test
+    fun surgicalRedactionRespectsTheCropBox() = runBlocking {
+        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        val source = File(outputDir, "surgical-crop-source.pdf")
+        createPdfWithLayout(
+            source,
+            listOf(
+                Triple("SECRET", 150f, 400f),
+                Triple("KEEP", 150f, 200f)
+            ),
+            cropBox = PDRectangle(100f, 100f, 300f, 400f)
+        )
+
+        val destination = output("surgical-crop.pdf")
+        tools.redact(
+            source = Uri.fromFile(source),
+            regionsByPage = mapOf(0 to listOf(RectF(0.05f, 0.10f, 0.85f, 0.30f))),
+            destination = destination,
+            mode = RedactionMode.SURGICAL
+        )
+
+        val file = File(destination.path!!)
+        val text = pageText(file, 1)
+        assertTrue("expected KEEP to remain, got: $text", text.contains("KEEP"))
+        assertTrue("SECRET should be removed, got: $text", !text.contains("SECRET"))
+        assertTrue(
+            "SECRET should not remain in the page stream",
+            !pdfStreamStrings(file).contains("SECRET")
+        )
+    }
+
+    @Test
+    fun surgicalRedactionRemovesIntersectingAnnotationsAndKeepsOthers() = runBlocking {
+        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        val source = File(outputDir, "surgical-annotations-source.pdf")
+        createPdfWithLayout(
+            source,
+            listOf(Triple("KEEP", 72f, 480f)),
+            annotations = listOf(
+                "SECRET-NOTE" to PDRectangle(100f, 620f, 250f, 40f),
+                "KEEP-NOTE" to PDRectangle(100f, 280f, 250f, 40f)
+            )
+        )
+
+        val destination = output("surgical-annotations.pdf")
+        tools.redact(
+            source = Uri.fromFile(source),
+            regionsByPage = mapOf(0 to listOf(RectF(0.05f, 0.10f, 0.70f, 0.30f))),
+            destination = destination,
+            mode = RedactionMode.SURGICAL
+        )
+
+        val file = File(destination.path!!)
+        assertTrue(pageText(file, 1).contains("KEEP"))
+        PDDocument.load(file).use { document ->
+            val annotations = document.pages[0].annotations
+            assertEquals(1, annotations.size)
+            assertEquals("KEEP-NOTE", annotations[0].contents)
         }
     }
 

@@ -9,6 +9,8 @@ use jni::sys::jstring;
 use jni::JNIEnv;
 use unicode_normalization::UnicodeNormalization;
 
+mod redaction;
+
 /// Normalizes Arabic and Latin text for matching.
 ///
 /// - removes Arabic diacritics, tatweel, bidi controls and zero-width marks

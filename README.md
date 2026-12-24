@@ -45,7 +45,7 @@ platforms or devices.
 | `bilanpdf-duplicates` | SHA-256 fingerprinting, duplicate grouping and byte verification |
 | `bilanpdf-search` | Text extraction, normalization, FTS search and BM25 ranking |
 | `bilanpdf-annotations` | Annotation export/import to PDF |
-| `bilanpdf-tools` | 23 PDF editing operations (merge, split, forms, compression, …) |
+| `bilanpdf-tools` | 25 PDF editing operations (merge, split, forms, compression, …) |
 | `bilanpdf-signatures` | PAdES signatures, verification, timestamps, DSS |
 | `bilanpdf-ocr` | Optional Tesseract OCR and searchable-PDF creation |
 | `bilanpdf-export` | Text/Markdown/page images/annotations/DOCX export |

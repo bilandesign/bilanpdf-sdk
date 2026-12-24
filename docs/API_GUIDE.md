@@ -338,11 +338,17 @@ val tools = PdfTools(context)
 | إدراج صفحات | `insertPages(source, other, atIndex, destination)` |
 | اقتصاص | `cropPages(source, pages, PdfCropMargins, destination)` |
 | بيانات وصفية | `setMetadata(source, destination, title, author, ...)` |
+| ضغط المستند | `compressPdf(source, destination, maxImageDimension, jpegQuality)` |
+| استخراج الصور | `extractImages(source) { slot -> destination }` |
+| إنشاء أزرار اختيار | `addRadioGroup(source, PdfRadioGroupWidget, destination)` |
+| الحجب الآمن | `redact(source, regionsByPage, destination, password, dpi)` |
+| الحجب الجراحي | `redact(source, regionsByPage, destination, RedactionMode.SURGICAL, password, dpi)` |
 
 ملاحظات:
 - العلامة المائية بخط Helvetica، لذا النص يجب أن يكون Latin-1.
 - الصور تُفكّ مع subsampling بحد 2048px.
 - التوقيع البصري لا يغني عن التوقيع الرقمي بالشهادات (`bilanpdf-signatures`).
+- `RedactionMode.SECURE` هو الافتراضي ويعيد رسم الصفحة؛ `SURGICAL` يتطلب مكتبة Rust/PDFium، ويحذف الكائنات المتقاطعة فقط دون مسح البيانات الوصفية أو قيم النماذج أو المرفقات. التفاصيل في [PDF_TOOLS.md](PDF_TOOLS.md).
 
 ---
 

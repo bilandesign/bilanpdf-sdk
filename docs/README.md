@@ -10,7 +10,7 @@
 | [ANNOTATIONS_DESIGN.md](ANNOTATIONS_DESIGN.md) | Annotation model and PDF export |
 | [SIGNATURES_DESIGN.md](SIGNATURES_DESIGN.md) | PAdES signing, verification, timestamps, DSS |
 | [OCR_DESIGN.md](OCR_DESIGN.md) | Tesseract OCR and searchable PDFs |
-| [PDF_TOOLS.md](PDF_TOOLS.md) | All 23 editing operations |
+| [PDF_TOOLS.md](PDF_TOOLS.md) | All 25 editing operations |
 | [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md) | Arabic/English/French/Spanish/Portuguese/German support per layer |
 | [CONTENT_LOCATION_DESIGN.md](CONTENT_LOCATION_DESIGN.md) | Document vs. location model |
 | [ENGINE_SELECTION.md](ENGINE_SELECTION.md) | Why PDFium |
