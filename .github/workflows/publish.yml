@@ -1,9 +1,11 @@
 name: Publish packages
 
-# Manual by default: a final version that reaches Maven Central cannot be
-# changed or deleted. The `verify` job runs the JVM tests first, and the Gradle
-# publishing plugin refuses a non-SNAPSHOT version unless `confirm_release` is
-# checked (or `-PreleaseApproved=true` is passed).
+# Manual only: a final version that reaches Maven Central cannot be changed or
+# deleted. Publishing to GitHub Packages is optional and requires an explicit
+# workflow run after the release has been reviewed. The `verify` job runs the
+# JVM tests first, and the Gradle publishing plugin refuses a non-SNAPSHOT
+# version unless `confirm_release` is checked (or `-PreleaseApproved=true` is
+# passed). Pushing a version tag does not trigger publishing.
 on:
   workflow_dispatch:
     inputs:
@@ -11,9 +13,6 @@ on:
         description: 'Publish a final (non-SNAPSHOT) version after reviewing the test results'
         type: boolean
         default: false
-  push:
-    tags:
-      - 'v*'
 
 permissions:
   contents: read
