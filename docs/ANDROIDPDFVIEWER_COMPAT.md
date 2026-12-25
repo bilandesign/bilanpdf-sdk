@@ -3,9 +3,11 @@
 **Last updated:** 25 December 2026
 **Version:** 0.2.0
 
-`bilanpdf-compat-androidpdfviewer` is a drop-in replacement for the legacy
-`com.github.barteksc.pdfviewer` package over BilanPDF. This page records the
-scope of the module and the verified scope of AndroidPdfViewer itself.
+`bilanpdf-compat-androidpdfviewer` provides a compatibility layer over BilanPDF
+for apps that use the legacy AndroidPdfViewer package
+(`com.github.barteksc.pdfviewer`). It is a dependency-only replacement for apps
+whose usage stays within the supported subset listed below. It is **not yet a
+complete reimplementation** of every AndroidPdfViewer class and method.
 
 ## What AndroidPdfViewer supports
 
@@ -29,10 +31,121 @@ Checked against the official repository and its README on 25 December 2026:
 
 | Use case | Module / API |
 |---|---|
-| Existing Java/Kotlin app using AndroidPdfViewer with XML or Android Views | `bilanpdf-compat-androidpdfviewer`: recreates `com.github.barteksc.pdfviewer.PDFView`, `Configurator` and the legacy listeners over BilanPDF |
+| Existing Java/Kotlin app using the supported AndroidPdfViewer API with XML or Android Views | `bilanpdf-compat-androidpdfviewer`: recreates `com.github.barteksc.pdfviewer.PDFView`, `Configurator` and two legacy listeners over BilanPDF |
 | New or existing Jetpack Compose app | `bilanpdf-compose`: `BilanPdfViewer`, `BilanPdfViewerState`, `BilanPdfDocumentViewModel`/`BilanPdfDocumentHost`, and `BilanPdfComposeKit` |
 | Flutter app | `flutter/bilanpdf_flutter` plugin |
 | Kotlin/Java app that does not need the legacy API | `bilanpdf-viewer` (`BilanPdfPageView`), `bilanpdf-core` and the other SDK modules |
+
+### Gradle setup
+
+Remove the original AndroidPdfViewer dependency (for example
+`io.github.oothp:android-pdf-viewer` or
+`com.github.barteksc:AndroidPdfViewer`) completely, then add:
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
+}
+```
+
+Do **not** keep both libraries: they define the same
+`com.github.barteksc.pdfviewer` package and Gradle will fail with duplicate
+classes. The compatibility module transitively provides `bilanpdf-core`,
+`bilanpdf-viewer`, `bilanpdf-engine-pdfium` and
+`io.github.oothp:pdfium-android` (`com.shockwave.pdfium` types such as
+`PdfDocument`, `PdfDocument.Meta`, `PdfDocument.Bookmark` and `PdfiumCore`).
+
+Consumer requirements:
+
+- `compileSdk 37.1` (the AAR metadata declares `minCompileSdk 37` and
+  `minCompileMinorSdk 1`)
+- `minSdk 23` (Android 6.0 or newer)
+- JDK 17+; Kotlin 2.2 is required when the app itself compiles Kotlin
+  (the module declares `kotlin-stdlib:2.2.0`)
+
+Apps still on `compileSdk 36`, `minSdk 21` or an older Android Gradle Plugin
+must update their build configuration before adding this module.
+
+### Implemented legacy API (0.2.0)
+
+- `com.github.barteksc.pdfviewer.PDFView` (extends `FrameLayout`):
+  - constructors `(Context)`, `(Context, AttributeSet)` and
+    `(Context, AttributeSet, Int)`;
+  - `fromAsset(String)`, `fromFile(File)`, `fromUri(Uri)`,
+    `fromBytes(byte[])`;
+  - `jumpTo(int, boolean)` (the animation flag is ignored);
+  - `getCurrentPage()` / `currentPage` and `getPageCount()` / `pageCount`;
+  - `getDocumentMeta()` and `getTableOfContents()`;
+  - `recycle()` (releases the view and closes the document).
+- `PDFView.Configurator`:
+  - `defaultPage(int)`, `nightMode(boolean)`;
+  - `swipeHorizontal(boolean)` (maps to horizontal/vertical display mode);
+  - `pageSnap(boolean)`;
+  - `onPageChange(OnPageChangeListener)`,
+    `onLoad(OnLoadCompleteListener)`;
+  - `onError((Throwable) -> Unit)` (Kotlin function type only);
+  - `load()`;
+  - accepted but ignored compatibility options:
+    `enableAnnotationRendering`, `enableSwipe`, `enableDoubletap`,
+    `enableAntialiasing`, `autoSpacing`, `fitEachPage`, `pageFling`,
+    `spacing`.
+- Listener interfaces:
+  `com.github.barteksc.pdfviewer.listener.OnPageChangeListener` and
+  `com.github.barteksc.pdfviewer.listener.OnLoadCompleteListener`.
+
+### Not implemented yet
+
+If an app uses any of the following, 0.2.0 will not compile as a drop-in
+replacement:
+
+- `PDFView.fromStream(InputStream)`, `fromSource(DocumentSource)`;
+- `Configurator.pages(int...)`, `password(String)`,
+  `pageFitPolicy(FitPolicy)`, `scrollHandle(ScrollHandle)`,
+  `linkHandler(LinkHandler)`, `disableLongpress()`;
+- listener overloads and interfaces: `OnErrorListener` (Java
+  `onError(OnErrorListener)`), `OnPageErrorListener`, `OnDrawListener`,
+  `OnPageScrollListener`, `OnRenderListener`, `OnTapListener`,
+  `OnLongPressListener`;
+- helper types: `com.github.barteksc.pdfviewer.util.FitPolicy`,
+  `scroll.ScrollHandle` / `DefaultScrollHandle`,
+  `source.DocumentSource` implementations, `link.LinkHandler`,
+  `PageRenderingException`, `FileNotFoundException`, and
+  `PDFView.getLinks(int)` (`PdfDocument.Link`);
+- runtime view controls and queries: zoom APIs, offset/move APIs,
+  `getPageSize`, `fitToWidth`, `stopFling`, `loadPages`, `setSwipeEnabled`,
+  `setNightMode`, `setPageFling`, `setPageSnap`, `is*` state getters, and the
+  `PDFView` overload `jumpTo(int)`.
+
+Behavioral gaps in the implemented subset:
+
+- `enableAnnotationRendering(false)` does not disable annotation rendering.
+- `autoSpacing`, `spacing`, `enableSwipe`, `enableDoubletap`,
+  `enableAntialiasing`, `fitEachPage` and `pageFling` are accepted but have
+  no effect.
+- `jumpTo(page, animate)` ignores `animate`.
+- `PDFView` extends `FrameLayout`, not `RelativeLayout`.
+- `recycle()` also shuts down the internal loader permanently.
+
+For APIs outside this subset, either migrate the affected call sites to
+`BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose), or report the missing
+API in an issue so it can be added.
+
+### Example
+
+```java
+PDFView pdfView = findViewById(R.id.pdfView);
+pdfView.fromAsset("book.pdf")
+    .defaultPage(0)
+    .nightMode(false)
+    .swipeHorizontal(false)
+    .onPageChange(this)
+    .onLoad(this)
+    .load();
+
+// Later:
+pdfView.jumpTo(page, true);
+pdfView.recycle();
+```
 
 ### Why Compose does not wrap the compatibility module
 
@@ -54,13 +167,14 @@ directly from a ViewModel or coroutine in a Compose app.
 - Replace the original AndroidPdfViewer dependency with
   `bilanpdf-compat-androidpdfviewer`; do **not** keep both, because they define
   the same `com.github.barteksc.pdfviewer` package and classes would collide.
-- Existing XML layouts and Java/Kotlin calls keep using
-  `com.github.barteksc.pdfviewer.PDFView` and `Configurator`. The view opens
-  the document itself and `recycle()` releases it and closes the document.
+- Existing XML layouts and Java/Kotlin calls that stay within the implemented
+  subset keep using `com.github.barteksc.pdfviewer.PDFView` and `Configurator`.
+  The view opens the document itself and `recycle()` releases it and closes the
+  document.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
 - The module is verified by the instrumented test `PDFViewCompatTest` in
-  `bilanpdf-compat-androidpdfviewer`.
+  `bilanpdf-compat-androidpdfviewer`, covering the supported subset above.
 
 ## References
 

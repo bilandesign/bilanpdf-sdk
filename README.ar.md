@@ -694,13 +694,15 @@
 
 ## طبقة توافق مع AndroidPdfViewer
 
-تتضمن BilanPDF وحدة مخصصة لمحاكاة واجهة AndroidPdfViewer المعروفة.
+تتضمن BilanPDF الوحدة `bilanpdf-compat-androidpdfviewer`، وهي طبقة توافق تعيد توفير حزمة `com.github.barteksc.pdfviewer` القديمة فوق BilanPDF.
 
-تستهدف هذه الطبقة التطبيقات القديمة التي تستخدم واجهات مثل `PDFView` و`Configurator` والمستمعات المرتبطة بالمكتبة الأصلية، وتعيد توفير حزمة `com.github.barteksc.pdfviewer` فوق BilanPDF.
+تُستخدم كبديل للتبعية فقط في التطبيقات التي يبقى استخدامها ضمن مجموعة الواجهة المدعومة (انظر [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md)). أزل تبعية AndroidPdfViewer الأصلية بالكامل لتفادي تعارض الأصناف، ثم أضف:
 
-يمكن أن تساعد هذه الطبقة في تقليل حجم التعديلات اللازمة عند تقييم الانتقال إلى BilanPDF داخل تطبيق Android قائم، مع إزالة تبعية AndroidPdfViewer الأصلية لتفادي تعارض الأصناف.
+```kotlin
+implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
+```
 
-لكن نطاق هذه الطبقة محدد بطبيعة AndroidPdfViewer نفسها: فهي تدعم Java/Kotlin مع Android Views فقط، ولا توفر API أصلياً لـ Jetpack Compose (طلب الدعم في Issue #1158 ما زال مفتوحاً) أو Flutter. لذلك لا تُغلف في `bilanpdf-compose`؛ تطبيقات Compose تستخدم `BilanPdfViewer` مباشرة، وتطبيقات Flutter تستخدم الإضافة. استخدام `PDFView` القديم داخل `AndroidView` ممكن تقنياً كجسر أثناء الترحيل، لكنه ليس API Compose رسمياً ولا يغطيه اختبار Compose.
+تتطلب الوحدة `compileSdk 37.1` و`minSdk 23`، وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. لكنها ليست إعادة تنفيذ كاملة لكل أصناف AndroidPdfViewer ودوالها: فمثلاً `fromStream` و`pages` و`pageFitPolicy` وأدوات التكبير والتمرير ومعظم المستمعات الأخرى غير منفذة بعد. وهي تدعم Java/Kotlin مع Android Views فقط، ولا توفر API أصلياً لـ Jetpack Compose (طلب الدعم في Issue #1158 ما زال مفتوحاً) أو Flutter. لذلك لا تُغلف في `bilanpdf-compose`؛ تطبيقات Compose تستخدم `BilanPdfViewer` مباشرة، وتطبيقات Flutter تستخدم الإضافة. استخدام `PDFView` القديم داخل `AndroidView` ممكن تقنياً كجسر أثناء الترحيل، لكنه ليس API Compose رسمياً ولا يغطيه اختبار Compose.
 
 يبقى التحقق من السلوك الفعلي للتطبيق واختبار الوظائف التي يعتمد عليها ضرورياً عند أي انتقال بين المكتبات. التفاصيل في [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md).
 
@@ -884,7 +886,7 @@
 
 يمكن للمطور إضافة الوحدات التي يحتاجها إلى مشروع Gradle، ثم استخدام واجهاتها من Kotlin أو Java أو Compose بحسب نوع التطبيق.
 
-الإصدار `0.1.0` منشور على Maven Central، والإصدار `0.2.0` (15 وحدة) جاهز محتوىً وينتظر إكمال النشر.
+الإصدار `0.2.0` (15 وحدة) منشور على Maven Central، والإصدار `0.1.0` (14 وحدة) متاح أيضاً.
 
 توفر وثائق المشروع أمثلة على فتح المستندات وإنشاء العارض والتحكم فيه وإدارة الموارد.
 
@@ -989,7 +991,7 @@ Android هو المنصة الرئيسية التي توثق فيها الاخت
 | iOS (Swift، إضافة Flutter) | 🟡 التنفيذ مكتوب، **لم يُترجم أو يُختبر بعد** |
 | Web (WASM/JS) | 🟡 نواة النص، وعارض المتصفح، وOCR، ومكتبة IndexedDB متحققة في Chrome headless؛ لا توجد حزمة npm أو توقيع رقمي على الويب بعد |
 
-تعكس `bilanpdf-compat-androidpdfviewer` واجهة AndroidPdfViewer الخاصة بـ Java/Kotlin وAndroid Views فقط. لا توفر AndroidPdfViewer واجهة أصلية لـ Jetpack Compose أو Flutter، لذلك تستخدم تطبيقات Compose الوحدة `bilanpdf-compose` وتطبيقات Flutter الإضافة؛ انظر [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md).
+توفر `bilanpdf-compat-androidpdfviewer` مجموعة فرعية متوافقة من واجهة AndroidPdfViewer الخاصة بـ Java/Kotlin وAndroid Views فقط (انظر نطاق الدعم في [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md)). لا توفر AndroidPdfViewer واجهة أصلية لـ Jetpack Compose أو Flutter، لذلك تستخدم تطبيقات Compose الوحدة `bilanpdf-compose` وتطبيقات Flutter الإضافة؛ انظر [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md).
 
 راجع [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) لمعرفة التفاصيل لكل وحدة وما تم اختباره وما لم يُتحقق بعد، وكيفية الإبلاغ عن النتائج على منصات أو أجهزة أخرى.
 
@@ -1011,7 +1013,7 @@ Android هو المنصة الرئيسية التي توثق فيها الاخت
 | `bilanpdf-export` | تصدير النص/Markdown/صور الصفحات/التعليقات/DOCX |
 | `bilanpdf-native` | نواة النص بـ Rust الاختيارية والحجب الجراحي عبر JNI (مع بديل Kotlin) |
 | `bilanpdf-java` | واجهات Java حاجزة ملائمة |
-| `bilanpdf-compat-androidpdfviewer` | واجهة `com.github.barteksc.pdfviewer` جاهزة للاستبدال فوق BilanPDF (Java/Kotlin وAndroid Views فقط؛ وليس Compose/Flutter) |
+| `bilanpdf-compat-androidpdfviewer` | مجموعة فرعية متوافقة من `com.github.barteksc.pdfviewer` فوق BilanPDF (Java/Kotlin وAndroid Views فقط؛ وليس Compose/Flutter؛ انظر [النطاق](docs/ANDROIDPDFVIEWER_COMPAT.md)) |
 
 <a id="requirements"></a>
 
@@ -1028,9 +1030,9 @@ Android هو المنصة الرئيسية التي توثق فيها الاخت
 
 ```kotlin
 dependencies {
-    implementation("io.github.bilandesign:bilanpdf-core:0.1.0")
-    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.1.0")
-    implementation("io.github.bilandesign:bilanpdf-viewer:0.1.0")
+    implementation("io.github.bilandesign:bilanpdf-core:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-viewer:0.2.0")
 }
 ```
 

@@ -4,19 +4,21 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] - 2026-12-23
+## [0.2.0] - 2026-12-25
 
 Second release: platform completion, search upgrade and long-term signatures.
 **iOS is included but unverified** (see Known limitations).
 
 ### Added
 
-- **AndroidPdfViewer compatibility:** `bilanpdf-compat-androidpdfviewer`
+- **AndroidPdfViewer compatibility (subset):** `bilanpdf-compat-androidpdfviewer`
   recreates `com.github.barteksc.pdfviewer` (`PDFView`, `Configurator`,
-  listeners) over BilanPDF, so existing Java/Kotlin Android Views apps only
-  change their dependency. AndroidPdfViewer has no native Compose or Flutter
-  API, so this module is intentionally Views-only and not wrapped by
-  `bilanpdf-compose` (see `docs/ANDROIDPDFVIEWER_COMPAT.md`).
+  `OnPageChangeListener`, `OnLoadCompleteListener`) over BilanPDF for the
+  supported API subset only. Apps must remove the original AndroidPdfViewer
+  dependency, use `compileSdk 37.1` and `minSdk 23`, and avoid the
+  unimplemented classes/methods listed in `docs/ANDROIDPDFVIEWER_COMPAT.md`.
+  AndroidPdfViewer has no native Compose or Flutter API, so this module is
+  intentionally Views-only and not wrapped by `bilanpdf-compose`.
 - **Java completion:** `LibraryJava`, `ReadingJava`, `AnnotationsJava`,
   `JavaPdfViewListeners`, alongside `PdfToolsJava`, `SearchJava`,
   `PdfSignerJava` and `DocumentExporterJava`.
@@ -67,6 +69,9 @@ Second release: platform completion, search upgrade and long-term signatures.
 - Compose surgical redaction delegates to `PdfTools` and requires the Rust
   native library; the Compose test APK verifies secure redaction.
 - Real-device ARM64, memory and performance tests are still pending.
+- `bilanpdf-compat-androidpdfviewer` covers only a subset of the legacy
+  AndroidPdfViewer API and requires `compileSdk 37.1` and `minSdk 23` (see
+  `docs/ANDROIDPDFVIEWER_COMPAT.md` for the exact implemented and missing API).
 
 ## [0.1.0] - 2026-12-22
 

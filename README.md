@@ -697,13 +697,15 @@ Android therefore remains the most mature and tested platform in the project, an
 
 ## AndroidPdfViewer compatibility layer
 
-BilanPDF includes a module dedicated to mirroring part of the well-known AndroidPdfViewer API.
+BilanPDF includes `bilanpdf-compat-androidpdfviewer`, a compatibility module that re-provides the legacy `com.github.barteksc.pdfviewer` package over BilanPDF.
 
-This layer targets legacy applications using APIs such as `PDFView`, `Configurator` and listeners associated with the original library, and re-provides the `com.github.barteksc.pdfviewer` package over BilanPDF.
+It is a dependency-only replacement for apps whose usage stays within the supported legacy API subset (see [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md)). Remove the original AndroidPdfViewer dependency completely to avoid duplicate classes, then add:
 
-This layer can help reduce changes needed when evaluating migration to BilanPDF inside an existing Android application, while removing the original AndroidPdfViewer dependency to avoid class conflicts.
+```kotlin
+implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
+```
 
-However, the scope of this layer is defined by AndroidPdfViewer itself: it supports Java/Kotlin with Android Views only and does not provide a native Jetpack Compose API (the support request in Issue #1158 remains open) or Flutter. It is therefore not wrapped in `bilanpdf-compose`; Compose applications use `BilanPdfViewer` directly, and Flutter applications use the plugin. Using the old `PDFView` inside `AndroidView` is technically possible as a migration bridge, but it is not an official Compose API and is not covered by Compose tests.
+The module requires `compileSdk 37.1` and `minSdk 23`, and transitively provides `bilanpdf-core`, `bilanpdf-viewer`, `bilanpdf-engine-pdfium` and `pdfium-android`. It is not yet a complete reimplementation of every AndroidPdfViewer class and method: `fromStream`, `pages`, `pageFitPolicy`, scroll/zoom controls and most other listeners are not implemented. It supports Java/Kotlin with Android Views only and does not provide a native Jetpack Compose API (the support request in Issue #1158 remains open) or Flutter. It is therefore not wrapped in `bilanpdf-compose`; Compose applications use `BilanPdfViewer` directly, and Flutter applications use the plugin. Using the old `PDFView` inside `AndroidView` is technically possible as a migration bridge, but it is not an official Compose API and is not covered by Compose tests.
 
 Verifying actual application behavior and testing the functions it relies on remains necessary in any migration between libraries. Details are in [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md).
 
@@ -887,7 +889,7 @@ Android modules are published through Maven with coordinates under the `io.githu
 
 Developers can add the modules they need to a Gradle project, then use their APIs from Kotlin, Java or Compose according to the application type.
 
-Release `0.1.0` is published on Maven Central, and release `0.2.0` (15 modules) is content-ready and awaiting publication completion.
+Release `0.2.0` (15 modules) is published on Maven Central; release `0.1.0` (14 modules) is also available.
 
 Project documentation provides examples for opening documents, creating and controlling the viewer, and managing resources.
 
@@ -992,8 +994,9 @@ An open-source, Arabic-first, multi-capability PDF library designed to give deve
 | iOS (Swift, Flutter plugin) | 🟡 implementation written, **not yet compiled or tested** |
 | Web (WASM/JS) | 🟡 text core, browser demo, OCR and IndexedDB library verified in headless Chrome; no npm package or Web signatures yet |
 
-`bilanpdf-compat-androidpdfviewer` mirrors AndroidPdfViewer's Java/Kotlin
-Android Views API only. AndroidPdfViewer has no native Jetpack Compose or
+`bilanpdf-compat-androidpdfviewer` provides a compatibility subset of
+AndroidPdfViewer's Java/Kotlin Android Views API only (see its supported
+scope in [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md)). AndroidPdfViewer has no native Jetpack Compose or
 Flutter API, so Compose apps use `bilanpdf-compose` and Flutter apps use the
 plugin; see [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md).
 
@@ -1019,7 +1022,7 @@ platforms or devices.
 | `bilanpdf-export` | Text/Markdown/page images/annotations/DOCX export |
 | `bilanpdf-native` | Optional Rust text core and surgical redaction over JNI (with a Kotlin fallback) |
 | `bilanpdf-java` | Blocking Java-friendly facades |
-| `bilanpdf-compat-androidpdfviewer` | Drop-in `com.github.barteksc.pdfviewer` API over BilanPDF (Java/Kotlin Android Views only; not Compose/Flutter) |
+| `bilanpdf-compat-androidpdfviewer` | Compatibility subset of `com.github.barteksc.pdfviewer` over BilanPDF (Java/Kotlin Android Views only; not Compose/Flutter; see [scope](docs/ANDROIDPDFVIEWER_COMPAT.md)) |
 
 <a id="requirements"></a>
 
@@ -1039,9 +1042,9 @@ Maven Central.
 
 ```kotlin
 dependencies {
-    implementation("io.github.bilandesign:bilanpdf-core:0.1.0")
-    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.1.0")
-    implementation("io.github.bilandesign:bilanpdf-viewer:0.1.0")
+    implementation("io.github.bilandesign:bilanpdf-core:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-viewer:0.2.0")
 }
 ```
 

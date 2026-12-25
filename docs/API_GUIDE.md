@@ -1,7 +1,7 @@
 # دليل API — BilanPDF SDK
 
 **آخر تحديث:** 25 ديسمبر 2026
-**الحالة:** 0.1.0 منشور؛ 0.2.0 جاهز وينتظر النشر (واجهات قابلة للتغيير قبل 1.0)
+**الحالة:** 0.2.0 منشور (15 وحدة)؛ 0.1.0 (14 وحدة) متاح أيضاً (واجهات قابلة للتغيير قبل 1.0)
 
 مرجع عملي لكل وحدات SDK. الأمثلة مبنية على الواجهات الفعلية في الكود.
 
@@ -747,7 +747,13 @@ AddDocumentResult added = blocking(cont -> library.addDocument(uri, null, cont))
 
 لا تستخدم هذا الجسر على الخيط الرئيسي في Android.
 
-**توافق AndroidPdfViewer:** `bilanpdf-compat-androidpdfviewer` توفر `com.github.barteksc.pdfviewer.PDFView` و`Configurator` والمستمعات القديمة فوق BilanPDF لتطبيقات Java/Kotlin ذات Android Views/XML، مع إزالة تبعية AndroidPdfViewer الأصلية لتفادي تعارض الأصناف. AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
+**توافق AndroidPdfViewer:** `bilanpdf-compat-androidpdfviewer` توفر `com.github.barteksc.pdfviewer.PDFView` و`Configurator` والمستمعين `OnPageChangeListener` و`OnLoadCompleteListener` فوق BilanPDF لتطبيقات Java/Kotlin ذات Android Views/XML، مع إزالة تبعية AndroidPdfViewer الأصلية بالكامل لتفادي تعارض الأصناف:
+
+```kotlin
+implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
+```
+
+تتطلب الوحدة `compileSdk 37.1` و`minSdk 23`، وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. تدعم حالياً مجموعة فرعية من واجهة AndroidPdfViewer القديمة (`fromAsset/fromFile/fromUri/fromBytes` و`jumpTo(int, boolean)` و`getCurrentPage/getPageCount/getDocumentMeta/getTableOfContents/recycle` وخيارات `Configurator` الأساسية)؛ أما `fromStream` و`fromSource` و`pages` و`password` و`pageFitPolicy` و`scrollHandle` وأدوات التكبير/التمرير ومعظم المستمعات الأخرى (مثل `OnErrorListener` و`OnTapListener` و`OnDrawListener`) فغير منفذة بعد. AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل وقائمة النطاق الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
 
 ---
 
@@ -778,7 +784,7 @@ plugins {
 
 - `groupId = io.github.bilandesign`، `artifactId = project.name`.
 - `.\gradlew.bat publishToMavenLocal` ينشر وحدات SDK الـ15 (كل وحدات `sdk/` تطبق `bilanpdf.publishing`).
-- نُشر `0.1.0` بـ14 وحدة على Maven Central؛ `0.2.0` (15 وحدة) جاهز وينتظر كلمة مرور مفتاح GPG ثم الرفع عبر Central Portal.
+- نُشر `0.2.0` (15 وحدة) على Maven Central، والإصدار `0.1.0` (14 وحدة) متاح أيضاً.
 - Maven Central يحتاج توقيع GPG وDokka javadoc وإصدار غير SNAPSHOT.
 
 ---

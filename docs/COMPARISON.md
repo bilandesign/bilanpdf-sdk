@@ -27,9 +27,10 @@ OCR, editing, signatures and export, with several language bindings.
 
 AndroidPdfViewer is Java/Kotlin with Android Views only: it has no native
 Jetpack Compose or Flutter API (Compose support is still an open request,
-issue #1158). BilanPDF's `bilanpdf-compat-androidpdfviewer` module mirrors that
-legacy Views API for drop-in migration, while Compose and Flutter apps use
-`bilanpdf-compose` and the Flutter plugin respectively; see
+issue #1158). BilanPDF's `bilanpdf-compat-androidpdfviewer` module provides a compatibility
+subset of that legacy Views API for migration (see its scope in
+[ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)), while Compose and
+Flutter apps use `bilanpdf-compose` and the Flutter plugin respectively; see
 [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md).
 
 ## Against commercial SDKs
