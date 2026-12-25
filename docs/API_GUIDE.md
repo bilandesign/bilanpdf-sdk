@@ -1,6 +1,6 @@
 # دليل API — BilanPDF SDK
 
-**آخر تحديث:** 24 ديسمبر 2026
+**آخر تحديث:** 25 ديسمبر 2026
 **الحالة:** 0.1.0 منشور؛ 0.2.0 جاهز وينتظر النشر (واجهات قابلة للتغيير قبل 1.0)
 
 مرجع عملي لكل وحدات SDK. الأمثلة مبنية على الواجهات الفعلية في الكود.
@@ -14,7 +14,7 @@
 | `bilanpdf-core` | `com.bilandesgin.bilanpdf` | المستند، دورة الحياة، عقد المحرك، الأخطاء |
 | `bilanpdf-engine-pdfium` | `...engine.pdfium` | تنفيذ PDFium |
 | `bilanpdf-viewer` | `...viewer` | `BilanPdfPageView` |
-| `bilanpdf-compose` | `...compose` | `BilanPdfViewer` |
+| `bilanpdf-compose` | `...compose` | `BilanPdfViewer` + ViewModel/Host + أدوات/تخزين/OCR/توقيع/تصدير |
 | `bilanpdf-storage` | `...storage` | Room + SAF + بيانات القراءة |
 | `bilanpdf-duplicates` | `...duplicates` | SHA-256 ودمج المحتوى المتطابق |
 | `bilanpdf-search` | `...search` | استخراج النص، التطبيع، FTS5، إحداثيات الكلمات |
@@ -573,6 +573,103 @@ BilanPdfViewer(
     onHighlightAdded = { page, mark -> },
 )
 ```
+
+### عمليات SDK من Compose
+
+`rememberBilanPdfComposeKit` ينشئ واجهات جاهزة فوق الوحدات ويغلق قاعدة البيانات عند الخروج من التركيب:
+
+```kotlin
+val kit = rememberBilanPdfComposeKit()
+val scope = rememberCoroutineScope()
+
+val merge = rememberBilanPdfOperationState<Unit>()
+Button(onClick = {
+    scope.launch {
+        merge.run { kit.tools.merge(listOf(source), destination) }
+    }
+}) { Text(if (merge.isRunning) "جارٍ..." else "دمج") }
+
+merge.error?.let { Text(it.message.orEmpty()) }
+
+kit.tools          // 25 عملية PDF + النماذج + redact
+kit.storage        // البحث والفهرسة، المكتبة، بيانات القراءة، النسخ الاحتياطي
+kit.ocr            // استخراج النص وPDF قابل للبحث
+kit.signing        // التوقيع والتحقق (PAdES)
+kit.export         // نص/Markdown/صور الصفحات/التعليقات/DOCX
+```
+
+- كل دوال `kit.tools` و`kit.storage` و`kit.ocr` و`kit.export` هي `suspend` وآمنة للاستدعاء من الخيط الرئيسي. `BilanPdfOperationState.run` يتتبع `isRunning` و`result` و`error` ويعيد رمي `CancellationException`.
+- يمكن إنشاء الواجهات منفصلة (`BilanPdfComposeTools(context)`، `BilanPdfComposeStorage(context, database)`، `BilanPdfComposeOcr(context)`، `BilanPdfComposeSigning()`، `BilanPdfComposeExport(context)`). عند تمرير قاعدة بيانات خاصة استخدم `BilanPdfComposeKit(context, database)` واغلق القاعدة بنفسك.
+- `BilanPdfComposeTools` يغطي 25 عملية: `merge`, `extractPages`, `removePages`, `reorderPages`, `insertPages`, `cropPages`, `setMetadata`, `rotatePages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `imagesToPdf`, `stampImage`, `extractText`, `formFields`, `fillForm`, `extractImages`, `compressPdf`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `flattenForm`, `redact`. الحجب الافتراضي آمن:
+
+```kotlin
+kit.tools.redact(
+    source = source,
+    regionsByPage = mapOf(0 to listOf(RectF(0.05f, 0.05f, 0.95f, 0.95f))),
+    destination = redacted,
+    mode = RedactionMode.SECURE,
+    password = null,
+    dpi = 200
+)
+```
+
+`RedactionMode.SURGICAL` يمرر إلى Rust/PDFium ويتطلب توفر `libbilanpdf_text.so` (مثل واجهة `PdfTools`).
+
+- `BilanPdfComposeStorage`:
+
+```kotlin
+val storage = kit.storage
+val added = storage.addDocument(uri)!!
+storage.setFavorite(added.documentId, true)
+storage.addTag(added.documentId, "بحث")
+val index = storage.indexDocument(added.documentId, uri)
+val hits = storage.search("العلم")
+val ocrIndex = storage.indexDocumentWithOcr(added.documentId, scannedUri)
+storage.addBookmark(added.documentId, 2, "فصل")
+storage.addNote(added.documentId, 1, "ملاحظة", quote = "اقتباس")
+storage.saveProgress(added.documentId, 2, zoom = 1.5f, displayMode = "horizontal")
+storage.addAnnotation(added.documentId, 1, AnnotationType.HIGHLIGHT, color, rects)
+storage.exportBackup(backupUri)
+val info = storage.prepareRestore(backupUri)
+if (info != null) storage.commitPendingRestore()
+```
+
+`applyPendingRestore()` يُستدعى قبل فتح Room في `Application.onCreate` (نفس سلوك `DatabaseBackup`)، و`discardStagedRestore()` يلغي نسخة معلقة غير مؤكدة.
+
+- `kit.ocr.extractText(uri, languages = listOf("ara", "eng"))` و`kit.ocr.makeSearchable(source, destination, languages)` يعيدان `ExtractedText` وعدد الصفحات.
+- `kit.signing.sign(input, output, credentials, options)` و`signWithPkcs12(...)` و`verifyAll(pdf, trustedRoots)` و`verifyLast(...)`؛ الدوال تنفذ على `Dispatchers.IO`.
+- `kit.export.exportText`, `exportMarkdown`, `exportDocx(source, destination, title)`, `exportPageImage(document, pageIndex, width, destination)`, `exportAnnotations(source, annotations, destination)`, `importAnnotations(source)`.
+
+### ViewModel وHost
+
+`BilanPdfDocumentViewModel` يملك المستند عبر تغييرات الإعداد و`BilanPdfDocumentHost` يربطه بدورة الحياة:
+
+```kotlin
+val viewModel: BilanPdfDocumentViewModel = viewModel()
+BilanPdfDocumentHost(
+    engine = engine,
+    source = DocumentSource.ContentUri(uri),
+    viewModel = viewModel,
+    onLoading = { CircularProgressIndicator() },
+    onError = { error -> Text(error.message.orEmpty()) }
+)
+```
+
+- `viewModel.state` هو `StateFlow<BilanPdfDocumentState>` بالحالات `Idle`, `Loading`, `Ready(document)`, `Failed(error)`, `Closed`.
+- عند تغيير `source` أو `password` يفتح `load` المستند الجديد على `Dispatchers.IO`، ويؤجل إغلاق المستند السابق حتى يخرج العارض القديم من التركيب (`closeRetired()` يستدعيها الـHost تلقائياً). `onCleared` يغلق المستند، و`viewModel.close()` إغلاق صريح.
+- `viewerState` مشترك مع `BilanPdfViewer` ويبقى عبر إعادة التركيب.
+- لتخصيص الواجهة استخدم `content`:
+
+```kotlin
+BilanPdfDocumentHost(engine, source, viewModel = viewModel) { document, viewerState ->
+    Column {
+        Text("${viewerState.currentPage + 1} / ${viewerState.pageCount}")
+        BilanPdfViewer(document, state = viewerState, modifier = Modifier.fillMaxSize())
+    }
+}
+```
+
+- تغطية الاختبارات: 13 اختبار instrumented في `bilanpdf-compose` تشمل العارض والحالة، دورة حياة ViewModel/Host، `rememberBilanPdfComposeKit`، الأدوات والنماذج والحجب، البحث والمكتبة والقراءة والنسخ الاحتياطي، OCR، التوقيع، والتصدير.
 
 ---
 

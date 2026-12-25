@@ -20,8 +20,8 @@ at API 23.
 | Area | Support |
 |---|---|
 | Android SDK (Kotlin/Java) | Maintained and tested |
-| Jetpack Compose | Viewer wrapper (`BilanPdfViewer`) only |
-| Flutter plugin on Android | Partial: broad coverage (24 of 25 PDF tools; redaction not exposed) |
+| Jetpack Compose | Maintained and tested: viewer, lifecycle ViewModel/Host, all 25 PDF tools (surgical redaction requires the Rust native library), forms, search/library/reading/backup, OCR, signing and export |
+| Flutter plugin on Android | Maintained and tested: broad coverage (all 25 PDF tools including secure redaction; verified by Dart tests and an on-device integration test; surgical redaction requires the native library) |
 | Flutter plugin on iOS | Community: code exists, unverified |
 | Web/WASM | Partial: text core, browser demo, OCR and IndexedDB library verified; no npm package or signatures yet |
 | Real-device ARM64 results | Community help welcome |

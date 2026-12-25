@@ -116,6 +116,7 @@ class BilanPdfViewerTest {
 
         composeRule.runOnUiThread { state.goToPage(2) }
         composeRule.waitUntil(timeoutMillis = 15_000) { rendered == 2 }
+        composeRule.waitForIdle()
         assertEquals(2, state.currentPage)
 
         composeRule.runOnUiThread {

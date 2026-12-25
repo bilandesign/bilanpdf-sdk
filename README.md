@@ -24,7 +24,7 @@ signatures, with Java, Jetpack Compose and Flutter bindings.
 |---|---|
 | Kotlin (Android) | ✅ supported |
 | Java (Android) | ✅ supported |
-| Jetpack Compose | 🟡 viewer wrapper (`BilanPdfViewer`); tools/forms/search/library/OCR/signing/DOCX are not wrapped |
+| Jetpack Compose | ✅ supported: viewer, lifecycle ViewModel/Host, all 25 PDF tools (surgical redaction requires the Rust native library), forms, search, library/reading/backup, OCR, signing and export; 13 instrumented tests |
 | Flutter (Android) | 🟡 broad coverage (all 25 PDF tools exposed); 25 Dart tests and an on-device integration test |
 | iOS (Swift, Flutter plugin) | 🟡 implementation written, **not yet compiled or tested** |
 | Web (WASM/JS) | 🟡 text core, browser demo, OCR and IndexedDB library verified in headless Chrome; no npm package or Web signatures yet |
@@ -40,7 +40,7 @@ platforms or devices.
 | `bilanpdf-core` | Document lifecycle, engine contract, sources, metadata, links, errors |
 | `bilanpdf-engine-pdfium` | PDFium rendering engine (Android) |
 | `bilanpdf-viewer` | `BilanPdfPageView`: paged viewer, selection, marker, links, annotations, tiles |
-| `bilanpdf-compose` | Jetpack Compose wrapper (`BilanPdfViewer`, state, document helper) |
+| `bilanpdf-compose` | Jetpack Compose wrappers (`BilanPdfViewer`, lifecycle ViewModel/Host, tools, storage, OCR, signing, export, kit) |
 | `bilanpdf-storage` | Room database, SAF library, reading data, search index, backup/restore |
 | `bilanpdf-duplicates` | SHA-256 fingerprinting, duplicate grouping and byte verification |
 | `bilanpdf-search` | Text extraction, normalization, FTS search and BM25 ranking |

@@ -32,8 +32,9 @@ current pass/fail status by platform is in
 JVM tests cover pure logic (normalization, query building, geometry, tile grids,
 bitmap sizing, PKCS#12 loading, DOCX generation, signature verification).
 Instrumented tests cover everything that needs Android: PDFium rendering,
-Room migrations, SAF, PDF tools, OCR, JNI parity, Compose, and form/signature
-flows.
+Room migrations, SAF, PDF tools, OCR, JNI parity, Compose (viewer/state,
+ViewModel/Host lifecycle, kit, tools/forms/redaction, search/library/reading/
+backup, OCR, signing and export), and form/signature flows.
 
 ## Rust core (optional)
 

@@ -1,6 +1,6 @@
 # Support matrix: what is tested and what is not
 
-**Last updated:** 24 December 2026
+**Last updated:** 25 December 2026
 **Version:** 0.2.0
 
 Legend:
@@ -29,13 +29,13 @@ Counts are test methods, not assertions.
 | `bilanpdf-signatures` | 15 | 2 | ✅ visible/invisible, timestamp, DSS |
 | `bilanpdf-ocr` | 8 | 8 | ✅ Arabic/English, searchable PDF |
 | `bilanpdf-viewer` | 23 | 8 | ✅ tiles, marker, rotation |
-| `bilanpdf-compose` | — | 3 | 🟡 viewer wrapper only |
+| `bilanpdf-compose` | — | 13 | ✅ viewer, lifecycle ViewModel/Host, tools/forms/redaction, search/library/reading/backup, OCR, signing, export |
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
 | `bilanpdf-native` (Rust) | 15 (Rust) | 3 | ✅ parity + ~11x benchmark |
 | `bilanpdf-compat-androidpdfviewer` | — | 1 | ✅ legacy AndroidPdfViewer API |
 
-**Totals (SDK):** 96 JVM tests, 126 device tests, 15 Rust tests. All passing.
+**Totals (SDK):** 96 JVM tests, 136 device tests, 15 Rust tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64) and
 on the Android test APK that packages it.
 
@@ -44,7 +44,7 @@ on the Android test APK that packages it.
 | Target | Status | Evidence / what is missing |
 |---|---|---|
 | **Java** (Android) | ✅ | `bilanpdf-java` instrumented tests (`PdfToolsJavaTest`, 6 tests) |
-| **Jetpack Compose** | 🟡 | Viewer wrapper only (3 instrumented tests); tools, forms, search, library, OCR, signing and DOCX export are not wrapped |
+| **Jetpack Compose** | ✅ | Broad coverage: `BilanPdfViewer`/state, `BilanPdfDocumentViewModel`/`BilanPdfDocumentHost`, `BilanPdfComposeKit`, `BilanPdfOperationState`, all 25 PDF tools (secure redaction tested; surgical delegates to `PdfTools` and requires the Rust library), forms, search, library/reading/backup, OCR, signing, text/Markdown/page image/annotations/DOCX export; 13 instrumented tests in `bilanpdf-compose`. The duplicates and legacy AndroidPdfViewer compatibility modules are not wrapped |
 | **Flutter plugin, Android** | 🟡 | Broad coverage: all 25 PDF tools (including secure redaction), forms, OCR, signing, DOCX and library; `flutter analyze` clean, 25 Dart tests (mocked channel), example APK built, and 1 on-device integration test passed on the Android 16 x86_64 emulator (viewer, text/search/TOC/forms, annotations, page tools, watermark, secure redaction, DOCX, OCR, form filling, library, backup, reading data). Surgical redaction is not exercised by that test |
 | **Flutter plugin, iOS** | 🟡 | Swift/PDFKit implementation written; never compiled (needs macOS/Xcode). Compression, signing and library return `not_implemented` |
 | **iOS standalone SDK** | 🟡 | Same Swift implementation, unverified |
@@ -83,15 +83,15 @@ Legend: ✅ available and tested · 🟡 partial or unverified · ⏸ blocked ·
 | Text selection and copy | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
 | Marker highlights | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
 | Annotations display/add | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
-| Annotation export/import to PDF | ✅ | ✅ | ❌ | ✅ | 🟡 | 🟡 | ❌ |
-| Forms read/fill | ✅ | ✅ | ❌ | ✅ | 🟡 | 🟡 | ❌ |
-| Form creation | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Search inside documents | ✅ | ✅ | ❌ | ✅ | 🟡 | 🟡 | ❌ |
-| Library (tags, favorites, history, backup) | ✅ | ✅ | ❌ | ✅ | 🟡 | ❌ | ❌ |
-| OCR / searchable PDF | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| PDF editing tools (25) | ✅ | ✅ | ❌ | ✅ (secure redaction and a subset verified on device) | ❌ | ❌ | ❌ |
-| Digital signatures (PAdES/LTA) | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| DOCX export | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Annotation export/import to PDF | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
+| Forms read/fill | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
+| Form creation | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Search inside documents | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ❌ |
+| Library (tags, favorites, history, backup) | ✅ | ✅ | ✅ | ✅ | 🟡 | ❌ | ❌ |
+| OCR / searchable PDF | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| PDF editing tools (25) | ✅ | ✅ | ✅ | ✅ (secure redaction and a subset verified on device) | ❌ | ❌ | ❌ |
+| Digital signatures (PAdES/LTA) | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| DOCX export | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Rust shared core | ✅ | — | — | ✅ | ❌ | ❌ | 🟡 text core |
 
 ## How to report a platform result
