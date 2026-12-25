@@ -1,7 +1,7 @@
 # اختيار المحرك (Engine Selection)
 
 **الحالة:** قرار مؤقت — بانتظار نتائج المرحلة 0
-**آخر تحديث:** 19 ديسمبر 2026
+**آخر تحديث:** 25 ديسمبر 2026
 
 ---
 
@@ -49,6 +49,17 @@
 - وحدة `bilanpdf-engine-pdfium` (تنفيذ `PdfEngine` فوق oothp) نجحت اختباراتها الآلية على محاكي 16 KB: فتح من ملف ومن ذاكرة، معلومات صفحات مختلفة الأبعاد، رسم 200×280، وإغلاق متكرر آمن.
 
 هذه النتائج تدعم القرار المؤقت، ولا تعفينا من قياس جهاز ARM64 حقيقي وإعادة الفتح المتكرر.
+
+## 2.2 تحقق نطاق AndroidPdfViewer (25 ديسمبر 2026)
+
+فُحص المستودع الرسمي `DImuthuUpe/AndroidPdfViewer` (الذي ينتقل إليه `barteksc/AndroidPdfViewer`) وتأكد أن AndroidPdfViewer:
+
+- مكتوبة بـ Java وتُستخدم من Java/Kotlin مع **Android Views فقط** (`PDFView` في XML أو برمجياً و`Configurator` والمستمعات).
+- لا توفر واجهة Jetpack Compose أصلية؛ طلب الدعم في Issue #1158 ما زال مفتوحاً.
+- لا توفر إضافة Flutter أو API لـ Dart.
+- عارض PDF فقط (عرض، تمرير، تكبير، روابط، خيارات عرض) وليست مجموعة أدوات تحرير/نماذج/بحث/مكتبة/OCR/توقيع.
+
+بناءً عليه، وحدة `bilanpdf-compat-androidpdfviewer` تعيد واجهة AndroidPdfViewer القديمة لتطبيقات Java/Kotlin ذات XML/Views فقط ولا تُغلف في `bilanpdf-compose` (تطبيقات Compose تستخدم `BilanPdfViewer` مباشرة). التفاصيل في المستودع العام: `docs/ANDROIDPDFVIEWER_COMPAT.md`.
 
 ## 3. القرار المؤقت
 

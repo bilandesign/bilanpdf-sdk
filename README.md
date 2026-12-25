@@ -29,6 +29,11 @@ signatures, with Java, Jetpack Compose and Flutter bindings.
 | iOS (Swift, Flutter plugin) | 🟡 implementation written, **not yet compiled or tested** |
 | Web (WASM/JS) | 🟡 text core, browser demo, OCR and IndexedDB library verified in headless Chrome; no npm package or Web signatures yet |
 
+`bilanpdf-compat-androidpdfviewer` mirrors AndroidPdfViewer's Java/Kotlin
+Android Views API only. AndroidPdfViewer has no native Jetpack Compose or
+Flutter API, so Compose apps use `bilanpdf-compose` and Flutter apps use the
+plugin; see [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md).
+
 See [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) for the
 tested/unverified breakdown per module and how to report results on other
 platforms or devices.
@@ -51,7 +56,7 @@ platforms or devices.
 | `bilanpdf-export` | Text/Markdown/page images/annotations/DOCX export |
 | `bilanpdf-native` | Optional Rust text core and surgical redaction over JNI (with a Kotlin fallback) |
 | `bilanpdf-java` | Blocking Java-friendly facades |
-| `bilanpdf-compat-androidpdfviewer` | Drop-in `com.github.barteksc.pdfviewer` API over BilanPDF |
+| `bilanpdf-compat-androidpdfviewer` | Drop-in `com.github.barteksc.pdfviewer` API over BilanPDF (Java/Kotlin Android Views only; not Compose/Flutter) |
 
 ## Requirements
 

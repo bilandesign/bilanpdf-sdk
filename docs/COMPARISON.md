@@ -1,6 +1,6 @@
 # How BilanPDF compares
 
-**Last updated:** 24 December 2026
+**Last updated:** 25 December 2026
 **Version:** 0.2.0
 
 This is a positioning overview, not a benchmark. Competitor products change
@@ -18,12 +18,19 @@ BilanPDF's own verified status is in [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md).
 | Digital signatures (PAdES, LTA) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Annotations / highlights | ✅ | partial | ❌ | ✅ | ✅ | ✅ |
 | Document library (tags, favorites, history, backup) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Java / Kotlin / Compose / Flutter bindings | ✅ | Kotlin/Java | Kotlin | Java | C/Java | JS |
+| Java / Kotlin / Compose / Flutter bindings | ✅ | Java/Kotlin (Android Views only) | Kotlin | Java | C/Java | JS |
 | License | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | AGPL or commercial | Apache-2.0 |
 
 Most free alternatives are a single building block (a viewer, an engine or a
 text extractor). BilanPDF aims to be a full stack: rendering, library, search,
 OCR, editing, signatures and export, with several language bindings.
+
+AndroidPdfViewer is Java/Kotlin with Android Views only: it has no native
+Jetpack Compose or Flutter API (Compose support is still an open request,
+issue #1158). BilanPDF's `bilanpdf-compat-androidpdfviewer` module mirrors that
+legacy Views API for drop-in migration, while Compose and Flutter apps use
+`bilanpdf-compose` and the Flutter plugin respectively; see
+[ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md).
 
 ## Against commercial SDKs
 

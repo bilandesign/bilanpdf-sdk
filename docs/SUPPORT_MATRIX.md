@@ -33,7 +33,7 @@ Counts are test methods, not assertions.
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
 | `bilanpdf-native` (Rust) | 15 (Rust) | 3 | ✅ parity + ~11x benchmark |
-| `bilanpdf-compat-androidpdfviewer` | — | 1 | ✅ legacy AndroidPdfViewer API |
+| `bilanpdf-compat-androidpdfviewer` | — | 1 | ✅ legacy AndroidPdfViewer API (Java/Kotlin Android Views only) |
 
 **Totals (SDK):** 96 JVM tests, 136 device tests, 15 Rust tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64) and
@@ -44,7 +44,7 @@ on the Android test APK that packages it.
 | Target | Status | Evidence / what is missing |
 |---|---|---|
 | **Java** (Android) | ✅ | `bilanpdf-java` instrumented tests (`PdfToolsJavaTest`, 6 tests) |
-| **Jetpack Compose** | ✅ | Broad coverage: `BilanPdfViewer`/state, `BilanPdfDocumentViewModel`/`BilanPdfDocumentHost`, `BilanPdfComposeKit`, `BilanPdfOperationState`, all 25 PDF tools (secure redaction tested; surgical delegates to `PdfTools` and requires the Rust library), forms, search, library/reading/backup, OCR, signing, text/Markdown/page image/annotations/DOCX export; 13 instrumented tests in `bilanpdf-compose`. The duplicates and legacy AndroidPdfViewer compatibility modules are not wrapped |
+| **Jetpack Compose** | ✅ | Broad coverage: `BilanPdfViewer`/state, `BilanPdfDocumentViewModel`/`BilanPdfDocumentHost`, `BilanPdfComposeKit`, `BilanPdfOperationState`, all 25 PDF tools (secure redaction tested; surgical delegates to `PdfTools` and requires the Rust library), forms, search, library/reading/backup, OCR, signing, text/Markdown/page image/annotations/DOCX export; 13 instrumented tests in `bilanpdf-compose`. The legacy AndroidPdfViewer compatibility module is intentionally not wrapped because AndroidPdfViewer is a Java/Kotlin Android Views library with no native Compose or Flutter API (see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)); `bilanpdf-duplicates` is not in the kit but is callable directly from Kotlin |
 | **Flutter plugin, Android** | 🟡 | Broad coverage: all 25 PDF tools (including secure redaction), forms, OCR, signing, DOCX and library; `flutter analyze` clean, 25 Dart tests (mocked channel), example APK built, and 1 on-device integration test passed on the Android 16 x86_64 emulator (viewer, text/search/TOC/forms, annotations, page tools, watermark, secure redaction, DOCX, OCR, form filling, library, backup, reading data). Surgical redaction is not exercised by that test |
 | **Flutter plugin, iOS** | 🟡 | Swift/PDFKit implementation written; never compiled (needs macOS/Xcode). Compression, signing and library return `not_implemented` |
 | **iOS standalone SDK** | 🟡 | Same Swift implementation, unverified |

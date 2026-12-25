@@ -25,7 +25,7 @@
 | `bilanpdf-export` | `...export` | تصدير النص/Markdown/صور الصفحات/التعليقات/DOCX |
 | `bilanpdf-native` | `...nativebridge` | نواة Rust اختيارية عبر JNI (تطبيع النص + Redaction جراحي) مع مسار Kotlin احتياطي |
 | `bilanpdf-java` | `...java` | واجهات Java حاجزة |
-| `bilanpdf-compat-androidpdfviewer` | `com.github.barteksc.pdfviewer` | طبقة توافق AndroidPdfViewer |
+| `bilanpdf-compat-androidpdfviewer` | `com.github.barteksc.pdfviewer` | طبقة توافق AndroidPdfViewer (Java/Kotlin وAndroid Views فقط) |
 
 ---
 
@@ -671,6 +671,10 @@ BilanPdfDocumentHost(engine, source, viewModel = viewModel) { document, viewerSt
 
 - تغطية الاختبارات: 13 اختبار instrumented في `bilanpdf-compose` تشمل العارض والحالة، دورة حياة ViewModel/Host، `rememberBilanPdfComposeKit`، الأدوات والنماذج والحجب، البحث والمكتبة والقراءة والنسخ الاحتياطي، OCR، التوقيع، والتصدير.
 
+### توافق AndroidPdfViewer وCompose
+
+`bilanpdf-compat-androidpdfviewer` مخصصة لتطبيقات Java/Kotlin القديمة التي تستخدم AndroidPdfViewer بواجهة XML/Android Views. AndroidPdfViewer نفسها (المستودع الرسمي `DImuthuUpe/AndroidPdfViewer`) تدعم Java/Kotlin مع Android Views فقط، ولا توفر واجهة Jetpack Compose أصلية (طلب الدعم في Issue #1158 ما زال مفتوحاً) ولا إضافة Flutter؛ لذلك لا يغلّفها `bilanpdf-compose`، وتطبيقات Compose تستخدم `BilanPdfViewer` مباشرة. يمكن تقنياً وضع `PDFView` القديم داخل `AndroidView` كجسر أثناء الترحيل، لكنه ليس API Compose رسمياً ولا يغطيه الاختبار. وحدة `bilanpdf-duplicates` ليست ضمن `BilanPdfComposeKit` لكنها API Kotlin عادية يمكن استدعاؤها مباشرة من ViewModel/coroutine. التفاصيل في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
+
 ---
 
 ## 13. الخيوط والذاكرة
@@ -742,6 +746,8 @@ AddDocumentResult added = blocking(cont -> library.addDocument(uri, null, cont))
 ```
 
 لا تستخدم هذا الجسر على الخيط الرئيسي في Android.
+
+**توافق AndroidPdfViewer:** `bilanpdf-compat-androidpdfviewer` توفر `com.github.barteksc.pdfviewer.PDFView` و`Configurator` والمستمعات القديمة فوق BilanPDF لتطبيقات Java/Kotlin ذات Android Views/XML، مع إزالة تبعية AndroidPdfViewer الأصلية لتفادي تعارض الأصناف. AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
 
 ---
 

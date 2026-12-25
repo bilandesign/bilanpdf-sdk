@@ -13,7 +13,10 @@ Second release: platform completion, search upgrade and long-term signatures.
 
 - **AndroidPdfViewer compatibility:** `bilanpdf-compat-androidpdfviewer`
   recreates `com.github.barteksc.pdfviewer` (`PDFView`, `Configurator`,
-  listeners) over BilanPDF, so existing apps only change their dependency.
+  listeners) over BilanPDF, so existing Java/Kotlin Android Views apps only
+  change their dependency. AndroidPdfViewer has no native Compose or Flutter
+  API, so this module is intentionally Views-only and not wrapped by
+  `bilanpdf-compose` (see `docs/ANDROIDPDFVIEWER_COMPAT.md`).
 - **Java completion:** `LibraryJava`, `ReadingJava`, `AnnotationsJava`,
   `JavaPdfViewListeners`, alongside `PdfToolsJava`, `SearchJava`,
   `PdfSignerJava` and `DocumentExporterJava`.
