@@ -1,0 +1,142 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f8fb;
+  --surface: #ffffff;
+  --text: #172033;
+  --muted: #5b6478;
+  --border: #dfe4ee;
+  --accent: #1f6feb;
+  --accent-text: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --text: #e6edf3;
+    --muted: #9da7b8;
+    --border: #30363d;
+    --accent: #58a6ff;
+    --accent-text: #0d1117;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+  line-height: 1.7;
+}
+
+main {
+  width: min(760px, calc(100% - 32px));
+  margin: 48px auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 32px;
+}
+
+[dir="rtl"] body,
+[dir="rtl"] main {
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+header img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+
+h1 {
+  margin: 0;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.tagline {
+  color: var(--muted);
+  margin: 8px 0 24px;
+  font-size: 1.05rem;
+}
+
+.languages {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.languages a {
+  color: var(--text);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.9rem;
+}
+
+.languages a.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 24px 0;
+}
+
+.actions a {
+  display: inline-block;
+  text-decoration: none;
+  border-radius: 10px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.actions a.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.92rem;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 24px;
+}
+
+a {
+  color: var(--accent);
+}
+
+@media (max-width: 560px) {
+  main {
+    margin: 16px auto;
+    padding: 22px;
+  }
+  h1 {
+    font-size: 1.6rem;
+  }
+}

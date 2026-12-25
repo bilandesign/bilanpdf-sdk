@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>BilanPDF SDK</title>
+  <script>
+    (function () {
+      var supported = ['en', 'fr', 'ar'];
+      var chosen = null;
+      try { chosen = localStorage.getItem('bilanpdf-lang'); } catch (e) {}
+      if (supported.indexOf(chosen) === -1) {
+        chosen = null;
+        var languages = (navigator.languages && navigator.languages.length)
+          ? navigator.languages
+          : [navigator.language || 'en'];
+        for (var i = 0; i < languages.length; i++) {
+          var code = String(languages[i]).toLowerCase().split('-')[0];
+          if (supported.indexOf(code) !== -1) {
+            chosen = code;
+            break;
+          }
+        }
+      }
+      if (!chosen) {
+        chosen = 'en';
+      }
+      window.location.replace(chosen + '/' + (window.location.search || '') + (window.location.hash || ''));
+    }());
+  </script>
+</head>
+<body>
+  <p>Choose a language:</p>
+  <ul>
+    <li><a href="en/">English</a></li>
+    <li><a href="fr/">Français</a></li>
+    <li><a href="ar/">العربية</a></li>
+  </ul>
+</body>
+</html>

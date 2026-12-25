@@ -4,10 +4,14 @@
 
 <h1 align="center">BilanPDF</h1>
 
-[![CI](https://github.com/bilandesign/bilanpdf/actions/workflows/ci.yml/badge.svg)](https://github.com/bilandesign/bilanpdf/actions/workflows/ci.yml)
+[![CI](https://github.com/bilandesign/bilanpdf-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/bilandesign/bilanpdf-sdk/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Maven Central](https://img.shields.io/badge/maven-io.github.bilandesign-orange.svg)](https://central.sonatype.com/namespace/io.github.bilandesign)
 [![minSdk](https://img.shields.io/badge/Android-minSdk%2023-green.svg)](#requirements)
+
+**English** | [العربية](README.ar.md) | [Français](README.fr.md)
+
+🌐 [Automatic language selection on GitHub Pages](https://bilandesign.github.io/bilanpdf-sdk/)
 
 An open-source, on-device PDF SDK for Android, written in Kotlin for
 Arabic-first and Latin documents. It provides rendering, a paged viewer,
@@ -18,964 +22,964 @@ signatures, with Java, Jetpack Compose and Flutter bindings.
 - 15 Maven modules, so apps can depend only on what they need.
 - Apache-2.0 licensed.
 
-## BilanPDF SDK — حين تصبح معالجة PDF تجربة متكاملة تبدأ من العربية
+## BilanPDF SDK — when PDF processing becomes an integrated experience that starts with Arabic
 
-في عصر تتسارع فيه عملية التحول الرقمي، يظل تنسيق PDF واحداً من أكثر التنسيقات حضوراً في حياتنا اليومية. فمن الكتب والمناهج التعليمية إلى العقود والتقارير والمستندات الإدارية، تعتمد المؤسسات والأفراد على PDF لحفظ المعلومات وتبادلها وتوثيقها.
+In an era of accelerating digital transformation, PDF remains one of the most present formats in our daily lives. From books and educational curricula to contracts, reports and administrative documents, institutions and individuals rely on PDF to preserve, exchange and document information.
 
-ومع تطور تطبيقات الهواتف والأجهزة اللوحية، لم يعد المستخدم يكتفي بفتح المستند وتقليب صفحاته. أصبح يتوقع تجربة قراءة ذكية، وبحثاً سريعاً، وإمكانية تدوين الملاحظات، وتحرير الملفات، وتحويلها، والتعامل مع المستندات الممسوحة ضوئياً، مع الحفاظ على خصوصية بياناته.
+As mobile and tablet applications evolve, users no longer settle for opening a document and flipping through its pages. They expect a smart reading experience, fast search, the ability to take notes, edit and convert files, and handle scanned documents — while keeping their data private.
 
-لكن بناء هذه التجربة يضع المطورين أمام تحديات متعددة. يحتاج التطبيق إلى محرك لعرض الصفحات، وأدوات لاستخراج النصوص، ونظام للبحث، وآلية لإدارة المستندات، ومكونات للتعرف الضوئي على الحروف، وأدوات للتحرير والتصدير. وتزداد هذه التحديات عند التعامل مع اللغة العربية بما تحمله من خصائص في اتجاه الكتابة وتشكيل الحروف وترتيب النصوص.
+Building this experience, however, confronts developers with multiple challenges. An application needs a page rendering engine, text extraction tools, a search system, document management, optical character recognition components, and editing and export tools. These challenges grow when dealing with Arabic, with its writing direction, letter shaping and text ordering characteristics.
 
-من هنا تنطلق فكرة **BilanPDF SDK**، وهي منظومة برمجية مفتوحة المصدر من BilanDesgin، صُممت لتوفير أساس متكامل لبناء تطبيقات PDF على Android، مع اهتمام خاص باللغة العربية، والمعالجة المحلية، ومرونة التكامل.
+This is where **BilanPDF SDK** comes in: an open-source software ecosystem from BilanDesgin, designed to provide a complete foundation for building PDF applications on Android, with special attention to Arabic, local processing and integration flexibility.
 
-تجمع المكتبة مجموعة واسعة من القدرات ضمن بنية معيارية تتكون من 15 وحدة، لتتيح للمطور بناء تجربة قراءة بسيطة أو تطوير تطبيق متقدم لإدارة المستندات ومعالجتها، بحسب متطلبات مشروعه.
-
----
-
-## رؤية تتجاوز عرض ملفات PDF
-
-تبدأ معظم تطبيقات PDF من مهمة واضحة، وهي عرض صفحات المستند. لكن المستخدم الذي يقرأ كتاباً من مئات الصفحات يحتاج إلى أدوات مختلفة عن الموظف الذي يملأ نموذجاً إدارياً، أو الطالب الذي يبحث عن مصطلح داخل مذكرة دراسية، أو المطور الذي يبني منصة لإدارة مكتبة رقمية.
-
-تتعامل BilanPDF مع هذا التنوع من خلال مجموعة وحدات تغطي مراحل متعددة من التعامل مع المستند.
-
-يمكن للتطبيق فتح الملف وعرضه، ثم استخراج نصوصه وفهرستها، وإتاحة البحث فيها، وإضافة تعليقات مرتبطة بصفحات محددة، وحفظ تقدم القراءة، وتنفيذ عمليات تحرير، وإنتاج نسخ جديدة بصيغ متعددة.
-
-تمنح هذه البنية المطور مساحة واسعة لتصميم تجربة تناسب جمهوره. فقد يستخدم فريق وحدة العرض فقط لبناء قارئ خفيف، بينما يجمع فريق آخر وحدات التخزين والبحث والتعرف الضوئي والتحرير لبناء تطبيق لإدارة الوثائق.
-
-وتظهر قيمة هذا النهج عندما يتوسع المنتج بمرور الوقت. يستطيع المطور البدء بمجموعة محدودة من الميزات، ثم إضافة وحدات أخرى مع تطور احتياجات المستخدمين.
-
-**BilanPDF SDK تقدم أساساً برمجياً يمكن أن ينمو مع المنتج الذي يُبنى فوقها.**
+The library brings together a wide range of capabilities in a modular architecture of 15 modules, allowing developers to build a simple reading experience or an advanced document management and processing application according to their project's needs.
 
 ---
 
-## العربية في قلب التصميم
+## A vision beyond viewing PDF files
 
-تحتل اللغة العربية مكانة أساسية في فلسفة BilanPDF. فالتعامل مع المستندات العربية يتطلب مراعاة اتجاه الكتابة من اليمين إلى اليسار، واتصال الحروف، والتشكيل، واختلاف بعض الأشكال الإملائية، ووجود نصوص تجمع العربية واللاتينية في الصفحة نفسها.
+Most PDF applications start from a clear task: displaying the pages of a document. But a user reading a book of hundreds of pages needs different tools from an employee filling an administrative form, a student searching for a term in a study note, or a developer building a digital library platform.
 
-قد يكتب المستخدم كلمة دون تشكيل بينما تظهر داخل المستند مشكولة بالكامل. وقد يبحث عن كلمة باستخدام الألف المجردة في حين يستخدم المستند أشكالاً مختلفة من الألف والهمزة. وقد تظهر الكلمة في ترتيب بصري يحتاج إلى معالجة حتى تصبح ملائمة للبحث والاستخراج.
+BilanPDF addresses this diversity through a set of modules covering multiple stages of working with a document.
 
-تعالج BilanPDF هذه الجوانب عبر آليات لتطبيع النصوص العربية وتحسين التعامل معها أثناء البحث.
+An application can open and display the file, then extract and index its text, make it searchable, add annotations tied to specific pages, save reading progress, run editing operations, and produce new versions in multiple formats.
 
-تشمل هذه المعالجة إزالة التشكيل والتطويل عند إعداد النص للبحث، وتوحيد بعض أشكال الحروف، ومعالجة عدد من محارف الاتجاه، إضافة إلى دعم أشكال من إعادة ترتيب النص العربي المستخرج.
+This architecture gives developers broad room to design an experience suited to their audience. One team might use only the viewer module to build a lightweight reader, while another combines storage, search, OCR and editing modules to build a document management application.
 
-على سبيل المثال، يستطيع نظام البحث التعامل مع اختلافات مثل:
+The value of this approach appears as the product grows over time. A developer can start with a limited set of features, then add more modules as user needs evolve.
 
-- `أمل` و`امل` بعد توحيد أشكال الألف والهمزة.
-- `العِلْم` و`العلم` بعد إزالة التشكيل.
-- `مدرسة` و`مدرسه` بعد توحيد التاء المربوطة والهاء.
-- `على` و`علي` بعد توحيد الألف المقصورة والياء.
-
-تساعد هذه المعالجة في تحسين فرص العثور على النتائج عندما تختلف طريقة كتابة المستخدم عن النص الموجود في المستند.
-
-ويظل النص الأصلي متاحاً للعرض، بينما تستخدم النسخة المطَبّعة في عمليات البحث والفهرسة.
-
-هذه التفاصيل مهمة عند بناء تطبيقات موجهة إلى المكتبات العربية، والجامعات، ومراكز الأبحاث، ومنصات التعليم، ومؤسسات الأرشفة التي تتعامل مع كميات كبيرة من الوثائق.
-
-### دعم اللغات اللاتينية أيضاً
-
-يمتد الاهتمام بمعالجة النصوص إلى الإنجليزية والفرنسية والإسبانية والبرتغالية والألمانية.
-
-تتضمن آليات التطبيع التعامل مع عدد من العلامات والحروف المركبة في اللغات اللاتينية، بما يساعد المستخدم على البحث باستخدام كتابة مبسطة.
-
-فعلى سبيل المثال، يمكن أن تُطبّع كلمات مثل `École` و`niño` و`ação` و`Größe` إلى أشكال مناسبة للبحث دون العلامات الأصلية (`ecole` و`nino` و`acao` و`grosse`).
-
-كما يوفر التطبيق المرجعي للقراءة واجهات مترجمة إلى ست لغات، مع اعتماد العربية لغة افتراضية في واجهة التطبيق المشار إليها في وثائق المشروع.
-
-بهذا تجمع المكتبة بين اهتمام عميق باللغة العربية وقدرات مفيدة للتطبيقات متعددة اللغات.
+**BilanPDF SDK provides a software foundation that can grow with the product built on top of it.**
 
 ---
 
-## عارض PDF مصمم لتجربة قراءة مرنة
+## Arabic at the heart of the design
 
-تقدم وحدة `bilanpdf-viewer` مكوناً لعرض المستندات يحمل اسم `BilanPdfPageView`.
+Arabic occupies a central place in BilanPDF's philosophy. Working with Arabic documents requires attention to right-to-left writing direction, letter connectivity, diacritics (tashkeel), variations in spelling forms, and text that mixes Arabic and Latin on the same page.
 
-يستفيد العارض من PDFium في رسم الصفحات، ويوفر واجهات للتحكم في طريقة العرض والتنقل والتكبير والتفاعل مع محتوى المستند.
+A user may type a word without diacritics while it appears fully vocalized in the document. They may search for a word using a bare alef while the document uses different alef/hamza forms. A word may appear in a visual order that needs processing to become suitable for search and extraction.
 
-يستطيع المطور بناء تجربة قراءة عمودية تشبه قراءة الكتب الرقمية، أو اختيار العرض الأفقي المناسب للمستندات التي تُقلب صفحاتها تباعاً، أو تفعيل عرض صفحتين جنباً إلى جنب.
+BilanPDF handles these aspects through mechanisms for normalizing Arabic text and improving how it is handled during search.
 
-### أوضاع عرض متعددة
+This processing includes removing diacritics and tatweel when preparing text for search, unifying some letter forms, handling a number of directional characters, and supporting some forms of reordering extracted Arabic text.
 
-يدعم العارض مجموعة من الخيارات التي تساعد على تكييف المستند مع طبيعة الجهاز وطريقة القراءة.
+For example, the search system can handle differences such as:
 
-منها التمرير العمودي المستمر، والعرض الأفقي، ووضع الصفحتين، وملاءمة الصفحة للعرض أو الارتفاع، والتحكم في مستوى التكبير، والوضع الليلي، والالتصاق الاختياري بحدود الصفحات.
+- `أمل` and `امل` after unifying alef/hamza forms.
+- `العِلْم` and `العلم` after removing diacritics.
+- `مدرسة` and `مدرسه` after unifying taa marbuta and haa.
+- `على` and `علي` after unifying alef maqsura and yaa.
 
-يمكن للمطور استخدام هذه القدرات لبناء قارئ مناسب للهواتف الصغيرة، ثم توسيع تجربة العرض لتستفيد من مساحة الأجهزة اللوحية.
+This processing helps improve the chances of finding results when the user's spelling differs from the text in the document.
 
-### التنقل داخل المستند
+The original text remains available for display, while the normalized version is used for search and indexing.
 
-توفر المكتبة وسائل للانتقال إلى صفحات محددة ومتابعة الصفحة الحالية ومعرفة عدد الصفحات.
+These details matter when building applications for Arabic libraries, universities, research centers, education platforms, and archiving institutions that handle large volumes of documents.
 
-كما تدعم التفاعل مع روابط المستند الداخلية والخارجية، بحيث يستطيع التطبيق توجيه المستخدم إلى صفحة أخرى أو التعامل مع الرابط الخارجي وفق منطق التطبيق.
+### Latin language support too
 
-وتفيد هذه الإمكانات في المستندات التي تحتوي على فهارس طويلة أو إحالات متبادلة بين الفصول والأقسام.
+The attention to text processing extends to English, French, Spanish, Portuguese and German.
 
-### تدوير العرض
+Normalization handles a number of diacritics and composed characters in Latin languages, helping users search with simplified spelling.
 
-يمكن تدوير الصفحات بصرياً بزوايا 90 و180 و270 درجة.
+For example, words such as `École`, `niño`, `ação` and `Größe` can be normalized into search-friendly forms without the original marks (`ecole`, `nino`, `acao`, `grosse`).
 
-تُطبّق هذه الزوايا على العرض، مع بقاء المستند الأصلي كما هو. وتراعي طبقات التفاعل الهندسة الجديدة للصفحة عند التعامل مع التعليقات والروابط وتحديد النص.
+The reference reading application also provides interfaces translated into six languages, with Arabic as the default language in the application interface referred to in the project documentation.
 
-تكون هذه الميزة مفيدة عندما يصل للمستخدم مستند ممسوح ضوئياً باتجاه غير مناسب، أو عندما يضم الملف صفحات تحتاج إلى قراءة بزاوية مختلفة.
-
----
-
-## أداء يأخذ الذاكرة وحجم المستند في الحسبان
-
-تختلف ملفات PDF اختلافاً كبيراً في بنيتها وأحجامها. قد يحتوي ملف على بضع صفحات نصية، بينما يحتوي ملف آخر على مئات الصفحات المصورة أو الرسومات عالية الدقة.
-
-وعند عرض المستند على هاتف أو جهاز لوحي، تصبح إدارة الذاكرة عاملاً أساسياً في استقرار تجربة القراءة.
-
-لهذا تتضمن بنية العارض آليات لإدارة الصور المرسومة، وتخزين الصفحات المستخدمة مؤقتاً، وتحميل الصفحات المجاورة، والتعامل مع الصفحات كبيرة الأبعاد.
-
-### التخزين المؤقت للصفحات
-
-يستخدم العارض ذاكرة مؤقتة من نوع LRU للاحتفاظ ببعض الصفحات المرسومة مؤخراً.
-
-عندما يعود المستخدم إلى صفحة سبق عرضها وكانت صورتها ما تزال في الذاكرة المؤقتة، يستطيع العارض الاستفادة منها وتقليل الحاجة إلى إعادة الرسم.
-
-وتُحدد ميزانية التخزين المؤقت بالاستناد إلى الذاكرة المتاحة للتطبيق، مما يساعد على ضبط استهلاك الموارد.
-
-### رسم الصفحات الكبيرة على أجزاء
-
-عند التعامل مع صفحة ضخمة أو مستوى تكبير مرتفع، قد يصبح رسم الصفحة بالكامل إلى صورة واحدة مكلفاً من ناحية الذاكرة.
-
-تستخدم BilanPDF آلية رسم المربعات `Tiles` للتعامل مع هذه الحالات.
-
-تُرسم الأجزاء المطلوبة من الصفحة بحسب المنطقة المرئية، مع الحفاظ على هندسة الصفحة الكاملة. وتساعد هذه الآلية في التعامل مع المستندات ذات الأبعاد الكبيرة ومستويات التكبير المرتفعة.
-
-كما تبقى طبقات التحديد والتعليقات والروابط مرتبطة بإحداثيات الصفحة.
-
-### التحميل المسبق
-
-يحاول العارض تجهيز الصفحات المجاورة أثناء القراءة ضمن حدود محددة.
-
-عندما ينتقل المستخدم إلى الصفحة التالية، قد تكون بعض بيانات العرض جاهزة بالفعل، مما يساعد على تقليل زمن الانتظار.
-
-تجمع هذه الآليات بين الاستفادة من الذاكرة المتاحة ومحاولة توفير تنقل سلس داخل المستندات.
+This combines a deep focus on Arabic with useful capabilities for multilingual applications.
 
 ---
 
-## بحث نصي مصمم للمستندات العربية ومتعددة اللغات
+## A PDF viewer designed for a flexible reading experience
 
-البحث داخل المستندات من أهم الوظائف التي يحتاجها المستخدم عند التعامل مع الكتب والتقارير والوثائق طويلة الصفحات.
+The `bilanpdf-viewer` module provides a document display component called `BilanPdfPageView`.
 
-تقدم وحدة `bilanpdf-search` أدوات لاستخراج النصوص وتطبيعها وفهرستها والبحث فيها.
+The viewer uses PDFium to render pages and provides APIs for controlling display mode, navigation, zoom and interaction with document content.
 
-تعتمد بنية المشروع على فصل مسؤولية رسم الصفحات عن مسؤولية استخراج النص.
+Developers can build a vertical reading experience resembling digital books, choose a horizontal layout for documents whose pages are turned sequentially, or enable a two-page side-by-side view.
 
-يستخدم العرض PDFium، بينما تعتمد عمليات استخراج النصوص على PDFBox-Android ضمن البنية الموثقة للمشروع.
+### Multiple display modes
 
-يساعد هذا الفصل على تطوير كل جزء وفق متطلباته، ويوفر للمطور واجهة مخصصة لاستخراج النص يمكن التعامل معها بصورة مستقلة.
+The viewer supports options that adapt the document to the device and reading style.
 
-### فهرسة النصوص على مستوى الصفحة
+These include continuous vertical scrolling, horizontal display, two-page mode, fitting the page to width or height, zoom control, night mode, and optional snapping to page boundaries.
 
-تتيح المكتبة تخزين النصوص المستخرجة بطريقة تربط كل صفحة بالمستند الذي تنتمي إليه.
+Developers can use these capabilities to build a reader suited to small phones, then expand the viewing experience to take advantage of tablet space.
 
-يُحفظ النص الأصلي إلى جانب النص المطَبّع المستخدم للبحث، ثم تُحدّث بنية الفهرسة لتسهيل استرجاع الصفحات المطابقة.
+### Navigating within the document
 
-تعتمد النسخة الموثقة الحديثة على FTS5 باستخدام SQLite المضمّنة، مع ترتيب النتائج بواسطة `bm25()`.
+The library provides ways to jump to specific pages, track the current page and know the page count.
 
-تساعد هذه البنية على تقديم نتائج مرتبة وفق صلتها بالاستعلام، وهو أمر مهم عندما تظهر الكلمة المطلوبة في عدد كبير من الصفحات.
+It also supports interacting with internal and external document links, so the application can take the user to another page or handle an external link according to its own logic.
 
-### البحث بالكلمات والبادئات
+These capabilities are useful in documents with long tables of contents or cross-references between chapters and sections.
 
-تدعم آلية البحث المطابقة المباشرة، كما يمكنها تجربة البحث بالبادئات عند عدم العثور على نتائج مطابقة كاملة وفق السلوك الموثق.
+### Rotating the display
 
-يتيح ذلك تحسين تجربة المستخدم عندما يكتب جزءاً من كلمة أو عندما تظهر الكلمة داخل صيغة أطول.
+Pages can be rotated visually by 90, 180 and 270 degrees.
 
-وتساعد مقتطفات النتائج في إعطاء المستخدم فكرة عن السياق قبل الانتقال إلى الصفحة المعنية.
+These angles apply to the display while the original document remains unchanged. Interaction layers account for the new page geometry when handling annotations, links and text selection.
 
-### البحث في الوثائق الممسوحة ضوئياً
-
-تكتسب خاصية البحث أهمية أكبر عند التعامل مع مستندات لا تحتوي على طبقة نص قابلة للاستخراج.
-
-يمكن دمج البحث مع وحدة OCR حتى تصبح الصفحات الممسوحة ضوئياً قابلة للفهرسة.
-
-يتيح هذا التكامل بناء تجربة تتعامل مع المستندات النصية والمصورة ضمن سير عمل واحد، مع استخدام التعرف الضوئي عند الحاجة.
+This feature is useful when a user receives a scanned document in an unsuitable orientation, or when a file contains pages that need to be read at a different angle.
 
 ---
 
-## التعرف الضوئي على الحروف OCR
+## Performance that considers memory and document size
 
-تضم BilanPDF وحدة اختيارية للتعرف الضوئي على الحروف تحمل اسم `bilanpdf-ocr`.
+PDF files vary greatly in structure and size. One file may contain a few text pages, while another contains hundreds of image pages or high-resolution graphics.
 
-تعتمد هذه الوحدة على Tesseract، وتضم بيانات اللغة العربية والإنجليزية بحسب وثائق المشروع.
+When displaying a document on a phone or tablet, memory management becomes essential to a stable reading experience.
 
-تتيح تحويل الصور والصفحات الممسوحة ضوئياً إلى نصوص يمكن استخدامها في البحث والاستخراج والمعالجة اللاحقة.
+The viewer architecture therefore includes mechanisms for managing rendered images, caching used pages, loading adjacent pages, and handling very large pages.
 
-### التعامل مع الصفحات المصورة
+### Page caching
 
-تحتوي كثير من الوثائق القديمة على صور للصفحات بدلاً من نصوص رقمية.
+The viewer uses an LRU cache to retain recently rendered pages.
 
-قد تكون هذه الوثائق كتباً مطبوعة جرى مسحها، أو نماذج ورقية، أو تقارير محفوظة على هيئة صور داخل PDF.
+When a user returns to a page whose image is still in the cache, the viewer can reuse it and reduce the need to redraw.
 
-تسمح وحدة OCR بتحليل صورة الصفحة واستخراج النص الذي يمكن التعرف عليه.
+The cache budget is determined based on the memory available to the application, helping control resource consumption.
 
-وتوفر نتائج تشمل النص الكامل، ومعلومات عن الأسطر والكلمات، ومستطيلات مواضعها، ومؤشرات الثقة المتاحة من محرك التعرف.
+### Drawing large pages in tiles
 
-يمكن للتطبيق استخدام هذه البيانات لبناء وظائف مثل استخراج المحتوى أو فهرسته أو ربط النتائج بمواقع تقريبية داخل الصفحة.
+When handling a very large page or a high zoom level, rendering the whole page into a single image can be expensive in memory.
 
-### إنشاء ملفات PDF قابلة للبحث
+BilanPDF uses a tile rendering mechanism (`Tiles`) for these cases.
 
-تتيح المكتبة إنشاء نسخ قابلة للبحث من مستندات ممسوحة ضوئياً.
+Required parts of the page are rendered according to the visible area while preserving the full page geometry. This helps handle documents with large dimensions and high zoom levels.
 
-تتعامل آلية الإنشاء مع الصفحات التي تحتوي على نص موجود مسبقاً، وتضيف طبقة نص غير مرئية إلى الصفحات التي تحتاج إلى التعرف الضوئي وفق سير العمل الموثق.
+Selection, annotation and link layers remain tied to page coordinates.
 
-تساعد هذه الوظيفة على تحويل الأرشيفات المصورة إلى مستندات يمكن البحث في محتواها.
+### Preloading
 
-كما تدعم عملية إنشاء الطبقة النصية استخدام خط Amiri المضمّن للتعامل مع النصوص العربية واللاتينية.
+The viewer tries to prepare adjacent pages during reading within defined limits.
 
-### إضافة لغات أخرى
+When the user moves to the next page, some display data may already be ready, helping reduce waiting time.
 
-تسمح البنية بإضافة ملفات بيانات لغات أخرى لمحرك Tesseract.
-
-يمكن للمطور تجهيز بيانات الفرنسية أو الإسبانية أو البرتغالية أو الألمانية عندما يحتاج مشروعه إليها.
-
-يتيح ذلك التحكم في حجم التطبيق واللغات المضمّنة فيه وفق الجمهور المستهدف.
-
-### حدود جودة التعرف
-
-تعتمد دقة OCR على جودة الصورة ووضوح النص وطبيعة المستند.
-
-قد تؤثر الدقة المنخفضة للمسح أو تخطيط الصفحة المعقد أو جودة الطباعة القديمة في النتائج. ولهذا ينبغي تقييم محرك التعرف باستخدام عينات حقيقية من الوثائق التي سيعالجها التطبيق.
+Together these mechanisms make use of available memory while aiming for smooth navigation inside documents.
 
 ---
 
-## أدوات تحرير PDF ضمن منظومة واحدة
+## Text search designed for Arabic and multilingual documents
 
-تقدم وحدة `bilanpdf-tools` مجموعة واسعة من عمليات معالجة المستندات وتحريرها.
+Search inside documents is one of the most important functions users need when working with books, reports and long documents.
 
-تذكر وثائق المشروع **25 عملية** تغطي التعامل مع الصفحات، والنماذج، والصور، والبيانات الوصفية، والحجب الآمن والجراحي، وعدداً من عمليات إنشاء النسخ وتعديلها.
+The `bilanpdf-search` module provides tools for extracting, normalizing, indexing and searching text.
 
-تعتمد الوحدة على PDFBox-Android لتنفيذ معظم عمليات معالجة الملفات، بينما يعتمد الحجب الجراحي على PDFium عبر Rust.
+The project architecture separates page rendering from text extraction.
 
-تقرأ الأدوات المصدر وتكتب النتائج إلى وجهة جديدة وفق واجهاتها الموثقة، مما يساعد التطبيق على إدارة الأصل والنسخ الناتجة بصورة واضحة.
+Rendering uses PDFium, while text extraction relies on PDFBox-Android within the documented architecture.
 
-### دمج المستندات
+This separation lets each part evolve according to its requirements and gives developers a dedicated text extraction interface that can be used independently.
 
-يمكن للتطبيق جمع عدة ملفات PDF في ملف واحد مع الحفاظ على ترتيب المصادر الذي يحدده المستدعي.
+### Page-level text indexing
 
-تكون هذه الوظيفة مفيدة عند جمع تقارير متفرقة أو ضم فصول كتاب أو إعداد ملف موحد من مستندات متعددة.
+The library stores extracted text in a way that links each page to the document it belongs to.
 
-### استخراج الصفحات وإعادة ترتيبها
+The original text is kept alongside the normalized text used for search, and the indexing structure is updated to make retrieving matching pages easier.
 
-توفر المكتبة عمليات لاستخراج صفحات محددة، وإزالة صفحات، وإعادة ترتيبها، وإدراج صفحات من ملف آخر.
+The current documented version relies on FTS5 using bundled SQLite, with results ranked by `bm25()`.
 
-يمكن بناء واجهة تسمح للمستخدم باختيار الصفحات التي يريدها، ثم إنشاء مستند جديد يتوافق مع اختياراته.
+This structure helps return results ordered by relevance to the query, which matters when the requested word appears on a large number of pages.
 
-وتدعم عملية استخراج الصفحات ترتيباً يحدده المستدعي، مما يمنح التطبيق مرونة في إنشاء نسخ مخصصة.
+### Word and prefix search
 
-### تدوير الصفحات واقتصاصها
+The search mechanism supports direct matching and can try prefix search when no exact match is found, according to documented behavior.
 
-تتيح أدوات التحرير تدوير صفحات محددة بمضاعفات 90 درجة.
+This improves the user experience when they type part of a word or when the word appears inside a longer form.
 
-كما تتوفر عملية اقتصاص تعتمد على هوامش نسبية، لتعديل مساحة الصفحة الظاهرة وفق الإعدادات المطلوبة.
+Result snippets help give the user an idea of the context before jumping to the relevant page.
 
-تكون هذه الأدوات مفيدة عند معالجة مستندات تحتوي على اتجاهات متعددة أو هوامش غير مناسبة للعرض.
+### Searching scanned documents
 
-### إضافة أرقام الصفحات والعلامات المائية
+Search becomes even more important with documents that lack an extractable text layer.
 
-يمكن إنشاء نسخ تتضمن أرقام صفحات وفق إعدادات محددة.
+Search can be combined with the OCR module so scanned pages become indexable.
 
-وتتيح المكتبة إضافة علامات مائية نصية باستخدام الخط المدعوم في التنفيذ الحالي.
-
-تخدم هذه الوظائف حالات مثل إعداد تقارير للمراجعة أو توزيع نسخ تحمل عبارات تعريفية.
-
-توجد حدود موثقة لدعم النص العربي في العلامة المائية الحالية بسبب استخدام خط Helvetica القياسي، وهو جانب يمكن أخذه في الحسبان عند تصميم تجربة المنتج.
-
-### التعامل مع الصور
-
-يمكن إنشاء ملف PDF من مجموعة صور، بحيث توضع كل صورة في صفحة مستقلة.
-
-وتتوفر أيضاً وظيفة لاستخراج الصور من مستند PDF، مع السماح للتطبيق بتحديد وجهة كل صورة أو تجاوزها.
-
-كما تدعم الأدوات وضع صورة في موضع محدد من الصفحة، وهو ما يمكن استخدامه لإضافة ختم مرئي أو عنصر رسومي.
-
-### ضغط المستندات
-
-تقدم المكتبة وظيفة لضغط PDF تعتمد على إعادة معالجة الصور وإعادة ترميزها عندما يحقق ذلك انخفاضاً في الحجم.
-
-قد تكون هذه العملية مفيدة للمستندات التي تحتوي على صور كبيرة أو صفحات ممسوحة ضوئياً.
-
-ويتأثر مقدار الانخفاض بطبيعة الملف الأصلي، فقد تستفيد المستندات المصورة أكثر من الملفات التي تتكون أساساً من نصوص وعناصر رسومية.
-
-### البيانات الوصفية
-
-تتيح الأدوات تحديث عدد من خصائص المستند، مثل العنوان والمؤلف والموضوع والكلمات المفتاحية وغيرها من البيانات المدعومة.
-
-تفيد هذه الإمكانية عند إعداد الملفات للأرشفة أو تنظيم المستندات داخل أنظمة إدارة الوثائق.
-
-### الحجب الآمن والحجب الجراحي
-
-توفر وحدة الأدوات عمليتي حجب (Redaction) للمناطق الحساسة في المستند:
-
-- **`RedactionMode.SECURE` (الافتراضي):** يعيد رسم الصفحات المتأثرة عند دقة `DPI` محددة، ويستبدل محتواها بصورة بعد رسم المستطيلات بالأسود، فلا يمكن استرجاع النص أو الصور تحت المناطق المحجوبة، بينما تبقى الصفحات الأخرى نصية.
-- **`RedactionMode.SURGICAL`:** يزيل كائنات PDFium والتعليقات المتقاطعة مع المستطيلات ويرسم مستطيلات سوداء فوقها، مع إبقاء بقية النص والمتجهات. يتطلب مكتبة Rust/PDFium الأصلية (`libbilanpdf_text.so`).
-
-لا يمسح الوضع الجراحي البيانات الوصفية أو قيم حقول النماذج أو المرفقات أو المحتوى غير المرئي خارج المناطق، ولم يُعتمد بعد من مدقق خارجي؛ لذلك يبقى `SECURE` هو الوضع الافتراضي والأكثر أماناً.
+This integration enables an experience that handles text and image documents in one workflow, using OCR when needed.
 
 ---
 
-## إنشاء النماذج وتعبئتها
+## Optical character recognition (OCR)
 
-تُستخدم نماذج PDF في قطاعات عديدة، من التعليم والإدارة إلى الخدمات المهنية والمؤسسية.
+BilanPDF includes an optional OCR module called `bilanpdf-ocr`.
 
-توفر BilanPDF وظائف لقراءة الحقول الموجودة داخل المستند، وتحديث قيمها، وإنشاء أنواع من الحقول التفاعلية.
+The module is based on Tesseract and includes Arabic and English language data according to project documentation.
 
-تشمل الأنواع الموثقة الحقول النصية، ومربعات الاختيار، وحقول الاختيار من قائمة، ومجموعات أزرار الاختيار.
+It converts images and scanned pages into text that can be used for search, extraction and further processing.
 
-يمكن للمطور بناء واجهة تعرض الحقول للمستخدم وتتيح تعبئتها، ثم حفظ نسخة جديدة من المستند بالقيم المحدّثة.
+### Working with scanned pages
 
-وتتوفر عملية لدمج مظهر حقول النموذج في محتوى الصفحة عبر `flattenForm`.
+Many old documents contain images of pages instead of digital text.
 
-تسمح هذه العملية بإنتاج نسخة تعرض القيم ضمن محتوى الصفحة وفق سلوك التنفيذ، وهو مفيد عندما يحتاج التطبيق إلى إخراج مستند مكتمل.
+These may be scanned printed books, paper forms, or reports stored as images inside a PDF.
 
----
+The OCR module analyzes the page image and extracts recognizable text.
 
-## التعليقات والتظليل وتجربة القراءة التفاعلية
+It provides results including full text, line and word information, their bounding rectangles, and confidence indicators available from the recognition engine.
 
-القراءة الرقمية الفعالة تحتاج إلى أدوات تساعد المستخدم على الاحتفاظ بما يهمه داخل المستند.
+Applications can use this data to build features such as content extraction, indexing, or linking results to approximate positions on the page.
 
-توفر BilanPDF نماذج للتعامل مع التعليقات والتظليلات، مع إمكانات عرضها داخل القارئ وتصدير أنواع مدعومة منها إلى ملفات PDF.
+### Creating searchable PDFs
 
-### تحديد النص
+The library can create searchable versions of scanned documents.
 
-يستطيع العارض التعامل مع نطاقات النص المرتبطة بإحداثيات الصفحة.
+The creation process handles pages that already contain text and adds an invisible text layer to pages that need OCR, according to the documented workflow.
 
-عندما يتيح التطبيق بيانات النص المناسبة للعارض، يمكن للمستخدم تحديد كلمات وتوسيع نطاق التحديد والتفاعل مع النص المحدد.
+This helps turn image archives into documents whose content can be searched.
 
-تساعد هذه الوظيفة على بناء أدوات للنسخ أو التظليل أو إضافة ملاحظات مرتبطة بجزء معين من المستند.
+The text layer creation also supports using the bundled Amiri font for Arabic and Latin text.
 
-### أدوات التظليل
+### Adding other languages
 
-يدعم العارض وضع العلامة المميزة `MARKER`، مع إمكانية اختيار اللون والتعامل مع أحداث إضافة التظليل أو إزالته.
+The architecture allows adding other Tesseract language data files.
 
-كما توفر الواجهة وظيفة للتراجع عن آخر تظليل وفق الإمكانات الموثقة.
+Developers can prepare French, Spanish, Portuguese or German data when their project needs it.
 
-يمكن للتطبيق استخدام هذه الأدوات لإنشاء تجربة مشابهة لما يفعله الطالب عند وضع خط مميز على فقرة مهمة أثناء الدراسة.
+This allows controlling app size and included languages according to the target audience.
 
-### إحداثيات مستقرة عبر أحجام العرض
+### Recognition quality limits
 
-تعتمد نماذج التعليقات على إحداثيات نسبية مرتبطة بالصفحة.
+OCR accuracy depends on image quality, text clarity and document type.
 
-يساعد هذا الأسلوب على إبقاء مواضع التعليقات مرتبطة بالمحتوى عند تغير حجم العرض أو مستوى التكبير.
-
-كما تراعي طبقات العرض التحويلات المستخدمة في رسم الصفحة، بما يشمل حالات التدوير المدعومة.
-
-### تصدير التعليقات
-
-توفر وحدة `bilanpdf-annotations` وظائف للتعامل مع التعليقات عند استيرادها أو تصديرها.
-
-يمكن للتطبيق إنتاج نسخة PDF تحتوي على التعليقات المدعومة، مع الإبقاء على الملف الأصلي دون تعديل ضمن مسار التصدير الموثق.
-
-تتيح هذه القدرة إنشاء تجربة قراءة شخصية، ثم مشاركة نسخة من المستند تتضمن الملاحظات المرئية عند الحاجة.
+Low scan resolution, complex page layout or poor old print quality can affect results. The recognition engine should therefore be evaluated using real samples of the documents the application will process.
 
 ---
 
-## مكتبة مستندات محلية متكاملة
+## PDF editing tools in one ecosystem
 
-لا تنتهي تجربة المستخدم عند فتح ملف واحد. فالتطبيقات التي تدير الكتب والتقارير والوثائق تحتاج إلى طريقة لتنظيم مجموعة كبيرة من المستندات.
+The `bilanpdf-tools` module provides a wide range of document processing and editing operations.
 
-تقدم وحدة `bilanpdf-storage` بنية تخزين محلية مبنية على Room، وتدعم عدداً من وظائف إدارة المكتبات الرقمية وبيانات القراءة.
+Project documentation lists **25 operations** covering pages, forms, images, metadata, secure and surgical redaction, and a number of copy creation and modification operations.
 
-يمكن استخدام الوحدة لتطوير تطبيق يحتفظ بقائمة المستندات التي أضافها المستخدم، والمواقع التي يمكن الوصول إليها منها، وبيانات القراءة المرتبطة بها.
+The module uses PDFBox-Android for most file processing operations, while surgical redaction relies on PDFium through Rust.
 
-### إدارة المستندات
+Tools read the source and write results to a new destination according to their documented APIs, helping applications manage the original and resulting copies clearly.
 
-تتيح البنية تنظيم المستندات ومواقعها بالاعتماد على آليات التخزين والوصول إلى الملفات في Android.
+### Merging documents
 
-يمكن للتطبيق استخدام Storage Access Framework للتعامل مع المستندات التي يختارها المستخدم.
+An application can combine multiple PDF files into one file while preserving the source order specified by the caller.
 
-يساعد هذا النهج على بناء تطبيق يستطيع التعامل مع ملفات يحددها المستخدم عبر واجهات النظام المناسبة.
+This is useful for collecting separate reports, combining book chapters, or preparing a unified file from multiple documents.
 
-### المفضلة والوسوم والتنظيم
+### Extracting and reordering pages
 
-تدعم بنية المكتبة بيانات تساعد على تنظيم المستندات، مثل المفضلة والوسوم والمجلدات وسجل القراءة والإحصاءات.
+The library provides operations to extract specific pages, remove pages, reorder them, and insert pages from another file.
 
-يمكن للمطور بناء واجهات لعرض الكتب المفضلة أو تصنيف المستندات وفق وسوم يحددها المستخدم.
+Developers can build an interface that lets users choose the pages they want, then create a new document matching their choices.
 
-كما يمكن توظيف هذه البيانات في شاشات تستعرض نشاط القراءة أو تساعد على الوصول إلى المستندات المستخدمة سابقاً.
+Page extraction supports a caller-defined order, giving applications flexibility to create custom copies.
 
-### حفظ تقدم القراءة
+### Rotating and cropping pages
 
-يستطيع التطبيق تخزين معلومات تساعد على استعادة موضع القراءة.
+Editing tools can rotate specific pages by multiples of 90 degrees.
 
-عندما يعود المستخدم إلى مستند سبق فتحه، يمكن للتطبيق استخدام البيانات المحفوظة للانتقال إلى موضعه السابق.
+A crop operation based on relative margins is also available to adjust the visible page area according to desired settings.
 
-تُعد هذه الإمكانية مهمة خصوصاً عند قراءة الكتب الطويلة أو المواد التعليمية التي تُراجع على مدى أيام أو أسابيع.
+These tools are useful when handling documents with mixed orientations or unsuitable margins.
 
-### الملاحظات والإشارات المرجعية
+### Adding page numbers and watermarks
 
-تتضمن بنية التخزين نماذج لبيانات القراءة الشخصية، بما فيها الملاحظات والإشارات والاقتباسات والتعليقات.
+Copies can be created with page numbers according to specific settings.
 
-يساعد ذلك على بناء تجربة تحتفظ فيها القراءة بسياقها حتى عند إغلاق المستند أو إعادة تشغيل التطبيق.
+The library also supports adding text watermarks using the font supported in the current implementation.
 
-ويمكن للمطور إنشاء شاشات تجمع ملاحظات المستخدم عبر عدة مستندات أو تعرض الإشارات المرتبطة بكتاب معين.
+These functions serve cases such as preparing review reports or distributing copies with identifying text.
 
-### النسخ الاحتياطي والاستعادة
+There are documented limits on Arabic text support in the current watermark because it uses the standard Helvetica font — an aspect to consider when designing the product experience.
 
-تتضمن الوحدة إمكانات للنسخ الاحتياطي والاستعادة لبيانات قاعدة البيانات وفق واجهات المشروع.
+### Working with images
 
-تساعد هذه الوظائف في حماية استثمار المستخدم في تنظيم مكتبته وتسجيل ملاحظاته.
+A PDF can be created from a set of images, with each image placed on a separate page.
 
-يبقى قرار إنشاء النسخة الاحتياطية وإدارتها ومكان حفظها ضمن مسؤوليات التطبيق المضيف.
+A function is also available to extract images from a PDF, allowing the application to specify a destination for each image or skip it.
 
----
+Tools also support placing an image at a specific position on a page, which can be used to add a visible stamp or graphic element.
 
-## فهم هوية المستند والتعامل مع النسخ المكررة
+### Compressing documents
 
-عندما تتراكم ملفات PDF، قد يجد المستخدم نسخاً متطابقة من المستند نفسه في مجلدات مختلفة.
+The library provides PDF compression based on reprocessing and re-encoding images when that reduces size.
 
-قد توجد نسخة من كتاب في مجلد التنزيلات، ونسخة أخرى في مجلد الكتب، ونسخة ثالثة حصل عليها المستخدم من تطبيق آخر.
+This can be useful for documents containing large images or scanned pages.
 
-إذا تعامل التطبيق مع كل ملف على أنه مستند مستقل، فقد تتوزع بيانات القراءة والملاحظات بين نسخ متطابقة من المحتوى.
+The amount of reduction depends on the original file; image-based documents benefit more than files made mainly of text and vector graphics.
 
-تقدم BilanPDF آليات للتعامل مع هذا السيناريو عبر وحدة التكرار وبنية هوية المحتوى.
+### Metadata
 
-### بصمات المحتوى
+Tools can update document properties such as title, author, subject, keywords and other supported metadata.
 
-تستخدم المكتبة بصمات SHA-256 ضمن آليات التعرف على المحتوى المتطابق.
+This is useful when preparing files for archiving or organizing documents in document management systems.
 
-تساعد البصمة على ربط هوية المحتوى ببايتات الملف وحجمه وفق نموذج المشروع.
+### Secure and surgical redaction
 
-وتتوفر أيضاً آليات للتحقق من التطابق على مستوى البايتات في مسارات التعامل مع التكرار.
+The tools module provides two redaction operations for sensitive areas in a document:
 
-### مستند منطقي واحد بمواقع متعددة
+- **`RedactionMode.SECURE` (default):** re-renders affected pages at a specified `DPI`, replacing their content with an image after drawing the rectangles in black, so text and images under the redacted areas cannot be recovered, while other pages remain textual.
+- **`RedactionMode.SURGICAL`:** removes PDFium objects and annotations intersecting the rectangles and draws black rectangles over them, keeping the rest of the text and vector graphics. It requires the native Rust/PDFium library (`libbilanpdf_text.so`).
 
-تصف وثائق المشروع نموذجاً يسمح بربط مواقع متعددة بمستند منطقي واحد عندما تتطابق هويتهما المحتوية.
-
-تتيح هذه البنية للتطبيق الاحتفاظ ببيانات القراءة مرتبطة بالمحتوى، مع إدارة مواقع الملفات بصورة منفصلة.
-
-إذا تغيّر محتوى ملف في أحد المواقع، يمكن فصل الموقع المتغير عن المستند السابق وفق قواعد الربط الموثقة.
-
-### الحفاظ على بيانات القراءة عند الدمج
-
-تصف البنية سياسات للتعامل مع بيانات المستندات عند دمج سجلات متطابقة.
-
-تشمل هذه السياسات نقل بيانات مثل الملاحظات والإشارات والتعليقات، ومعالجة التعارضات في تقدم القراءة والفهرسة وفق قواعد محددة.
-
-يساعد هذا التصميم على تقليل تشتت البيانات عند تنظيم المكتبات التي تحتوي على نسخ متكررة من المحتوى.
+Surgical mode does not scrub metadata, form field values, attachments or invisible content outside the areas, and has not yet been validated by an external auditor; therefore `SECURE` remains the default and safer mode.
 
 ---
 
-## التوقيعات الرقمية
+## Creating and filling forms
 
-تضم BilanPDF وحدة `bilanpdf-signatures` المخصصة للتوقيعات الرقمية في PDF.
+PDF forms are used in many sectors, from education and administration to professional and enterprise services.
 
-توفر الوحدة وظائف لإنشاء توقيعات رقمية والتحقق منها، وتشمل قدرات موثقة مرتبطة بتوقيعات PAdES والشهادات والطوابع الزمنية وبيانات التحقق طويلة الأمد.
+BilanPDF provides functions to read fields inside a document, update their values, and create types of interactive fields.
 
-### التوقيع المرئي وغير المرئي
+Documented types include text fields, checkboxes, choice list fields, and radio button groups.
 
-تدعم المكتبة إنشاء توقيع رقمي يمكن أن يتضمن مظهراً مرئياً داخل الصفحة وفق خيارات التوقيع.
+Developers can build an interface that presents fields to users and lets them fill them, then save a new version of the document with updated values.
 
-يمكن تحديد الصفحة والموضع والأبعاد للمظهر المرئي المدعوم.
+An operation is available to merge form field appearance into page content via `flattenForm`.
 
-كما يمكن إنشاء توقيع غير مرئي للمستند، بحسب متطلبات التطبيق.
-
-### التحقق من التوقيعات
-
-تتيح واجهات التحقق الحصول على معلومات عن صحة التوقيع وبيانات الشهادة المرتبطة به.
-
-وتفرق نتائج المشروع بين صحة التوقيع من الناحية الرياضية وبين حالة الثقة في سلسلة الشهادات عند توفير جذور الثقة المناسبة.
-
-هذه التفرقة مهمة عند بناء تطبيق يعرض للمستخدم معلومات التحقق من المستندات.
-
-### الطوابع الزمنية
-
-تتضمن الوحدة دعماً للطوابع الزمنية وفق الإمكانات الموثقة باستخدام RFC 3161.
-
-يمكن أن يستفيد التطبيق منها عندما يحتاج إلى إرفاق معلومات زمنية مرتبطة بالتوقيع.
-
-قد تتطلب هذه الوظائف الاتصال بخدمة خارجية يحددها التطبيق المضيف.
-
-### بيانات التحقق طويلة الأمد
-
-تصف وثائق الإصدار الحديث قدرات تشمل DSS وVRI وبيانات إبطال الشهادات (OCSP/CRL) والطوابع الأرشيفية ضمن مسارات التوقيع طويل الأمد PAdES-LTA.
-
-تساعد هذه الوظائف على بناء تطبيقات تحتاج إلى إدارة مستندات موقعة مع بيانات تحقق إضافية.
-
-تشير وثائق المشروع إلى أن النتائج لم تُراجع بعد بواسطة أدوات تحقق خارجية مثل Adobe أو veraPDF، ولذلك تظل هذه الخطوة مهمة عند تقييم ملاءمة المخرجات لمتطلبات مؤسسية محددة.
+This operation produces a copy that displays values within the page content according to the implementation's behavior, useful when the application needs to output a completed document.
 
 ---
 
-## تصدير المحتوى إلى صيغ متعددة
+## Annotations, highlighting and interactive reading
 
-تقدم وحدة `bilanpdf-export` وظائف تساعد التطبيق على إخراج المحتوى من مستندات PDF بصيغ مختلفة.
+Effective digital reading needs tools that help users keep what matters inside the document.
 
-يمكن استخدامها لبناء ميزات مثل استخراج النصوص أو إنشاء ملخصات Markdown أو تصدير صفحات إلى صور أو تحويل محتوى نصي إلى DOCX.
+BilanPDF provides models for handling annotations and highlights, with capabilities to display them in the reader and export supported types to PDF files.
 
-### التصدير النصي
+### Text selection
 
-يمكن استخراج النص من المستند وإخراجه إلى وجهة يحددها التطبيق.
+The viewer can handle text ranges tied to page coordinates.
 
-تتيح هذه الوظيفة استخدام المحتوى في عمليات أخرى، مثل التحليل النصي أو إنشاء فهارس أو إعداد مستندات مشتقة.
+When the application provides suitable text data to the viewer, users can select words, extend the selection range and interact with selected text.
 
-### تصدير Markdown
+This helps build tools for copying, highlighting, or adding notes tied to a specific part of the document.
 
-تتيح البنية التعامل مع مخرجات Markdown، بما يشمل ملخصات التعليقات المدعومة.
+### Highlighting tools
 
-يمكن للمطور استخدام هذه الإمكانية في تطبيقات تدوين الملاحظات أو إدارة المعرفة الشخصية.
+The viewer supports the `MARKER` mode, with color selection and handling highlight add/remove events.
 
-### تصدير الصفحات كصور
+The API also provides a function to undo the last highlight according to documented capabilities.
 
-تسمح المكتبة برسم صفحات إلى صور وإخراجها بالصيغة المدعومة في واجهة التصدير.
+Applications can use these tools to create an experience similar to a student marking an important paragraph while studying.
 
-تكون هذه الوظيفة مفيدة عند إنشاء معاينات للمستندات أو تجهيز صور لعرض صفحات محددة خارج العارض الرئيسي.
+### Stable coordinates across display sizes
 
-### تحويل النص إلى DOCX
+Annotation models use relative coordinates tied to the page.
 
-توفر المكتبة تحويلاً محلياً إلى صيغة Word.
+This approach keeps annotation positions tied to content when display size or zoom level changes.
 
-يركز هذا التحويل على المحتوى النصي وتنظيمه في فقرات، مع مراعاة النص العربي واتجاهه وفق الإمكانات الموثقة.
+Display layers also account for transformations used in page rendering, including supported rotation cases.
 
-قد يختلف المستند الناتج عن التصميم البصري الأصلي لملف PDF، خصوصاً عند التعامل مع تخطيطات معقدة أو صفحات تحتوي على عناصر رسومية متعددة.
+### Exporting annotations
 
----
+The `bilanpdf-annotations` module provides functions for handling annotations when importing or exporting.
 
-## خصوصية المستخدم والمعالجة على الجهاز
+An application can produce a PDF copy containing supported annotations while keeping the original file unchanged within the documented export path.
 
-تُعد الخصوصية من المبادئ الأساسية التي تبرز في وثائق BilanPDF.
-
-تعمل الوظائف الأساسية للمكتبة على الجهاز، بما يشمل عرض المستندات واستخراج النصوص والبحث والمعالجة المحلية للملفات.
-
-يساعد هذا النهج على بناء تطبيقات تتعامل مع وثائق حساسة أو شخصية ضمن بيئة الجهاز.
-
-### البيانات تبقى تحت إدارة التطبيق
-
-عند استخدام وحدة التخزين، تُحفظ بيانات القراءة في قاعدة بيانات محلية يختارها التطبيق.
-
-قد تشمل هذه البيانات تقدم القراءة والمفضلة والوسوم والملاحظات والتعليقات.
-
-تحدد بنية التطبيق المضيف كيفية إدارة هذه البيانات وحذفها ونسخها احتياطياً.
-
-### العمل دون اتصال
-
-تستطيع الوظائف الأساسية العمل دون الاعتماد على اتصال دائم بالإنترنت.
-
-يكون ذلك مفيداً في البيئات التي يكون فيها الاتصال محدوداً أو عندما يريد المطور تقديم تجربة قراءة ومعالجة متاحة أثناء التنقل.
-
-توجد ميزات اختيارية قد تتصل بخدمات خارجية، مثل بعض وظائف الطوابع الزمنية (TSA) وجلب بيانات التحقق (OCSP/CRL)، عندما يفعّلها التطبيق عبر مصادر قابلة للاستبدال.
-
-### تحكم التطبيق المضيف
-
-توضح سياسة الخصوصية أن المكتبة لا تجمع بيانات شخصية من تلقاء نفسها، ولا ترفع ملفات PDF إلى خادم بصورة تلقائية.
-
-يتولى التطبيق إدارة وصول المستخدم إلى الملفات وفق آليات Android المناسبة.
-
-يساعد هذا النموذج على بناء تجربة واضحة يكون فيها الوصول إلى المستندات وبيانات القراءة جزءاً من تصميم التطبيق نفسه.
+This allows creating a personalized reading experience, then sharing a copy of the document with visible notes when needed.
 
 ---
 
-## بنية معيارية تتكون من 15 وحدة
+## An integrated local document library
 
-من أبرز خصائص BilanPDF SDK اعتمادها على بنية معيارية تسمح باختيار المكونات المطلوبة لكل مشروع.
+The user experience does not end with opening a single file. Applications that manage books, reports and documents need a way to organize a large collection of documents.
 
-يمكن للمطور استخدام وحدة أو مجموعة وحدات بحسب طبيعة التطبيق.
+The `bilanpdf-storage` module provides a local storage structure based on Room and supports a number of digital library management and reading data functions.
 
-| الوحدة | الدور الأساسي |
+The module can be used to build an application that keeps a list of documents the user added, the locations they can be accessed from, and reading data associated with them.
+
+### Managing documents
+
+The structure supports organizing documents and their locations using Android storage and file access mechanisms.
+
+Applications can use the Storage Access Framework to work with documents the user selects.
+
+This helps build an application that handles files chosen by the user through appropriate system interfaces.
+
+### Favorites, tags and organization
+
+The library structure supports data that helps organize documents, such as favorites, tags, folders, reading history and statistics.
+
+Developers can build interfaces to show favorite books or classify documents according to user-defined tags.
+
+This data can also be used in screens that review reading activity or help reach previously used documents.
+
+### Saving reading progress
+
+An application can store information that helps restore the reading position.
+
+When a user returns to a previously opened document, the application can use saved data to go to their previous position.
+
+This is especially important when reading long books or educational material reviewed over days or weeks.
+
+### Notes and bookmarks
+
+The storage structure includes models for personal reading data, including notes, bookmarks, quotes and annotations.
+
+This helps build an experience where reading keeps its context even after closing the document or restarting the application.
+
+Developers can create screens that collect user notes across multiple documents or show bookmarks associated with a particular book.
+
+### Backup and restore
+
+The module includes capabilities for backing up and restoring database data according to project APIs.
+
+These functions help protect the user's investment in organizing their library and recording notes.
+
+The decision to create, manage and store the backup remains the responsibility of the host application.
+
+---
+
+## Understanding document identity and handling duplicates
+
+As PDF files accumulate, a user may find identical copies of the same document in different folders.
+
+There may be a copy of a book in the Downloads folder, another in the Books folder, and a third obtained from another application.
+
+If the application treats each file as an independent document, reading data and notes may be spread across identical copies of the content.
+
+BilanPDF provides mechanisms for this scenario through the duplicates module and content identity structure.
+
+### Content fingerprints
+
+The library uses SHA-256 fingerprints within its mechanisms for identifying identical content.
+
+The fingerprint helps link content identity to file bytes and size according to the project model.
+
+Mechanisms for byte-level verification are also available in duplicate-handling paths.
+
+### One logical document with multiple locations
+
+Project documentation describes a model that allows linking multiple locations to one logical document when their content identity matches.
+
+This lets the application keep reading data tied to content while managing file locations separately.
+
+If a file's content changes at one location, that location can be separated from the previous document according to documented linking rules.
+
+### Preserving reading data on merge
+
+The structure describes policies for handling document data when merging identical records.
+
+These policies include transferring data such as notes, bookmarks and annotations, and handling conflicts in reading progress and indexing according to defined rules.
+
+This design helps reduce data fragmentation when organizing libraries that contain duplicate copies of content.
+
+---
+
+## Digital signatures
+
+BilanPDF includes the `bilanpdf-signatures` module for digital signatures in PDF.
+
+The module provides functions for creating and verifying digital signatures, including documented capabilities related to PAdES signatures, certificates, timestamps and long-term validation data.
+
+### Visible and invisible signatures
+
+The library supports creating a digital signature that can include a visible appearance on the page according to signing options.
+
+The page, position and dimensions can be specified for the supported visible appearance.
+
+An invisible signature can also be created for the document according to application requirements.
+
+### Verifying signatures
+
+Verification APIs provide information about signature validity and associated certificate data.
+
+Project results distinguish between the mathematical validity of the signature and the trust status of the certificate chain when appropriate trust roots are provided.
+
+This distinction matters when building an application that shows users document verification information.
+
+### Timestamps
+
+The module includes timestamp support according to documented capabilities using RFC 3161.
+
+Applications can benefit when they need to attach time information tied to the signature.
+
+These functions may require connecting to an external service specified by the host application.
+
+### Long-term validation data
+
+Recent release documentation describes capabilities including DSS, VRI, certificate revocation data (OCSP/CRL) and archive timestamps within PAdES-LTA long-term signature paths.
+
+These functions help build applications that need to manage signed documents with additional validation data.
+
+Project documentation notes that results have not yet been reviewed by external validation tools such as Adobe or veraPDF, so this step remains important when evaluating whether outputs meet specific enterprise requirements.
+
+---
+
+## Exporting content to multiple formats
+
+The `bilanpdf-export` module provides functions that help applications output content from PDF documents in different formats.
+
+They can be used to build features such as text extraction, Markdown summaries, page image export, or converting text content to DOCX.
+
+### Text export
+
+Text can be extracted from a document and exported to an application-defined destination.
+
+This lets content be used in other operations such as text analysis, indexing, or preparing derived documents.
+
+### Markdown export
+
+The structure supports Markdown output, including summaries of supported annotations.
+
+Developers can use this in note-taking or personal knowledge management applications.
+
+### Exporting pages as images
+
+The library can render pages to images and output them in the format supported by the export API.
+
+This is useful for creating document previews or preparing images to display specific pages outside the main viewer.
+
+### Text to DOCX conversion
+
+The library provides local conversion to Word format.
+
+This conversion focuses on textual content and its organization into paragraphs, taking Arabic text and direction into account according to documented capabilities.
+
+The resulting document may differ from the original PDF's visual design, especially with complex layouts or pages containing many graphic elements.
+
+---
+
+## User privacy and on-device processing
+
+Privacy is one of the fundamental principles highlighted in BilanPDF documentation.
+
+Core library functions run on the device, including document display, text extraction, search and local file processing.
+
+This helps build applications that handle sensitive or personal documents within the device environment.
+
+### Data remains under application control
+
+When using the storage module, reading data is saved in a local database chosen by the application.
+
+This data may include reading progress, favorites, tags, notes and annotations.
+
+The host application's architecture determines how this data is managed, deleted and backed up.
+
+### Working offline
+
+Core functions can work without relying on a permanent internet connection.
+
+This is useful in environments with limited connectivity or when a developer wants to offer a reading and processing experience while on the move.
+
+Optional features may connect to external services, such as some timestamp (TSA) and validation data (OCSP/CRL) functions, when enabled by the application through replaceable providers.
+
+### Host application control
+
+The privacy policy explains that the library does not collect personal data on its own and does not upload PDF files to a server automatically.
+
+The application manages user access to files through appropriate Android mechanisms.
+
+This model helps build a clear experience where access to documents and reading data is part of the application's own design.
+
+---
+
+## A modular architecture of 15 modules
+
+One of BilanPDF SDK's most notable features is its modular architecture, which lets developers choose the components needed for each project.
+
+Developers can use one module or a set of modules according to the application's nature.
+
+| Module | Purpose |
 |---|---|
-| `bilanpdf-core` | دورة حياة المستندات وعقود المحركات والمصادر والبيانات الأساسية |
-| `bilanpdf-engine-pdfium` | تنفيذ محرك عرض الصفحات باستخدام PDFium |
-| `bilanpdf-viewer` | عارض صفحات PDF والتكبير والتفاعل والتحديد |
-| `bilanpdf-compose` | عارض Compose وحالته وتكامل دورة الحياة وواجهات الأدوات والتخزين وOCR والتوقيع والتصدير |
-| `bilanpdf-storage` | تخزين المستندات وبيانات القراءة وإدارة المكتبة والفهرس والنسخ الاحتياطي |
-| `bilanpdf-duplicates` | بصمات المحتوى والتعامل مع المستندات المكررة |
-| `bilanpdf-search` | استخراج النصوص وتطبيعها وفهرستها والبحث فيها |
-| `bilanpdf-annotations` | استيراد التعليقات وتصديرها |
-| `bilanpdf-tools` | أدوات تحرير الصفحات والنماذج والصور والملفات والحجب الآمن والجراحي |
-| `bilanpdf-signatures` | التوقيعات الرقمية PAdES/LTA ووظائف التحقق المرتبطة بها |
-| `bilanpdf-ocr` | التعرف الضوئي وإنشاء طبقات نصية للمستندات المصورة |
-| `bilanpdf-export` | تصدير النصوص والصور والتعليقات وDOCX |
-| `bilanpdf-native` | نواة Rust اختيارية عبر JNI (تطبيع النص + الحجب الجراحي) مع مسار Kotlin احتياطي |
-| `bilanpdf-java` | واجهات ملائمة للتكامل مع Java |
-| `bilanpdf-compat-androidpdfviewer` | طبقة توافق AndroidPdfViewer لتطبيقات Java/Kotlin ذات Android Views فقط |
+| `bilanpdf-core` | Document lifecycle, engine contracts, sources and core data |
+| `bilanpdf-engine-pdfium` | Page rendering engine implementation using PDFium |
+| `bilanpdf-viewer` | PDF page viewer, zoom, interaction and selection |
+| `bilanpdf-compose` | Jetpack Compose components for integrating the viewer and SDK operations |
+| `bilanpdf-storage` | Document storage, reading data and library management |
+| `bilanpdf-duplicates` | Content fingerprints and duplicate document handling |
+| `bilanpdf-search` | Text extraction, normalization, indexing and search |
+| `bilanpdf-annotations` | Annotation import and export |
+| `bilanpdf-tools` | Page, form, image and file editing tools, including redaction |
+| `bilanpdf-signatures` | Digital signatures and related verification functions |
+| `bilanpdf-ocr` | Optical recognition and text layer creation for scanned documents |
+| `bilanpdf-export` | Export of text, images, annotations and DOCX |
+| `bilanpdf-native` | Integration with the Rust text processing core |
+| `bilanpdf-java` | Java-friendly interfaces |
+| `bilanpdf-compat-androidpdfviewer` | Compatibility layer for the AndroidPdfViewer API (Java/Kotlin Android Views only) |
 
-### مرونة اختيار المكونات
+### Flexibility in choosing components
 
-إذا كان التطبيق يحتاج إلى عرض ملفات PDF فقط، يستطيع المطور التركيز على الوحدات المرتبطة بالفتح والرسم والعرض.
+If an application only needs to display PDF files, developers can focus on the modules related to opening, rendering and viewing.
 
-أما إذا كان يبني تطبيقاً متكاملاً لإدارة الوثائق، فيمكنه إضافة التخزين والبحث والتعليقات وأدوات التحرير.
+If they are building an integrated document management application, they can add storage, search, annotations and editing tools.
 
-وتصبح وحدات OCR والتوقيعات والتصدير خيارات يمكن إدراجها عندما تتطلبها تجربة المستخدم.
+OCR, signatures and export modules become options that can be included when the user experience requires them.
 
-يساعد هذا التنظيم على تقسيم مسؤوليات المشروع وتسهيل فهم العلاقات بين المكونات.
+This organization helps divide project responsibilities and clarify relationships between components.
 
-### توزيع المسؤوليات
+### Separation of responsibilities
 
-تحتفظ كل وحدة بمجال عمل واضح نسبياً.
+Each module keeps a relatively clear domain.
 
-يتعامل المحرك مع رسم الصفحات، ويتولى العارض تقديمها للمستخدم، بينما تتعامل وحدات البحث والتخزين والتحرير مع احتياجاتها الخاصة.
+The engine handles page rendering, the viewer presents pages to the user, while search, storage and editing modules handle their own needs.
 
-يساعد هذا التقسيم فرق التطوير على العمل على أجزاء محددة واختبارها وتطويرها بصورة منظمة.
-
----
-
-## دعم Kotlin وJava
-
-صُممت BilanPDF SDK ضمن منظومة Android باستخدام Kotlin، مع واجهات يمكن استخدامها من Java.
-
-تتيح البنية للمطورين إنشاء المستندات وفتحها وإدارتها عبر واجهات المشروع الأساسية.
-
-وتوفر وحدة `bilanpdf-java` واجهات ملائمة للغة Java في عدد من الوظائف التي تعتمد داخلياً على آليات Kotlin غير المتزامنة، ومنها `PdfToolsJava` و`SearchJava` و`PdfSignerJava` و`DocumentExporterJava` و`LibraryJava` و`ReadingJava` و`AnnotationsJava` و`JavaPdfViewListeners`.
-
-يساعد ذلك فرق Android التي تمتلك تطبيقات Java قائمة أو تعمل بمزيج من Java وKotlin.
-
-### واجهات ملائمة للتكامل
-
-تتضمن البنية واجهات للتعامل مع عمليات مثل البحث وأدوات التحرير والتصدير وبعض وظائف إدارة البيانات والتوقيع.
-
-تساعد الواجهات المخصصة على تقليل الحاجة إلى إنشاء طبقات تحويل خاصة داخل كل تطبيق.
-
-وتوضح وثائق المشروع ضرورة تشغيل العمليات الحاجزة خارج خيط الواجهة الرئيسية لتجنب التأثير في استجابة التطبيق.
+This division helps development teams work on specific parts, test them and evolve them in an organized way.
 
 ---
 
-## تكامل مع Jetpack Compose
+## Kotlin and Java support
 
-توفر وحدة `bilanpdf-compose` تغطية واسعة لاستخدام SDK داخل واجهات Jetpack Compose.
+BilanPDF SDK is designed within the Android ecosystem using Kotlin, with APIs usable from Java.
 
-يمكن استخدام `BilanPdfViewer` لعرض المستند داخل واجهة Compose، مع `BilanPdfViewerState` و`rememberBilanPdfViewerState` للتحكم في الصفحة الحالية وعدد الصفحات وأوامر العرض.
+The structure lets developers create, open and manage documents through the core project APIs.
 
-### تجربة تصريحية
+The `bilanpdf-java` module provides Java-friendly interfaces for a number of functions that internally rely on Kotlin asynchronous mechanisms, including `PdfToolsJava`, `SearchJava`, `PdfSignerJava`, `DocumentExporterJava`, `LibraryJava`, `ReadingJava`, `AnnotationsJava` and `JavaPdfViewListeners`.
 
-يمكن للمطور تحديد خيارات مثل وضع العرض والملاءمة والصفحتين والتصاق الصفحات والوضع الليلي ضمن إعدادات المكون.
+This helps Android teams with existing Java applications or mixed Java/Kotlin code.
 
-كما يمكن التعامل مع أحداث الرسم والروابط وتحديد النص والتعليقات وفق الواجهات المتاحة.
+### Integration-friendly interfaces
 
-### إدارة دورة حياة العرض
+The structure includes interfaces for operations such as search, editing tools, export and some data management and signing functions.
 
-يوفر `BilanPdfDocumentViewModel` و`BilanPdfDocumentHost` إدارة لدورة حياة المستند داخل Compose، مع حالات `Idle` و`Loading` و`Ready` و`Failed` و`Closed`، وتأجيل إغلاق المستند السابق حتى يخرج العارض القديم من التركيب، وإغلاق المستند عند التخلص من الـViewModel.
+Dedicated interfaces reduce the need to build custom conversion layers inside each application.
 
-### عمليات SDK من Compose
-
-يوفر `BilanPdfComposeKit` و`rememberBilanPdfComposeKit` واجهات جاهزة فوق وحدات SDK:
-
-- `BilanPdfComposeTools`: جميع أدوات PDF الـ25 والنماذج والحجب الآمن والجراحي.
-- `BilanPdfComposeStorage`: البحث والفهرسة والمكتبة وبيانات القراءة والنسخ الاحتياطي والاستعادة.
-- `BilanPdfComposeOcr` و`BilanPdfComposeSigning` و`BilanPdfComposeExport`: OCR والتوقيع والتصدير والاستيراد.
-- `BilanPdfOperationState` و`rememberBilanPdfOperationState`: تتبع حالة التشغيل والنتيجة والخطأ.
-
-تغطي وحدة Compose **13 اختبار جهاز** تشمل العارض والحالة ودورة حياة ViewModel/Host والأدوات والنماذج والحجب الآمن والبحث والمكتبة والقراءة والنسخ الاحتياطي وOCR والتوقيع والتصدير. الحجب الجراحي يمرَّر إلى `PdfTools` ويتطلب مكتبة Rust الأصلية، بينما يغطي اختبار Compose الحجب الآمن. كما أن `bilanpdf-duplicates` ليست ضمن الـKit لكنها متاحة للاستدعاء المباشر من Kotlin/Compose، ولا تُغلف `bilanpdf-compat-androidpdfviewer` لأن AndroidPdfViewer نفسها لا توفر واجهة Compose أصلية.
+Project documentation notes that blocking operations should run off the main UI thread to avoid affecting application responsiveness.
 
 ---
 
-## Flutter وتجربة تطوير مشتركة
+## Jetpack Compose integration
 
-يتضمن المشروع إضافة Flutter تحمل اسم `bilanpdf_flutter`.
+The `bilanpdf-compose` module provides broad coverage for using the SDK inside Jetpack Compose UIs.
 
-تتيح الإضافة دمج عارض BilanPDF داخل تطبيقات Flutter على Android، مع مجموعة من واجهات التحكم من Dart.
+`BilanPdfViewer` can display a document inside a Compose UI, with `BilanPdfViewerState` and `rememberBilanPdfViewerState` for controlling the current page, page count and display commands.
 
-يمكن للمطور فتح مستند، والانتقال بين الصفحات، والتحكم في مستوى التكبير وأوضاع العرض والتدوير، والاستماع إلى أحداث مثل تغيّر الصفحة وتحديد النص والنقر على الروابط.
+### Declarative experience
 
-### وظائف معالجة من Flutter
+Developers can specify options such as display mode, fit, two-page mode, page snapping and night mode in component settings.
 
-تغطي الإضافة على Android **25 من 25 أداة PDF**، إضافة إلى النماذج (قراءة وتعبئة وإنشاء)، والبحث، والتعليقات واستيرادها وتصديرها، والمكتبة المحلية (الوسوم والمجلدات والإحصاءات والنسخ الاحتياطي والاستعادة)، وبيانات القراءة (الإشارات والملاحظات والاقتباسات)، وOCR وإنشاء PDF قابل للبحث، والتوقيع الرقمي، وتصدير DOCX، والحجب الآمن والجراحي (`redact`).
+Rendering, link, text selection and annotation events can be handled according to available APIs.
 
-تساعد هذه التكاملات المطور على بناء واجهة Flutter مع الاستفادة من تنفيذ SDK على Android.
+### Managing view lifecycle
 
-### الاختبار والتحقق
+`BilanPdfDocumentViewModel` and `BilanPdfDocumentHost` provide document lifecycle management inside Compose, with `Idle`, `Loading`, `Ready`, `Failed` and `Closed` states, deferring closure of the previous document until the old viewer leaves composition, and closing the document when the ViewModel is cleared.
 
-يغطي المشروع الإضافة بـ **25 اختبار Dart**، إضافة إلى اختبار تكامل حقيقي على المحاكي يتحقق من العارض والبحث والنماذج والتعليقات والأدوات والعلامة المائية والحجب الآمن وDOCX وOCR وتعبئة النماذج والمكتبة والنسخ الاحتياطي وبيانات القراءة.
+### SDK operations from Compose
 
-الحجب الجراحي متاح في واجهة Flutter لكنه يتطلب مكتبة Rust الأصلية غير المضمّنة في APK المثال، لذلك يختبر التكامل الحجب الآمن فقط.
+`BilanPdfComposeKit` and `rememberBilanPdfComposeKit` provide ready-made APIs over SDK modules:
 
-### وضع iOS
+- `BilanPdfComposeTools`: all 25 PDF tools, forms, and secure and surgical redaction.
+- `BilanPdfComposeStorage`: search and indexing, library, reading data, backup and restore.
+- `BilanPdfComposeOcr`, `BilanPdfComposeSigning` and `BilanPdfComposeExport`: OCR, signing, export and import.
+- `BilanPdfOperationState` and `rememberBilanPdfOperationState`: track running state, result and error.
 
-يحتوي المشروع على تنفيذ أولي بلغة Swift يعتمد على PDFKit ضمن تكامل Flutter.
-
-تشير وثائق المشروع إلى أن هذا التنفيذ لم يُجمع أو يُختبر بعد على macOS باستخدام Xcode.
-
-تتضمن الإمكانات المكتوبة وظائف أساسية للعرض والتنقل وبعض أشكال التفاعل مع المستند، بينما تظل وظائف مثل الضغط والتوقيع والمكتبة المحلية غير منفذة في هذا المسار (`not_implemented`).
-
-لذلك يظل Android المنصة الأكثر نضجاً واختباراً في المشروع، ويحتاج مسار iOS إلى تحقق عملي قبل الاعتماد الإنتاجي عليه.
+The Compose module is covered by **13 instrumented tests** covering the viewer, state, ViewModel/Host lifecycle, tools, forms, secure redaction, search, library, reading, backup, OCR, signing and export. Surgical redaction is passed through to `PdfTools` and requires the native Rust library, while the Compose test covers secure redaction. `bilanpdf-duplicates` is not in the Kit but is callable directly from Kotlin/Compose, and `bilanpdf-compat-androidpdfviewer` is not wrapped because AndroidPdfViewer itself has no native Compose API.
 
 ---
 
-## طبقة توافق مع AndroidPdfViewer
+## Flutter and a shared development experience
 
-تتضمن BilanPDF وحدة مخصصة لمحاكاة واجهة AndroidPdfViewer المعروفة.
+The project includes a Flutter plugin called `bilanpdf_flutter`.
 
-تستهدف هذه الطبقة التطبيقات القديمة التي تستخدم واجهات مثل `PDFView` و`Configurator` والمستمعات المرتبطة بالمكتبة الأصلية، وتعيد توفير حزمة `com.github.barteksc.pdfviewer` فوق BilanPDF.
+The plugin integrates the BilanPDF viewer inside Flutter applications on Android, with a set of control APIs from Dart.
 
-يمكن أن تساعد هذه الطبقة في تقليل حجم التعديلات اللازمة عند تقييم الانتقال إلى BilanPDF داخل تطبيق Android قائم، مع إزالة تبعية AndroidPdfViewer الأصلية لتفادي تعارض الأصناف.
+Developers can open a document, navigate between pages, control zoom, display modes and rotation, and listen to events such as page changes, text selection and link clicks.
 
-لكن نطاق هذه الطبقة محدد بطبيعة AndroidPdfViewer نفسها: فهي تدعم Java/Kotlin مع Android Views فقط، ولا توفر API أصلياً لـ Jetpack Compose (طلب الدعم في Issue #1158 ما زال مفتوحاً) أو Flutter. لذلك لا تُغلف في `bilanpdf-compose`؛ تطبيقات Compose تستخدم `BilanPdfViewer` مباشرة، وتطبيقات Flutter تستخدم الإضافة. استخدام `PDFView` القديم داخل `AndroidView` ممكن تقنياً كجسر أثناء الترحيل، لكنه ليس API Compose رسمياً ولا يغطيه اختبار Compose.
+### Processing functions from Flutter
 
-يبقى التحقق من السلوك الفعلي للتطبيق واختبار الوظائف التي يعتمد عليها ضرورياً عند أي انتقال بين المكتبات. التفاصيل في [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md).
+On Android, the plugin covers **25 of 25 PDF tools**, plus forms (read, fill and create), search, annotations import/export, the local library (tags, folders, statistics, backup and restore), reading data (bookmarks, notes, quotes), OCR and searchable PDF creation, digital signing, DOCX export, and secure and surgical redaction (`redact`).
 
----
+These integrations help developers build a Flutter UI while leveraging the SDK implementation on Android.
 
-## نواة Rust الاختيارية
+### Testing and verification
 
-يحتوي المشروع على نواة مشتركة مكتوبة بلغة Rust.
+The project covers the plugin with **25 Dart tests**, plus a real integration test on the emulator verifying the viewer, search, forms, annotations, tools, watermark, secure redaction, DOCX, OCR, form filling, library, backup and reading data.
 
-تستهدف هذه النواة تنفيذ بعض عمليات معالجة النصوص، مثل التطبيع ووظائف مرتبطة باتجاه الكتابة وترتيب النصوص، إضافة إلى تنفيذ **الحجب الجراحي** عبر PDFium.
+Surgical redaction is available in the Flutter API but requires the native Rust library not bundled in the example APK, so the integration test covers secure redaction only.
 
-تتوفر آلية لربط النواة مع Android عبر JNI، مع وجود تنفيذ بديل بلغة Kotlin لمعالجة النصوص في البنية الموثقة.
+### iOS status
 
-### توحيد معالجة النصوص
+The project includes an initial Swift implementation based on PDFKit within the Flutter integration.
 
-يمكن للاستفادة من نواة مشتركة أن تساعد على الحفاظ على اتساق نتائج معالجة النصوص بين بيئات مختلفة.
+Project documentation indicates that this implementation has not yet been compiled or tested on macOS with Xcode.
 
-تكتسب هذه النقطة أهمية عندما يعتمد البحث والفهرسة على قواعد تطبيع ينبغي أن تكون متقاربة عبر المنصات.
+The written capabilities include basic viewing, navigation and some document interaction, while functions such as compression, signing and the local library remain unimplemented in this path (`not_implemented`).
 
-تصف وثائق المشروع اختبارات تكافؤ بين التنفيذين، إضافة إلى قياسات أداء لبعض عمليات النواة، مع **15 اختبار Rust** ناجحاً.
-
-تحتاج نتائج الأداء إلى قراءتها ضمن ظروف الاختبار الخاصة بها، لأن أثرها في التطبيق الكامل يعتمد على طبيعة المستندات وحجم البيانات والجهاز المستخدم.
+Android therefore remains the most mature and tested platform in the project, and the iOS path needs practical verification before production reliance.
 
 ---
 
-## Web وWASM
+## AndroidPdfViewer compatibility layer
 
-يمتد العمل في المشروع إلى تقنيات الويب عبر WebAssembly وJavaScript.
+BilanPDF includes a module dedicated to mirroring part of the well-known AndroidPdfViewer API.
 
-تصف وثائق الإصدار الحديث وجود نواة نصية مشتركة مترجمة إلى WASM، وغلاف JavaScript مع أنواع TypeScript، وتجربة عرض تعتمد على pdf.js، إضافة إلى وظائف OCR باستخدام tesseract.js وتخزين محلي عبر IndexedDB في نطاق العمل الموثق.
+This layer targets legacy applications using APIs such as `PDFView`, `Configurator` and listeners associated with the original library, and re-provides the `com.github.barteksc.pdfviewer` package over BilanPDF.
 
-تشير الوثائق إلى التحقق من بعض هذه المكونات في متصفح يعمل دون واجهة رسومية (headless Chrome).
+This layer can help reduce changes needed when evaluating migration to BilanPDF inside an existing Android application, while removing the original AndroidPdfViewer dependency to avoid class conflicts.
 
-### حدود الوضع الحالي
+However, the scope of this layer is defined by AndroidPdfViewer itself: it supports Java/Kotlin with Android Views only and does not provide a native Jetpack Compose API (the support request in Issue #1158 remains open) or Flutter. It is therefore not wrapped in `bilanpdf-compose`; Compose applications use `BilanPdfViewer` directly, and Flutter applications use the plugin. Using the old `PDFView` inside `AndroidView` is technically possible as a migration bridge, but it is not an official Compose API and is not covered by Compose tests.
 
-لا تزال حزمة SDK الكاملة للويب غير مكتملة وفق سجل المشروع.
-
-لا توجد حزمة npm منشورة موثقة ضمن الحالة التي راجعناها، كما لا يتوفر تكافؤ كامل مع وظائف Android ولا توقيع رقمي على الويب.
-
-يمثل عمل الويب أساساً لتطوير قدرات مشتركة وتوسيع نطاق المنصات مستقبلاً، مع ضرورة متابعة مصفوفة الدعم لمعرفة حالة كل وظيفة.
+Verifying actual application behavior and testing the functions it relies on remains necessary in any migration between libraries. Details are in [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md).
 
 ---
 
-## توافق Android وإدارة الموارد
+## Optional Rust core
 
-تستهدف المكتبة Android ابتداءً من API 23 وفق إعدادات المشروع الموثقة.
+The project contains a shared core written in Rust.
 
-تستخدم وحدات العرض والمعالجة موارد تختلف في طبيعتها بين ذاكرة الصور والمستندات المفتوحة وتدفقات الملفات والمكتبات الأصلية.
+This core implements some text processing operations, such as normalization and functions related to writing direction and text ordering, in addition to **surgical redaction** through PDFium.
 
-لهذا تركز وثائق المشروع على قواعد ملكية الموارد وإغلاقها.
+A mechanism connects the core to Android through JNI, with a Kotlin fallback implementation for text processing in the documented architecture.
 
-### دورة حياة المستند
+### Unifying text processing
 
-يكون المستدعي مسؤولاً عن إغلاق المستند عندما تنتهي الحاجة إليه في الواجهات التي تمنحه هذه الملكية.
+Using a shared core can help maintain consistent text processing results across different environments.
 
-ويملك العارض موارد العرض الخاصة به، ويمكن تحريرها عبر `release()`.
+This matters when search and indexing rely on normalization rules that should be similar across platforms.
 
-تساعد هذه القواعد على توضيح المسؤوليات عند دمج المكتبة في تطبيقات تتضمن شاشات متعددة أو عمليات خلفية.
+Project documentation describes parity tests between the two implementations, plus performance measurements for some core operations, with **15 passing Rust tests**.
 
-### التعامل مع الأخطاء
-
-توفر المكتبة أنواعاً من الأخطاء للتعامل مع حالات مثل إغلاق المستند أو طلب صفحة خارج النطاق أو استخدام مصدر غير مدعوم.
-
-يمكن للتطبيق الاستفادة من هذه الحالات لعرض رسائل مفهومة للمستخدم وتنظيم تدفق العمل.
-
-### التوافق مع صفحات الذاكرة 16 KB
-
-تولي الوثائق اهتماماً بتوافق المكتبات الأصلية مع أجهزة Android التي تستخدم صفحات ذاكرة بحجم 16 KB.
-
-تشمل إجراءات التحقق فحص مكونات المكتبات الأصلية وحزم التطبيق وتشغيل سيناريوهات عرض فعلية على بيئة مناسبة.
-
-تسجل وثائق المشروع نتائج ناجحة على محاكي يدعم صفحات الذاكرة بهذا الحجم، بما يشمل `libbilanpdf_text.so` وحزمة اختبار Android التي تضمّها.
-
-وتظل اختبارات أجهزة ARM64 الحقيقية وقياسات الأداء على العتاد الفعلي من الجوانب التي تحتاج إلى مزيد من التحقق بحسب مصفوفة الدعم.
+Performance results should be read within their test conditions, since their impact in the full application depends on document type, data size and the device used.
 
 ---
 
-## تجربة استخدام مناسبة لمجالات مختلفة
+## Web and WASM
 
-تسمح مجموعة وظائف BilanPDF ببناء منتجات تستهدف احتياجات متنوعة.
+Work in the project extends to web technologies through WebAssembly and JavaScript.
 
-### تطبيقات قراءة الكتب
+Recent release documentation describes a shared text core compiled to WASM, a JavaScript wrapper with TypeScript types, a viewing demo based on pdf.js, OCR using tesseract.js, and local storage via IndexedDB within the documented scope.
 
-يمكن لفريق تطوير بناء قارئ كتب يدعم التمرير العمودي أو العرض الأفقي، والتكبير، والوضع الليلي، والإشارات المرجعية، والتظليل.
+Documentation notes that some of these components were verified in a browser running without a graphical interface (headless Chrome).
 
-تساعد خصائص البحث العربي على الوصول إلى الكلمات والعبارات داخل الكتب.
+### Current limitations
 
-كما يمكن استخدام التخزين المحلي لحفظ تقدم القراءة والملاحظات.
+The complete Web SDK package remains incomplete according to the project record.
 
-### التطبيقات التعليمية
+No published npm package is documented in the reviewed state, and there is no full parity with Android functions or web digital signatures yet.
 
-يمكن للمنصات التعليمية استخدام العارض وأدوات التحديد والتعليقات لتقديم مذكرات وكتب دراسية تفاعلية.
-
-يستطيع التطبيق مساعدة الطالب على تمييز الفقرات المهمة وإضافة ملاحظات والبحث عن المصطلحات.
-
-ويمكن دمج OCR للتعامل مع بعض المواد التعليمية الممسوحة ضوئياً.
-
-### الأرشفة الرقمية
-
-تحتاج تطبيقات الأرشفة إلى تنظيم الوثائق واستخراج النصوص والبحث في المحتوى.
-
-يمكن الجمع بين التخزين والبصمات والفهرسة وOCR لبناء سير عمل يتعامل مع الملفات النصية والمصورة.
-
-وتساعد آليات التعرف على التكرار في تنظيم المستندات المتطابقة عندما توجد في مواقع متعددة.
-
-### تطبيقات الأعمال
-
-قد تحتاج تطبيقات الأعمال إلى قراءة النماذج وتعبئتها ودمج التقارير واستخراج صفحات معينة.
-
-توفر وحدات التحرير والعرض والتصدير أساساً لبناء هذه الوظائف ضمن واجهة تطبيق واحدة.
-
-ويمكن تقييم إمكانات التوقيع الرقمي عندما تتطلب طبيعة المستندات ذلك، مع مراعاة متطلبات التحقق والاعتماد الخاصة بالمؤسسة.
-
-### تطبيقات إدارة المعرفة
-
-يمكن لتطبيقات المعرفة الشخصية استخدام البحث والتعليقات والملاحظات والتصدير لبناء تجربة تجمع المستندات مع ما يكتبه المستخدم عنها.
-
-تساعد واجهات Markdown والنص على نقل بعض المحتويات إلى أدوات أخرى يدعمها التطبيق.
-
-### أدوات PDF المتخصصة
-
-يمكن بناء تطبيق يركز على عملية محددة، مثل دمج الملفات أو استخراج الصور أو ترتيب الصفحات أو تحويل المستندات إلى نسخ قابلة للبحث.
-
-توفر البنية المعيارية إمكانية استخدام الوحدات التي تخدم الوظيفة الأساسية للمنتج.
+Web work is a foundation for developing shared capabilities and expanding platform coverage in the future; consult the support matrix to see the status of each function.
 
 ---
 
-## الاختبارات ومصداقية حالة الدعم
+## Android compatibility and resource management
 
-يعتمد تقييم أي مكتبة PDF على فهم الوظائف المنفذة والبيئات التي اختُبرت عليها.
+The library targets Android from API 23 according to documented project settings.
 
-يوثق مشروع BilanPDF نتائج اختبارات JVM واختبارات Android التي تحتاج إلى جهاز أو محاكي، بالإضافة إلى اختبارات Rust وبعض عمليات التحقق الخاصة بالمنصات الأخرى.
+Viewing and processing modules use resources that vary between image memory, open documents, file streams and native libraries.
 
-تشمل مجالات الاختبار الموثقة جوانب مثل فتح المستندات ورسم الصفحات، وإدارة دورة الحياة، وترحيل قواعد البيانات، والبحث، وعمليات التحرير، والتعرف الضوئي، والواجهات المختلفة.
+Project documentation therefore focuses on resource ownership and closing rules.
 
-تذكر مصفوفة الدعم التي تمت مراجعتها **96 اختبار JVM و136 اختبار جهاز و15 اختبار Rust و25 اختبار Dart**، إضافة إلى اختبار تكامل Flutter على الجهاز، وجميعها ناجحة في آخر تشغيل موثق.
+### Document lifecycle
 
-تعكس هذه الأرقام حالة موثقة في المشروع بتاريخها، وقد تتغير مع تحديث الوحدات والاختبارات.
+The caller is responsible for closing the document when it is no longer needed in APIs that grant that ownership.
 
-### التحقق من المنصات
+The viewer owns its own display resources, which can be released via `release()`.
 
-توضح الوثائق أن Android هو المسار الأكثر اختباراً.
+These rules help clarify responsibilities when integrating the library into applications with multiple screens or background operations.
 
-أما iOS فيحتاج إلى بناء وتشغيل على macOS وXcode، بينما توجد للويب مكونات جرى التحقق منها ضمن نطاق محدود مع استمرار العمل على استكمال الحزمة.
+### Error handling
 
-كما تشير الوثائق إلى أهمية اختبار الأجهزة الحقيقية، خصوصاً أجهزة ARM64، وتقييم الذاكرة والأداء باستخدام مستندات واقعية.
+The library provides error types for cases such as a closed document, a request for a page out of range, or use of an unsupported source.
 
-هذا الوضوح يساعد فرق التطوير على تحديد ما تحتاج إلى اختباره قبل اعتماد المكتبة في منتجها.
+Applications can use these cases to show understandable messages to users and organize their workflow.
 
----
+### 16 KB page compatibility
 
-## مشروع مفتوح المصدر بترخيص Apache 2.0
+Documentation pays attention to native library compatibility with Android devices using 16 KB memory pages.
 
-تُقدم BilanPDF SDK بترخيص Apache License 2.0.
+Verification steps include checking native library components and app packages, and running actual viewing scenarios on a suitable environment.
 
-يسمح الترخيص باستخدام المشروع وتعديله وتوزيعه وفق شروطه، مما يجعله متاحاً للاستخدام في مشاريع مفتوحة المصدر ومشاريع تجارية.
+Project documentation records successful results on an emulator supporting this page size, including `libbilanpdf_text.so` and the Android test package containing it.
 
-يحتاج المطور إلى مراعاة إشعارات الترخيص ومتطلبات المكونات الخارجية التي يستخدمها المشروع.
-
-تحتوي المستودعات والوثائق على ملفات ترخيص وإشعارات للمكونات ذات الصلة.
-
-### مجتمع قابل للمساهمة
-
-يرحب المشروع بالمساهمات التي تشمل إصلاح الأخطاء وتطوير الوظائف وتحسين الوثائق وإضافة أمثلة وتقديم نتائج اختبار على أجهزة ومنصات مختلفة.
-
-تكتسب تقارير الأجهزة الحقيقية أهمية خاصة في الجوانب التي لم تُتحقق بعد بصورة كافية.
-
-وتوضح إرشادات المساهمة متطلبات الاختبارات وتحديث سجل التغييرات وتوثيق الواجهات العامة.
-
-### قابلية فهم التنفيذ
-
-يتيح المصدر المفتوح لفرق التطوير قراءة التنفيذ وفهم طريقة معالجة المستندات ومتابعة تطور الواجهات.
-
-يمكن للفريق تقييم مدى ملاءمة القرارات التقنية لاحتياجاته، وبناء تكاملاته وفق بنية المشروع.
+Real ARM64 device tests and performance measurements on physical hardware remain aspects requiring further verification according to the support matrix.
 
 ---
 
-## تجربة دمج مصممة للمطورين
+## A usage experience suited to different fields
 
-تتوفر وحدات Android وفق بنية نشر تعتمد على Maven ومعرّفات ضمن نطاق `io.github.bilandesign`.
+BilanPDF's feature set lets developers build products for a variety of needs.
 
-يمكن للمطور إضافة الوحدات التي يحتاجها إلى مشروع Gradle، ثم استخدام واجهاتها من Kotlin أو Java أو Compose بحسب نوع التطبيق.
+### Book reading applications
 
-الإصدار `0.1.0` منشور على Maven Central، والإصدار `0.2.0` (15 وحدة) جاهز محتوىً وينتظر إكمال النشر.
+A development team can build a book reader supporting vertical scrolling or horizontal display, zoom, night mode, bookmarks and highlighting.
 
-توفر وثائق المشروع أمثلة على فتح المستندات وإنشاء العارض والتحكم فيه وإدارة الموارد.
+Arabic search features help reach words and phrases inside books.
 
-كما توجد أمثلة Flutter وواجهات مكتوبة لمنصات أخرى بحالة دعم موثقة لكل منها.
+Local storage can save reading progress and notes.
 
-### البدء بمشروع بسيط
+### Educational applications
 
-يمكن أن يبدأ المنتج بفتح مستند PDF من مصدر يحدده التطبيق وعرضه داخل شاشة Android.
+Educational platforms can use the viewer, selection tools and annotations to present interactive study notes and textbooks.
 
-بعد ذلك يستطيع الفريق إضافة التحكم في التنقل والتكبير وأوضاع العرض.
+The application can help students mark important paragraphs, add notes and search for terms.
 
-وعندما تتطور المتطلبات، يمكن إدخال البحث والتعليقات والتخزين المحلي تدريجياً.
+OCR can be integrated to handle some scanned educational materials.
 
-### التوسع إلى منتج متكامل
+### Digital archiving
 
-قد تتحول شاشة عرض بسيطة إلى قارئ يضم مكتبة مستندات وصفحات بحث وإشارات مرجعية وملاحظات.
+Archiving applications need document organization, text extraction and content search.
 
-ويمكن أن يتوسع المنتج ليشمل OCR وتحرير الملفات وإدارة النماذج والتصدير.
+Storage, fingerprints, indexing and OCR can be combined to build a workflow handling both text and image files.
 
-تساعد البنية المعيارية على تنظيم هذا التوسع بحيث تبقى مسؤوليات كل جزء واضحة.
+Duplicate detection mechanisms help organize identical documents when they exist in multiple locations.
 
----
+### Business applications
 
-## ما الذي يجعل BilanPDF مناسبة للمشاريع العربية؟
+Business applications may need to read and fill forms, merge reports and extract specific pages.
 
-تتجلى أهمية BilanPDF للمشاريع العربية في اجتماع عدة قدرات ضمن بنية واحدة.
+Editing, viewing and export modules provide a foundation for building these functions within a single application UI.
 
-تبدأ القيمة من عرض المستندات، وتمتد إلى تطبيع النص العربي عند البحث، والتعامل مع OCR العربي، وإدارة اتجاه الكتابة في الجوانب المدعومة، وتوفير مخرجات نصية يمكن استخدامها في التصدير.
+Digital signature capabilities can be evaluated when document nature requires them, taking into account the organization's validation and accreditation requirements.
 
-تتيح هذه القدرات للمطور العربي بناء تجربة تستوعب خصائص النصوص التي يتعامل معها جمهوره يومياً.
+### Knowledge management applications
 
-فعندما يبحث الطالب عن كلمة في كتاب عربي، تصبح معالجة التشكيل وأشكال الحروف ذات أثر مباشر في جودة النتائج.
+Personal knowledge applications can use search, annotations, notes and export to build an experience that combines documents with what the user writes about them.
 
-وعندما يحول المستخدم مستنداً مصوراً إلى نص، تصبح جودة دعم العربية في OCR عاملاً مؤثراً في قابلية الاستفادة من المحتوى.
+Markdown and text interfaces help move some content into other tools the application supports.
 
-وعندما يحفظ المستخدم ملاحظاته ويعود إلى الكتاب لاحقاً، تصبح إدارة بيانات القراءة جزءاً من التجربة المتكاملة.
+### Specialized PDF tools
 
-تعمل هذه القدرات معاً لتوفير أساس مناسب لتطبيقات عربية ومتعددة اللغات.
+An application can focus on a specific operation, such as merging files, extracting images, arranging pages, or converting documents into searchable versions.
 
----
-
-## حدود يجب معرفتها عند تقييم المكتبة
-
-تقدم BilanPDF مجموعة واسعة من الوظائف، إلا أن تقييمها لأي مشروع إنتاجي يتطلب فهم حالة الدعم الفعلية.
-
-Android هو المنصة الرئيسية التي توثق فيها الاختبارات بصورة أوسع.
-
-يحتاج تنفيذ iOS إلى التحقق بالبناء والتشغيل، بينما لا يزال مسار الويب جزئياً.
-
-تحتاج بعض وظائف التوقيع طويل الأمد (LTV) والحجب الجراحي إلى تحقق خارجي إضافي، كما أن الحجب الجراحي يتطلب مكتبة Rust الأصلية ولا يمسح البيانات الوصفية أو قيم النماذج أو المرفقات.
-
-تحويل DOCX يركز على النص ولا يضمن استعادة التخطيط البصري الأصلي للمستند.
-
-تعتمد جودة OCR على جودة الصور والمستندات المستخدمة.
-
-في Compose لا تُغلف `bilanpdf-duplicates` ضمن الـKit لكنها متاحة للاستدعاء المباشر، ولا تُغلف `bilanpdf-compat-androidpdfviewer` لأن AndroidPdfViewer تدعم Java/Kotlin وAndroid Views فقط.
-
-وتبقى اختبارات الأداء والذاكرة على أجهزة حقيقية مهمة، خصوصاً في التطبيقات التي تتعامل مع ملفات كبيرة أو استخدام مكثف للعارض.
-
-تسمح معرفة هذه الحدود بوضع خطة اختبار واقعية تتناسب مع طبيعة المنتج ومتطلبات جمهوره.
+The modular architecture allows using only the modules that serve the product's core function.
 
 ---
 
-## BilanPDF SDK في سياق أوسع
+## Tests and credibility of support status
 
-يمكن النظر إلى BilanPDF SDK باعتبارها منصة لبناء تجارب المستندات داخل تطبيقات Android، مع واجهات متعددة للمطورين ومسارات توسع نحو منصات إضافية.
+Evaluating any PDF library depends on understanding implemented functions and the environments in which they were tested.
 
-تجمع المكتبة بين العرض والبحث والتخزين والتعرف الضوئي والتحرير والتصدير وبيانات القراءة ضمن تصميم يسمح بتجميع الوظائف بحسب الحاجة.
+The BilanPDF project documents JVM test results and Android tests that require a device or emulator, in addition to Rust tests and some verification for other platforms.
 
-وتمنح اللغة العربية مكانة واضحة في تصميم معالجة النصوص والبحث والتعرف الضوئي.
+Documented test areas include opening documents and rendering pages, lifecycle management, database migrations, search, editing operations, OCR, and the different APIs.
 
-تستفيد المكتبة من PDFium في رسم الصفحات، وPDFBox-Android في جوانب معالجة المستندات واستخراج النصوص، وTesseract في التعرف الضوئي، وRoom في تخزين البيانات المحلية، إضافة إلى نواة Rust الاختيارية لمعالجة النصوص والحجب الجراحي.
+The reviewed support matrix lists **96 JVM tests, 136 device tests, 15 Rust tests and 25 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
 
-تُنسق هذه المكونات ضمن وحدات يستطيع المطور استخدامها لبناء وظائف مختلفة، مع الاستفادة من واجهات Kotlin وJava وCompose وFlutter على Android.
+These numbers reflect a documented project state at a point in time and may change as modules and tests are updated.
+
+### Platform verification
+
+Documentation makes clear that Android is the most tested path.
+
+iOS needs building and running on macOS with Xcode, while Web has components verified within a limited scope with ongoing work to complete the package.
+
+Documentation also notes the importance of real device testing, especially ARM64 devices, and evaluating memory and performance with realistic documents.
+
+This clarity helps development teams determine what they need to test before adopting the library in their product.
 
 ---
 
-## الخلاصة
+## An open-source project under Apache 2.0
 
-**BilanPDF SDK** منظومة مفتوحة المصدر توفر أساساً متكاملاً لبناء تطبيقات PDF، مع تركيز خاص على اللغة العربية والمعالجة المحلية ومرونة التكامل.
+BilanPDF SDK is offered under the Apache License 2.0.
 
-تتيح للمطور عرض المستندات وإدارة تجربة القراءة والبحث في النصوص والتعامل مع الصفحات والنماذج والصور وإضافة التعليقات واستخدام التعرف الضوئي وتصدير المحتوى.
+The license permits using, modifying and distributing the project under its terms, making it available for open-source and commercial projects.
 
-كما تقدم بنية لتخزين بيانات القراءة وإدارة المكتبات المحلية والتعامل مع المحتوى المكرر، إلى جانب وظائف للتوقيعات الرقمية تخضع حدودها وحالة اختبارها لما توضحه وثائق المشروع.
+Developers need to observe license notices and requirements of third-party components used by the project.
 
-يمنح التنظيم المعياري للمكتبة فرق التطوير حرية اختيار القدرات اللازمة لكل منتج، ثم توسيعها مع تطور احتياجات المستخدمين.
+Repositories and documentation contain license and notice files for relevant components.
 
-سواء كان الهدف بناء قارئ كتب عربية، أو تطبيق تعليمي، أو أداة لإدارة الوثائق، أو مجموعة أدوات لمعالجة PDF، توفر BilanPDF SDK مجموعة من المكونات التي يمكن توظيفها ضمن بنية واحدة.
+### A community open to contributions
 
-**BilanPDF SDK من BilanDesgin**
+The project welcomes contributions including bug fixes, feature development, documentation improvements, examples, and test results on different devices and platforms.
 
-مكتبة PDF مفتوحة المصدر، عربية التوجه، متعددة القدرات، مصممة لمنح المطورين أساساً مرناً لبناء تجارب قراءة ومعالجة مستندات متكاملة على Android، مع استمرار تطوير إمكاناتها عبر المنصات.
+Real-device reports are especially valuable in areas that have not yet been sufficiently verified.
+
+Contribution guidelines explain testing requirements, updating the changelog and documenting public APIs.
+
+### Understanding the implementation
+
+Open source lets development teams read the implementation, understand how documents are processed and follow API evolution.
+
+Teams can evaluate how well technical decisions fit their needs and build integrations according to the project's architecture.
+
+---
+
+## A developer-friendly integration experience
+
+Android modules are published through Maven with coordinates under the `io.github.bilandesign` namespace.
+
+Developers can add the modules they need to a Gradle project, then use their APIs from Kotlin, Java or Compose according to the application type.
+
+Release `0.1.0` is published on Maven Central, and release `0.2.0` (15 modules) is content-ready and awaiting publication completion.
+
+Project documentation provides examples for opening documents, creating and controlling the viewer, and managing resources.
+
+There are also Flutter examples and APIs written for other platforms with documented support status for each.
+
+### Starting with a simple project
+
+A product can start by opening a PDF document from an application-defined source and displaying it in an Android screen.
+
+The team can then add navigation, zoom and display mode controls.
+
+As requirements grow, search, annotations and local storage can be introduced gradually.
+
+### Expanding into an integrated product
+
+A simple viewer screen can become a reader with a document library, search pages, bookmarks and notes.
+
+The product can expand to include OCR, file editing, form management and export.
+
+The modular architecture helps organize this expansion so the responsibilities of each part remain clear.
+
+---
+
+## What makes BilanPDF suitable for Arabic projects?
+
+BilanPDF's importance for Arabic projects comes from bringing several capabilities together in one architecture.
+
+Value starts with document display, extends to Arabic text normalization for search, handling Arabic OCR, managing writing direction in supported aspects, and providing text outputs usable in export.
+
+These capabilities help Arabic developers build an experience that accommodates the text characteristics their audience deals with daily.
+
+When a student searches for a word in an Arabic book, diacritics and letter-form handling directly affect result quality.
+
+When a user converts a scanned document into text, the quality of Arabic OCR support becomes a factor in how usable the content is.
+
+When a user saves notes and returns to the book later, reading data management becomes part of the integrated experience.
+
+Together these capabilities provide a suitable foundation for Arabic and multilingual applications.
+
+---
+
+## Limits to know when evaluating the library
+
+BilanPDF offers a wide range of functions, but evaluating it for a production project requires understanding the actual support status.
+
+Android is the primary platform where tests are most extensively documented.
+
+The iOS implementation needs build and runtime verification, while the Web path remains partial.
+
+Some long-term signature functions (LTV) and surgical redaction need additional external validation, and surgical redaction requires the native Rust library and does not scrub metadata, form values or attachments.
+
+DOCX conversion focuses on text and does not guarantee restoring the original visual layout of the document.
+
+OCR quality depends on the quality of images and documents used.
+
+In Compose, `bilanpdf-duplicates` is not wrapped in the Kit but is callable directly, and `bilanpdf-compat-androidpdfviewer` is not wrapped because AndroidPdfViewer supports Java/Kotlin and Android Views only.
+
+Performance and memory testing on real devices remains important, especially in applications that handle large files or use the viewer intensively.
+
+Knowing these limits makes it possible to set a realistic testing plan suited to the product and its audience requirements.
+
+---
+
+## BilanPDF SDK in a broader context
+
+BilanPDF SDK can be viewed as a platform for building document experiences inside Android applications, with multiple developer APIs and expansion paths toward additional platforms.
+
+The library combines viewing, search, storage, OCR, editing, export and reading data in a design that lets functions be combined as needed.
+
+Arabic has a clear place in the design of text processing, search and OCR.
+
+The library uses PDFium for page rendering, PDFBox-Android for aspects of document processing and text extraction, Tesseract for OCR, Room for local data storage, and an optional Rust core for text processing and surgical redaction.
+
+These components are organized into modules developers can use to build different functions, leveraging Kotlin, Java, Compose and Flutter APIs on Android.
+
+---
+
+## Conclusion
+
+**BilanPDF SDK** is an open-source ecosystem providing an integrated foundation for building PDF applications, with special focus on Arabic, local processing and integration flexibility.
+
+It lets developers display documents, manage the reading experience, search text, handle pages, forms and images, add annotations, use OCR and export content.
+
+It also provides a structure for storing reading data, managing local libraries and handling duplicate content, alongside digital signature functions whose limits and test status are described in project documentation.
+
+The library's modular organization gives development teams freedom to choose the capabilities each product needs, then expand them as user needs evolve.
+
+Whether the goal is an Arabic book reader, an educational application, a document management tool, or a PDF processing toolkit, BilanPDF SDK offers a set of components that can be used within one architecture.
+
+**BilanPDF SDK from BilanDesgin**
+
+An open-source, Arabic-first, multi-capability PDF library designed to give developers a flexible foundation for building integrated reading and document processing experiences on Android, with ongoing development of its capabilities across platforms.
 
 ## Supported platforms
 
@@ -1016,6 +1020,8 @@ platforms or devices.
 | `bilanpdf-native` | Optional Rust text core and surgical redaction over JNI (with a Kotlin fallback) |
 | `bilanpdf-java` | Blocking Java-friendly facades |
 | `bilanpdf-compat-androidpdfviewer` | Drop-in `com.github.barteksc.pdfviewer` API over BilanPDF (Java/Kotlin Android Views only; not Compose/Flutter) |
+
+<a id="requirements"></a>
 
 ## Requirements
 
@@ -1070,7 +1076,7 @@ Rust core (optional):
 
 ```powershell
  cd native\bilanpdf-text
-cargo test
+ cargo test
 ```
 
 See [TESTING.md](TESTING.md) for the full matrix and expected results.
@@ -1101,7 +1107,7 @@ See [SUPPORT.md](SUPPORT.md). For security reports use
 [SECURITY.md](SECURITY.md), not a public issue.
 
 ## License
- 
+
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 Third-party components keep their own licenses; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
