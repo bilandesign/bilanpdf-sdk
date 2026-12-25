@@ -1,0 +1,222 @@
+# اختيار التبعية والوحدات — BilanPDF SDK
+
+**آخر تحديث:** 25 ديسمبر 2026
+**الإصدار:** `0.2.0`
+
+تشرح هذه الوثيقة أي اعتماد (dependency) تضيفه إلى مشروعك حسب نوع التطبيق،
+وما تفعله كل وحدة، وما تجلبه الوحدات تلقائياً. راجع
+[`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md) لنطاق توافق
+AndroidPdfViewer، و[`API_GUIDE.md`](API_GUIDE.md) للأمثلة التفصيلية.
+
+كل الوحدات منشورة على Maven Central بالصيغة:
+
+```text
+io.github.bilandesign:<module>:0.2.0
+```
+
+---
+
+## 1. اختر التبعيات حسب نوع التطبيق
+
+| نوع التطبيق | أضف هذه التبعيات | ملاحظات |
+|---|---|---|
+| تطبيق Android Views بـ Kotlin/Java يستخدم واجهات BilanPDF | `bilanpdf-viewer:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-viewer` لا يجلب محرك PDFium تلقائياً؛ أضف `bilanpdf-engine-pdfium` معه. `bilanpdf-core` يأتي تلقائياً مع `bilanpdf-viewer`. أضف باقي الوحدات (بحث، أدوات، ...) عند الحاجة فقط |
+| تطبيق Jetpack Compose | `bilanpdf-compose:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-compose` يجلب `core` و`viewer` و`tools` و`search` و`storage` و`ocr` و`signatures` و`export` و`annotations` تلقائياً، لكنه **لا يجلب** `bilanpdf-engine-pdfium` |
+| تطبيق Java يستخدم الواجهات الحاجزة | `bilanpdf-java:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-java` لا يجلب محرك PDFium؛ أضفه معه |
+| تطبيق Android Views قديم تريد استبدال AndroidPdfViewer فيه | `bilanpdf-compat-androidpdfviewer:0.2.0` فقط | أزل تبعية AndroidPdfViewer الأصلية بالكامل. تدعم الطبقة مجموعة فرعية من الواجهة فقط وتشترط `compileSdk 37.1` و`minSdk 23`. ليست لتطبيقات Compose أو Flutter |
+| تطبيق Flutter | إضافة [flutter/bilanpdf_flutter](../flutter/bilanpdf_flutter) | ليست اعتماد Maven |
+
+### تحذيرات مهمة
+
+- **`bilanpdf-viewer` ليست بديلة عن `bilanpdf-compat-androidpdfviewer`:**
+  الأولى توفر واجهة BilanPDF الحديثة (`BilanPdfPageView`)، والثانية توفر واجهة
+  AndroidPdfViewer القديمة (`com.github.barteksc.pdfviewer.PDFView`).
+- **لا تجمع `bilanpdf-compat-androidpdfviewer` مع AndroidPdfViewer الأصلية**
+  (`io.github.oothp:android-pdf-viewer` أو `com.github.barteksc:AndroidPdfViewer`)
+  لأن الاثنتين تعرّفان الحزمة `com.github.barteksc.pdfviewer` نفسها، مما يسبب
+  تعارض أصناف (duplicate classes).
+- **`bilanpdf-engine-pdfium` مطلوب صراحةً** مع `bilanpdf-viewer` و`bilanpdf-compose`
+  و`bilanpdf-java` عند فتح المستندات وعرضها.
+
+---
+
+## 2. المتطلبات لجميع وحدات Android
+
+- `minSdk 23` (Android 6.0 أو أحدث)
+- `compileSdk 37.1` (الـAAR يعلن `minCompileSdk 37` و`minCompileMinorSdk 1`)
+- JDK 17 أو أحدث
+- `kotlin-stdlib:2.2.0`؛ أي تطبيق يترجم Kotlin يجب أن يستخدم Kotlin 2.2 أو أحدث
+- مستودع `mavenCentral()` في إعداد Gradle
+
+---
+
+## 3. أمثلة التثبيت والاستخدام
+
+### 3.1 تطبيق Android Views بـ Kotlin/Java (واجهة BilanPDF)
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-viewer:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+}
+```
+
+```kotlin
+val engine = PdfiumEngine(context)
+val document = BilanPDF.open(engine, DocumentSource.ContentUri(uri))
+
+val view = BilanPdfPageView(context).apply {
+    setDocument(document)
+    setDisplayMode(PageDisplayMode.VERTICAL)
+    setFitMode(PageFitMode.WIDTH)
+}
+
+// عند الانتهاء:
+view.release()
+document.close()
+```
+
+مثال Java مطابق في [`examples/java/OpenDocument.java`](../examples/java/OpenDocument.java)،
+ومثال Kotlin في [`examples/kotlin/OpenDocument.kt`](../examples/kotlin/OpenDocument.kt).
+
+### 3.2 Jetpack Compose
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-compose:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+}
+```
+
+```kotlin
+@Composable
+fun PdfScreen(uri: Uri) {
+    val context = LocalContext.current
+    val engine = remember { PdfiumEngine(context) }
+    val document = rememberBilanPdfDocument(
+        engine = engine,
+        source = DocumentSource.ContentUri(uri),
+        onError = { /* اعرض خطأ */ }
+    )
+    val state = rememberBilanPdfViewerState()
+
+    document?.let { pdf ->
+        BilanPdfViewer(
+            document = pdf,
+            modifier = Modifier.fillMaxSize(),
+            state = state
+        )
+    }
+}
+```
+
+المثال الكامل في [`examples/compose/ComposeViewer.kt`](../examples/compose/ComposeViewer.kt).
+
+### 3.3 Java بالواجهات الحاجزة
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-java:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+}
+```
+
+تتوفر الواجهات مثل `PdfToolsJava` و`SearchJava` و`PdfSignerJava`
+و`DocumentExporterJava` و`LibraryJava` و`ReadingJava` و`AnnotationsJava`
+و`JavaPdfViewListeners`. راجع قسم Java في [`API_GUIDE.md`](API_GUIDE.md).
+
+### 3.4 استبدال AndroidPdfViewer في تطبيق Android Views قائم
+
+احذف أولاً التبعية القديمة بالكامل من `build.gradle`/`libs.versions.toml`، ثم أضف:
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
+}
+```
+
+تتطلب الحزمة `compileSdk 37.1` و`minSdk 23` ومنفذة عبر
+`bilanpdf-compat-androidpdfviewer` التي تجلب `bilanpdf-core` و`bilanpdf-viewer`
+و`bilanpdf-engine-pdfium` و`pdfium-android` تلقائياً.
+
+```java
+PDFView pdfView = findViewById(R.id.pdfView);
+pdfView.fromAsset("book.pdf")
+    .defaultPage(0)
+    .nightMode(false)
+    .swipeHorizontal(false)
+    .onPageChange(this)
+    .onLoad(this)
+    .load();
+
+// لاحقاً:
+pdfView.jumpTo(page, true);
+pdfView.recycle();
+```
+
+**مهم:** هذه الطبقة تنفذ حالياً مجموعة فرعية فقط من واجهة AndroidPdfViewer.
+بعض الدوال مثل `fromStream` و`fromSource` و`pages(int...)` و`password` و
+`pageFitPolicy` و`scrollHandle` و`onError(OnErrorListener)` و`onPageError` و
+`onDraw` ومعظم أدوات التكبير/التمرير غير منفذة بعد، لذلك لا يعمل كل تطبيق
+بمجرد تغيير التبعية. راجع القائمة الكاملة والنطاق بدقة في
+[`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
+
+### 3.5 الوحدات الاختيارية
+
+أضف ما تحتاجه فقط، بنفس الإصدار `0.2.0`:
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-search:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-tools:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-signatures:0.2.0")
+}
+```
+
+---
+
+## 4. جدول جميع الوحدات
+
+| الوحدة | الإحداثيات عند `0.2.0` | الغرض | متى تضيفها؟ | تجلب تلقائياً |
+|---|---|---|---|---|
+| `bilanpdf-core` | `io.github.bilandesign:bilanpdf-core:0.2.0` | دورة حياة المستند، عقد المحرك، المصادر، البيانات الوصفية، الأخطاء | عند العمل المباشر مع `BilanPDF` و`BilanPdfDocument` | `kotlin-stdlib` |
+| `bilanpdf-engine-pdfium` | `io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0` | محرك الرسم PDFium (Android) | مع `viewer` أو `compose` أو `java` عند فتح المستندات وعرضها | `bilanpdf-core` |
+| `bilanpdf-viewer` | `io.github.bilandesign:bilanpdf-viewer:0.2.0` | `BilanPdfPageView`: عارض صفحات BilanPDF مع التحديد والعلامات والروابط والأجزاء (Tiles) | تطبيقات Android Views التي تستخدم واجهة BilanPDF | `bilanpdf-core` و`recyclerview` |
+| `bilanpdf-compose` | `io.github.bilandesign:bilanpdf-compose:0.2.0` | `BilanPdfViewer` + ViewModel/Host + Kit والأدوات/التخزين/OCR/التوقيع/التصدير | تطبيقات Jetpack Compose | `core`، `viewer`، `tools`، `search`، `storage`، `ocr`، `signatures`، `export`، `annotations` |
+| `bilanpdf-storage` | `io.github.bilandesign:bilanpdf-storage:0.2.0` | Room + SAF + بيانات القراءة + النسخ الاحتياطي | حفظ المكتبة وبيانات القراءة محلياً | `room-runtime` |
+| `bilanpdf-duplicates` | `io.github.bilandesign:bilanpdf-duplicates:0.2.0` | بصمات SHA-256 وتجميع المستندات المتطابقة | كشف المكرر ودمجه | `bilanpdf-storage` |
+| `bilanpdf-search` | `io.github.bilandesign:bilanpdf-search:0.2.0` | استخراج النص والتطبيع وبحث FTS5 وترتيب BM25 | البحث داخل المستندات | `bilanpdf-storage` |
+| `bilanpdf-annotations` | `io.github.bilandesign:bilanpdf-annotations:0.2.0` | تصدير/استيراد التعليقات إلى PDF | حفظ التعليقات داخل المستند | `bilanpdf-storage` |
+| `bilanpdf-tools` | `io.github.bilandesign:bilanpdf-tools:0.2.0` | 25 عملية تحرير PDF (دمج، تقسيم، نماذج، ضغط، حجب، ...) | تحرير المستندات | — (يعتمد داخلياً على `core` و`native` وPDFium وPDFBox) |
+| `bilanpdf-signatures` | `io.github.bilandesign:bilanpdf-signatures:0.2.0` | توقيعات PAdES/LTA والتحقق والطوابع الزمنية وDSS/VRI | توقيع المستندات والتحقق منها | — (يعتمد داخلياً على `core` وPDFBox وBouncyCastle) |
+| `bilanpdf-ocr` | `io.github.bilandesign:bilanpdf-ocr:0.2.0` | OCR اختياري بـ Tesseract وإنشاء PDF قابل للبحث | التعرف على النصوص في الصفحات الممسوحة | `tesseract4android` |
+| `bilanpdf-export` | `io.github.bilandesign:bilanpdf-export:0.2.0` | تصدير النص/Markdown/صور الصفحات/التعليقات/DOCX | تصدير محتوى المستند | `bilanpdf-core` |
+| `bilanpdf-native` | `io.github.bilandesign:bilanpdf-native:0.2.0` | نواة Rust الاختيارية عبر JNI (تطبيع النص + الحجب الجراحي) | عند استخدام النواة الأصلية مباشرة (يجلبها `tools` تلقائياً) | — |
+| `bilanpdf-java` | `io.github.bilandesign:bilanpdf-java:0.2.0` | واجهات Java حاجزة ملائمة | مشاريع Java التي تريد استدعاءات متزامنة مبسطة | `core`، `tools`، `signatures`، `export`، `annotations`، `storage`، `viewer` |
+| `bilanpdf-compat-androidpdfviewer` | `io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0` | إعادة توفير حزمة `com.github.barteksc.pdfviewer` لمجموعة فرعية من واجهة AndroidPdfViewer | فقط عند استبدال AndroidPdfViewer في تطبيق Views قائم | `core`، `viewer`، `engine-pdfium`، `pdfium-android` |
+
+---
+
+## 5. استكشاف الأخطاء الشائعة
+
+| الخطأ أو الأعراض | السبب المحتمل | الحل |
+|---|---|---|
+| `Could not find io.github.bilandesign:bilanpdf-...` | اسم وحدة أو إصدار خاطئ، أو `mavenCentral()` غير مضاف | تحقق من الاسم والإصدار `0.2.0` وأضف `mavenCentral()` |
+| `Dependency ... requires ... compileSdk 37` أو `minCompileSdk` | التطبيق على `compileSdk` أقل من 37.1 | ارفع `compileSdk` إلى 37.1 و`minSdk` إلى 23 وحدّث AGP إذا لزم |
+| `uses-sdk:minSdkVersion ... cannot be smaller than version 23` | `minSdk` في التطبيق أقل من 23 | ارفع `minSdk` إلى 23 |
+| `Duplicate class com.github.barteksc.pdfviewer...` | بقاء تبعية AndroidPdfViewer الأصلية مع طبقة التوافق | احذف التبعية القديمة بالكامل |
+| `Unresolved reference: fromStream` أو `pages` أو `pageFitPolicy` أو `onDraw` ... | استخدام API غير منفذ في طبقة التوافق | عدّل الكود إلى `BilanPdfPageView`/`BilanPdfViewer`، أو اطلب إضافة الـAPI، أو راجع [نطاق التوافق](ANDROIDPDFVIEWER_COMPAT.md) |
+| `Unresolved reference: PDFView` | أضفت `bilanpdf-viewer` بدلاً من `bilanpdf-compat-androidpdfviewer` | استخدم `bilanpdf-compat-androidpdfviewer:0.2.0` مع إزالة الأصلية، أو استخدم واجهة `BilanPdfPageView` |
+| `Unresolved reference: BilanPdfPageView` | أضفت `bilanpdf-compat-androidpdfviewer` فقط | أضف `bilanpdf-viewer:0.2.0` (و`bilanpdf-engine-pdfium:0.2.0` للعرض) |
+
+للتحقق من التبعيات المحلولة فعلياً في مشروعك:
+
+```powershell
+.\gradlew.bat :app:dependencies --configuration debugRuntimeClasspath
+```
+
+وابحث في الناتج عن `io.github.bilandesign` و`android-pdf-viewer` و`pdfium`.

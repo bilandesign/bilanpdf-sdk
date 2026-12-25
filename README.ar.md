@@ -571,7 +571,7 @@
 
 من أبرز خصائص BilanPDF SDK اعتمادها على بنية معيارية تسمح باختيار المكونات المطلوبة لكل مشروع.
 
-يمكن للمطور استخدام وحدة أو مجموعة وحدات بحسب طبيعة التطبيق.
+يمكن للمطور استخدام وحدة أو مجموعة وحدات بحسب طبيعة التطبيق. لإحداثيات Maven الدقيقة والوحدات التي تُضاف لكل نوع تطبيق، راجع [الوحدات والتبعيات](#الوحدات-والتبعيات) و[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
 | الوحدة | الدور الأساسي |
 |---|---|
@@ -589,7 +589,7 @@
 | `bilanpdf-export` | تصدير النصوص والصور والتعليقات وDOCX |
 | `bilanpdf-native` | نواة Rust اختيارية عبر JNI (تطبيع النص + الحجب الجراحي) مع مسار Kotlin احتياطي |
 | `bilanpdf-java` | واجهات ملائمة للتكامل مع Java |
-| `bilanpdf-compat-androidpdfviewer` | طبقة توافق AndroidPdfViewer لتطبيقات Java/Kotlin ذات Android Views فقط |
+| `bilanpdf-compat-androidpdfviewer` | مجموعة فرعية متوافقة من واجهة AndroidPdfViewer لتطبيقات Java/Kotlin ذات Android Views فقط |
 
 ### مرونة اختيار المكونات
 
@@ -995,12 +995,79 @@ Android هو المنصة الرئيسية التي توثق فيها الاخت
 
 راجع [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) لمعرفة التفاصيل لكل وحدة وما تم اختباره وما لم يُتحقق بعد، وكيفية الإبلاغ عن النتائج على منصات أو أجهزة أخرى.
 
-## الوحدات
+## الوحدات والتبعيات
+
+تُنشر كل وحدة بشكل منفصل باسم
+`io.github.bilandesign:<module>:0.2.0` على Maven Central. أضف فقط الوحدات التي
+يحتاجها تطبيقك. راجع [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) للدليل
+التفصيلي لكل وحدة: إحداثيات Maven، والتبعيات التي تجلبها تلقائياً، وأمثلة
+الاستخدام، وحل الأخطاء الشائعة.
+
+### أي تبعيات أحتاج؟
+
+| نوع التطبيق | أضف إلى Gradle | ملاحظات |
+|---|---|---|
+| تطبيق Android Views بـ Kotlin/Java يستخدم واجهات BilanPDF | `bilanpdf-viewer:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-viewer` **لا يجلب** محرك PDFium؛ أضفه معه. `bilanpdf-core` يأتي تلقائياً مع `bilanpdf-viewer`. أضف باقي الوحدات عند الحاجة فقط |
+| تطبيق Jetpack Compose | `bilanpdf-compose:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-compose` يجلب `core` و`viewer` و`tools` و`search` و`storage` و`ocr` و`signatures` و`export` و`annotations` تلقائياً، لكنه **لا يجلب** المحرك |
+| Java بالواجهات الحاجزة | `bilanpdf-java:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-java` لا يجلب المحرك |
+| استبدال AndroidPdfViewer في تطبيق Android Views قائم | `bilanpdf-compat-androidpdfviewer:0.2.0` فقط | احذف تبعية AndroidPdfViewer الأصلية بالكامل. تدعم فقط مجموعة فرعية من الواجهة القديمة الموضحة في [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md)، وتشترط `compileSdk 37.1` و`minSdk 23`. ليست لـ Compose أو Flutter |
+| Flutter | إضافة [flutter/bilanpdf_flutter](flutter/bilanpdf_flutter) | ليست اعتماد Maven |
+
+**تنبيهات مهمة:**
+
+- `bilanpdf-viewer` و`bilanpdf-compat-androidpdfviewer` ليستا بديلتين عن بعضهما:
+  الأولى توفر واجهة BilanPDF الخاصة (`BilanPdfPageView`)، والثانية تعيد توفير
+  واجهة AndroidPdfViewer القديمة (`com.github.barteksc.pdfviewer.PDFView`).
+- **لا** تُبقِ AndroidPdfViewer الأصلية (`io.github.oothp:android-pdf-viewer`
+  أو `com.github.barteksc:AndroidPdfViewer`) مع
+  `bilanpdf-compat-androidpdfviewer`: كلتاهما تعرّفان الحزمة
+  `com.github.barteksc.pdfviewer` نفسها مما يسبب تعارض أصناف (duplicate
+  classes).
+- العرض يتطلب إضافة `bilanpdf-engine-pdfium` صراحةً مع `bilanpdf-viewer`
+  و`bilanpdf-compose` و`bilanpdf-java`.
+
+<a id="installation"></a>
+
+### أمثلة التثبيت
+
+تطبيقات Android Views بـ Kotlin/Java:
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-viewer:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+}
+```
+
+Jetpack Compose:
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-compose:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+}
+```
+
+استبدال AndroidPdfViewer (احذف التبعية القديمة أولاً؛ لتطبيقات Views فقط):
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
+}
+```
+
+يبقى كود `PDFView` القديم كما هو ضمن المجموعة المدعومة، مثل
+`pdfView.fromAsset("book.pdf").defaultPage(0).onPageChange(...).onLoad(...).load();`
+و`pdfView.jumpTo(page, true);`. راجع
+[docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md) لقائمة
+الواجهات المنفذة والمفقودة بدقة.
+
+جميع الوحدات:
 
 | الوحدة | الغرض |
 |---|---|
 | `bilanpdf-core` | دورة حياة المستند، وعقد المحرك، والمصادر، والبيانات الوصفية، والروابط، والأخطاء |
-| `bilanpdf-engine-pdfium` | محرك العرض PDFium (Android) |
+| `bilanpdf-engine-pdfium` | محرك العرض PDFium (Android)؛ أضفه صراحةً مع viewer/compose/java |
 | `bilanpdf-viewer` | `BilanPdfPageView`: العارض المُقسّم إلى صفحات، والتحديد، والعلامة المميزة، والروابط، والتعليقات، والأجزاء (Tiles) |
 | `bilanpdf-compose` | أغلفة Jetpack Compose (`BilanPdfViewer`، ودورة حياة ViewModel/Host، والأدوات، والتخزين، وOCR، والتوقيع، والتصدير، والـKit) |
 | `bilanpdf-storage` | قاعدة بيانات Room، ومكتبة SAF، وبيانات القراءة، وفهرس البحث، والنسخ الاحتياطي/الاستعادة |
@@ -1023,18 +1090,6 @@ Android هو المنصة الرئيسية التي توثق فيها الاخت
 - JDK 21 (الحد الأدنى 17)
 - Gradle عبر الغلاف المرفق
 - **Kotlin 2.2+ للمستهلكين.** تُترجم المكتبة بـ `languageVersion 2.2` وتعلن `kotlin-stdlib:2.2.0`، لذا تعمل Kotlin المدمجة في AGP 9.5.3. الإصدارات الأحدث من Kotlin مناسبة أيضاً.
-
-## التثبيت
-
-تُنشر الحزم باسم `io.github.bilandesign:<module>:<version>` على Maven Central.
-
-```kotlin
-dependencies {
-    implementation("io.github.bilandesign:bilanpdf-core:0.2.0")
-    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
-    implementation("io.github.bilandesign:bilanpdf-viewer:0.2.0")
-}
-```
 
 ## البدء السريع
 
@@ -1072,6 +1127,7 @@ document.close()
 
 ## الوثائق
 
+- [الوحدات والتبعيات](docs/DEPENDENCIES.md)
 - [دليل API](docs/API_GUIDE.md)
 - [مصفوفة الدعم](docs/SUPPORT_MATRIX.md)
 - [المقارنة مع المكتبات الأخرى](docs/COMPARISON.md)

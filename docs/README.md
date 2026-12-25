@@ -5,6 +5,7 @@ README translations: [English](../README.md) · [العربية](../README.ar.md
 | Document | Content |
 |---|---|
 | [API_GUIDE.md](API_GUIDE.md) | How to use every module (Kotlin, Java, Compose, Flutter) |
+| [DEPENDENCIES.md](DEPENDENCIES.md) | Which Maven dependency to add per app type, purpose of every module, transitive dependencies and troubleshooting (Arabic) |
 | [COMPARISON.md](COMPARISON.md) | How it compares with free and commercial PDF libraries |
 | [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) | What is tested, on which platform, and what is unverified |
 | [VIEWER_DESIGN.md](VIEWER_DESIGN.md) | Viewer internals: cache, tiles, rotation, selection |

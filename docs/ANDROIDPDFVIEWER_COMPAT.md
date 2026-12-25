@@ -48,6 +48,10 @@ dependencies {
 }
 ```
 
+See [DEPENDENCIES.md](DEPENDENCIES.md) for how this module differs from
+`bilanpdf-viewer`, `bilanpdf-compose` and `bilanpdf-java` and which dependency
+to choose for each app type.
+
 Do **not** keep both libraries: they define the same
 `com.github.barteksc.pdfviewer` package and Gradle will fail with duplicate
 classes. The compatibility module transitively provides `bilanpdf-core`,

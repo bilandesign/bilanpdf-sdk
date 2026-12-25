@@ -574,7 +574,7 @@ This model helps build a clear experience where access to documents and reading 
 
 One of BilanPDF SDK's most notable features is its modular architecture, which lets developers choose the components needed for each project.
 
-Developers can use one module or a set of modules according to the application's nature.
+Developers can use one module or a set of modules according to the application's nature. For exact Maven coordinates and which modules to add for each app type, see [Modules and dependencies](#modules-and-dependencies) and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
 | Module | Purpose |
 |---|---|
@@ -592,7 +592,7 @@ Developers can use one module or a set of modules according to the application's
 | `bilanpdf-export` | Export of text, images, annotations and DOCX |
 | `bilanpdf-native` | Integration with the Rust text processing core |
 | `bilanpdf-java` | Java-friendly interfaces |
-| `bilanpdf-compat-androidpdfviewer` | Compatibility layer for the AndroidPdfViewer API (Java/Kotlin Android Views only) |
+| `bilanpdf-compat-androidpdfviewer` | Compatibility subset of the AndroidPdfViewer API (Java/Kotlin Android Views only) |
 
 ### Flexibility in choosing components
 
@@ -1004,12 +1004,78 @@ See [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) for the
 tested/unverified breakdown per module and how to report results on other
 platforms or devices.
 
-## Modules
+## Modules and dependencies
+
+Every module is published separately as
+`io.github.bilandesign:<module>:0.2.0` on Maven Central. Add only the modules
+your app uses. See [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) for the detailed
+per-module guide (in Arabic): Maven coordinates, transitive dependencies, usage
+examples and troubleshooting.
+
+### Which dependencies do I need?
+
+| Application type | Add to Gradle | Notes |
+|---|---|---|
+| Android Views (Kotlin/Java) using BilanPDF APIs | `bilanpdf-viewer:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-viewer` does **not** pull the PDFium engine; add it separately. `bilanpdf-core` comes with `bilanpdf-viewer`. Add feature modules only when needed |
+| Jetpack Compose | `bilanpdf-compose:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-compose` brings core, viewer, tools, search, storage, OCR, signatures, export and annotations transitively, but **not** the engine |
+| Java with blocking facades | `bilanpdf-java:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-java` does not include the engine |
+| Replacing AndroidPdfViewer in an existing Android Views app | `bilanpdf-compat-androidpdfviewer:0.2.0` only | Remove the original AndroidPdfViewer dependency completely. Supports only the legacy API subset in [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md) and requires `compileSdk 37.1` and `minSdk 23`. Not for Compose or Flutter |
+| Flutter | plugin in [flutter/bilanpdf_flutter](flutter/bilanpdf_flutter) | Not a Maven dependency |
+
+**Important:**
+
+- `bilanpdf-viewer` and `bilanpdf-compat-androidpdfviewer` are not
+  interchangeable: the first provides BilanPDF's own `BilanPdfPageView` API;
+  the second re-provides the legacy `com.github.barteksc.pdfviewer.PDFView` API.
+- Do **not** keep AndroidPdfViewer (`io.github.oothp:android-pdf-viewer` or
+  `com.github.barteksc:AndroidPdfViewer`) together with
+  `bilanpdf-compat-androidpdfviewer`: both define the same
+  `com.github.barteksc.pdfviewer` package and cause duplicate classes.
+- Rendering requires `bilanpdf-engine-pdfium` explicitly alongside
+  `bilanpdf-viewer`, `bilanpdf-compose` and `bilanpdf-java`.
+
+<a id="installation"></a>
+
+### Installation examples
+
+Android Views (Kotlin/Java):
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-viewer:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+}
+```
+
+Jetpack Compose:
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-compose:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+}
+```
+
+Replacing AndroidPdfViewer (remove the old dependency first; Views only):
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
+}
+```
+
+The legacy `PDFView` code stays in the supported subset, for example
+`pdfView.fromAsset("book.pdf").defaultPage(0).onPageChange(...).onLoad(...).load();`
+and `pdfView.jumpTo(page, true);`. See
+[docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md) for the exact
+implemented and missing API.
+
+All modules:
 
 | Module | Purpose |
 |---|---|
 | `bilanpdf-core` | Document lifecycle, engine contract, sources, metadata, links, errors |
-| `bilanpdf-engine-pdfium` | PDFium rendering engine (Android) |
+| `bilanpdf-engine-pdfium` | PDFium rendering engine (Android); add explicitly with viewer/compose/java |
 | `bilanpdf-viewer` | `BilanPdfPageView`: paged viewer, selection, marker, links, annotations, tiles |
 | `bilanpdf-compose` | Jetpack Compose wrappers (`BilanPdfViewer`, lifecycle ViewModel/Host, tools, storage, OCR, signing, export, kit) |
 | `bilanpdf-storage` | Room database, SAF library, reading data, search index, backup/restore |
@@ -1034,19 +1100,6 @@ platforms or devices.
 - **Kotlin 2.2+ for consumers.** The SDK is compiled with `languageVersion
   2.2` and declares `kotlin-stdlib:2.2.0`, so the built-in Kotlin of AGP 9.5.3
   works. Newer Kotlin versions are fine too.
-
-## Installation
-
-Artifacts are published as `io.github.bilandesign:<module>:<version>` on
-Maven Central.
-
-```kotlin
-dependencies {
-    implementation("io.github.bilandesign:bilanpdf-core:0.2.0")
-    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
-    implementation("io.github.bilandesign:bilanpdf-viewer:0.2.0")
-}
-```
 
 ## Quick start
 
@@ -1086,6 +1139,7 @@ See [TESTING.md](TESTING.md) for the full matrix and expected results.
 
 ## Documentation
 
+- [Modules and dependencies](docs/DEPENDENCIES.md)
 - [API guide](docs/API_GUIDE.md)
 - [Support matrix](docs/SUPPORT_MATRIX.md)
 - [Comparison with other libraries](docs/COMPARISON.md)

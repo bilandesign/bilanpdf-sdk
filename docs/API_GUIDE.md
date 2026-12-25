@@ -9,10 +9,12 @@
 
 ## 1. الوحدات والاعتماديات
 
+كل وحدة منشورة باسم `io.github.bilandesign:<module>:0.2.0` على Maven Central. راجع [`DEPENDENCIES.md`](DEPENDENCIES.md) لدليل اختيار التبعية حسب نوع التطبيق (Android Views / Compose / Java / استبدال AndroidPdfViewer / Flutter)، والغرض من كل وحدة، وما تجلبه تلقائياً، وحل الأخطاء الشائعة.
+
 | الوحدة | الحزمة | الدور |
 |---|---|---|
 | `bilanpdf-core` | `com.bilandesgin.bilanpdf` | المستند، دورة الحياة، عقد المحرك، الأخطاء |
-| `bilanpdf-engine-pdfium` | `...engine.pdfium` | تنفيذ PDFium |
+| `bilanpdf-engine-pdfium` | `...engine.pdfium` | تنفيذ PDFium (مطلوب صراحةً مع `viewer`/`compose`/`java`) |
 | `bilanpdf-viewer` | `...viewer` | `BilanPdfPageView` |
 | `bilanpdf-compose` | `...compose` | `BilanPdfViewer` + ViewModel/Host + أدوات/تخزين/OCR/توقيع/تصدير |
 | `bilanpdf-storage` | `...storage` | Room + SAF + بيانات القراءة |
@@ -25,7 +27,7 @@
 | `bilanpdf-export` | `...export` | تصدير النص/Markdown/صور الصفحات/التعليقات/DOCX |
 | `bilanpdf-native` | `...nativebridge` | نواة Rust اختيارية عبر JNI (تطبيع النص + Redaction جراحي) مع مسار Kotlin احتياطي |
 | `bilanpdf-java` | `...java` | واجهات Java حاجزة |
-| `bilanpdf-compat-androidpdfviewer` | `com.github.barteksc.pdfviewer` | طبقة توافق AndroidPdfViewer (Java/Kotlin وAndroid Views فقط) |
+| `bilanpdf-compat-androidpdfviewer` | `com.github.barteksc.pdfviewer` | مجموعة فرعية متوافقة من AndroidPdfViewer (Java/Kotlin وAndroid Views فقط) |
 
 ---
 

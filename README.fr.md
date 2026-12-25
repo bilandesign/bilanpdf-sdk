@@ -571,7 +571,7 @@ Ce modèle aide à construire une expérience claire dans laquelle l'accès aux 
 
 L'une des caractéristiques les plus marquantes de BilanPDF SDK est son architecture modulaire, qui permet au développeur de choisir les composants nécessaires à chaque projet.
 
-Le développeur peut utiliser un module ou un ensemble de modules selon la nature de l'application.
+Le développeur peut utiliser un module ou un ensemble de modules selon la nature de l'application. Pour les coordonnées Maven exactes et les modules à ajouter selon le type d'application, voir [Modules et dépendances](#modules-et-dépendances) et [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
 | Module | Rôle principal |
 |---|---|
@@ -589,7 +589,7 @@ Le développeur peut utiliser un module ou un ensemble de modules selon la natur
 | `bilanpdf-export` | Export du texte, des images, des annotations et du DOCX |
 | `bilanpdf-native` | Intégration du noyau de traitement de texte Rust |
 | `bilanpdf-java` | Interfaces adaptées à Java |
-| `bilanpdf-compat-androidpdfviewer` | Couche de compatibilité pour l'API AndroidPdfViewer (Java/Kotlin et Android Views uniquement) |
+| `bilanpdf-compat-androidpdfviewer` | Sous-ensemble compatible de l'API AndroidPdfViewer (Java/Kotlin et Android Views uniquement) |
 
 ### Flexibilité dans le choix des composants
 
@@ -995,12 +995,79 @@ Une bibliothèque PDF open source, à vocation arabe et aux capacités multiples
 
 Voir [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) pour le détail par module de ce qui est testé ou non vérifié, et pour savoir comment signaler des résultats sur d'autres plateformes ou appareils.
 
-## Modules
+## Modules et dépendances
+
+Chaque module est publié séparément sous
+`io.github.bilandesign:<module>:0.2.0` sur Maven Central. N'ajoutez que les
+modules utilisés par votre application. Consultez
+[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) pour le guide détaillé par module
+(en arabe) : coordonnées Maven, dépendances transitives, exemples d'utilisation
+et dépannage.
+
+### Quelles dépendances ajouter ?
+
+| Type d'application | Ajouter dans Gradle | Remarques |
+|---|---|---|
+| Android Views (Kotlin/Java) avec les API BilanPDF | `bilanpdf-viewer:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-viewer` n'inclut **pas** le moteur PDFium ; ajoutez-le séparément. `bilanpdf-core` vient avec `bilanpdf-viewer`. Ajoutez les autres modules seulement au besoin |
+| Jetpack Compose | `bilanpdf-compose:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-compose` apporte core, viewer, tools, search, storage, OCR, signatures, export et annotations, mais **pas** le moteur |
+| Java avec façades bloquantes | `bilanpdf-java:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-java` n'inclut pas le moteur |
+| Remplacer AndroidPdfViewer dans une application Android Views existante | `bilanpdf-compat-androidpdfviewer:0.2.0` uniquement | Supprimez entièrement la dépendance AndroidPdfViewer d'origine. Ne couvre que le sous-ensemble d'API décrit dans [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md) et exige `compileSdk 37.1` et `minSdk 23`. Pas pour Compose ni Flutter |
+| Flutter | plugin dans [flutter/bilanpdf_flutter](flutter/bilanpdf_flutter) | Pas une dépendance Maven |
+
+**Important :**
+
+- `bilanpdf-viewer` et `bilanpdf-compat-androidpdfviewer` ne sont pas
+  interchangeables : le premier fournit l'API BilanPDF `BilanPdfPageView`, le
+  second fournit l'ancienne API `com.github.barteksc.pdfviewer.PDFView`.
+- Ne conservez **pas** AndroidPdfViewer (`io.github.oothp:android-pdf-viewer` ou
+  `com.github.barteksc:AndroidPdfViewer`) avec
+  `bilanpdf-compat-androidpdfviewer` : les deux définissent le paquet
+  `com.github.barteksc.pdfviewer` et provoquent des classes en double.
+- Le rendu exige d'ajouter explicitement `bilanpdf-engine-pdfium` avec
+  `bilanpdf-viewer`, `bilanpdf-compose` et `bilanpdf-java`.
+
+<a id="installation"></a>
+
+### Exemples d'installation
+
+Android Views (Kotlin/Java) :
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-viewer:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+}
+```
+
+Jetpack Compose :
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-compose:0.2.0")
+    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
+}
+```
+
+Remplacer AndroidPdfViewer (supprimez d'abord l'ancienne dépendance ; Android Views uniquement) :
+
+```kotlin
+dependencies {
+    implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
+}
+```
+
+Le code `PDFView` existant reste dans le sous-ensemble pris en charge, par exemple
+`pdfView.fromAsset("book.pdf").defaultPage(0).onPageChange(...).onLoad(...).load();`
+et `pdfView.jumpTo(page, true);`. Voir
+[docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md) pour la liste
+exacte des API implémentées et manquantes.
+
+Tous les modules :
 
 | Module | Rôle |
 |---|---|
 | `bilanpdf-core` | Cycle de vie des documents, contrat des moteurs, sources, métadonnées, liens, erreurs |
-| `bilanpdf-engine-pdfium` | Moteur de rendu PDFium (Android) |
+| `bilanpdf-engine-pdfium` | Moteur de rendu PDFium (Android) ; à ajouter explicitement avec viewer/compose/java |
 | `bilanpdf-viewer` | `BilanPdfPageView` : visionneuse paginée, sélection, marqueur, liens, annotations, tuiles |
 | `bilanpdf-compose` | Enveloppes Jetpack Compose (`BilanPdfViewer`, cycle de vie ViewModel/Host, outils, stockage, OCR, signature, export, kit) |
 | `bilanpdf-storage` | Base de données Room, bibliothèque SAF, données de lecture, index de recherche, sauvegarde/restauration |
@@ -1025,19 +1092,6 @@ Voir [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) pour le détail par module
 - **Kotlin 2.2+ pour les consommateurs.** Le SDK est compilé avec `languageVersion
   2.2` et déclare `kotlin-stdlib:2.2.0`, donc le Kotlin intégré d'AGP 9.5.3
   fonctionne. Les versions plus récentes de Kotlin conviennent aussi.
-
-## Installation
-
-Les artefacts sont publiés sous `io.github.bilandesign:<module>:<version>` sur
-Maven Central.
-
-```kotlin
-dependencies {
-    implementation("io.github.bilandesign:bilanpdf-core:0.2.0")
-    implementation("io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0")
-    implementation("io.github.bilandesign:bilanpdf-viewer:0.2.0")
-}
-```
 
 ## Démarrage rapide
 
@@ -1077,6 +1131,7 @@ Voir [TESTING.md](TESTING.md) pour la matrice complète et les résultats attend
 
 ## Documentation
 
+- [Modules et dépendances](docs/DEPENDENCIES.md)
 - [Guide API](docs/API_GUIDE.md)
 - [Matrice de prise en charge](docs/SUPPORT_MATRIX.md)
 - [Comparaison avec d'autres bibliothèques](docs/COMPARISON.md)
