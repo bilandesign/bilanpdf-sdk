@@ -1,6 +1,6 @@
 # Support matrix: what is tested and what is not
 
-**Last updated:** 25 December 2026
+**Last updated:** 26 December 2026
 **Version:** 0.2.0 (published) + unreleased compatibility expansion on `main`
 
 Legend:
@@ -33,9 +33,9 @@ Counts are test methods, not assertions.
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
 | `bilanpdf-native` (Rust) | 15 (Rust) | 3 | ✅ parity + ~11x benchmark |
-| `bilanpdf-compat-androidpdfviewer` | — | 4 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; layout and coordinate APIs are approximations, custom `DocumentSource` is unsupported; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
+| `bilanpdf-compat-androidpdfviewer` | — | 6 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; encrypted-password and link-fixture coverage included; layout and coordinate APIs are approximations, custom `DocumentSource` is unsupported; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
 
-**Totals (SDK):** 96 JVM tests, 139 device tests, 15 Rust tests. All passing.
+**Totals (SDK):** 96 JVM tests, 141 device tests, 15 Rust tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64) and
 on the Android test APK that packages it.
 

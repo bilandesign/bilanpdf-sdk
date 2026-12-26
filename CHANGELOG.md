@@ -19,10 +19,12 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   exceptions are provided; custom `DocumentSource` implementations are not
   bridged. Layout/coordinate APIs and some display options remain documented
   approximations, and internal AndroidPdfViewer classes are not reimplemented.
-  Verified by 4 instrumented tests in `PDFViewCompatTest`; `bilanpdf-viewer`
-  gained page ordering, fit-both mode, draw/link/long-press hooks and
-  annotation-rendering/spacing/swipe/double-tap controls (8 device tests still
-  passing). Totals: 96 JVM, 139 device, 15 Rust tests.
+  Verified by 6 instrumented tests in `PDFViewCompatTest`, including
+  encrypted-password handling (correct, wrong and missing passwords) and a
+  link fixture with link-tap dispatch; `bilanpdf-viewer` gained page ordering,
+  fit-both mode, draw/link/long-press hooks and annotation-rendering/spacing/
+  swipe/double-tap controls (8 device tests still passing). Totals: 96 JVM,
+  141 device, 15 Rust tests.
 
 ## [0.2.0] - 2026-12-25
 

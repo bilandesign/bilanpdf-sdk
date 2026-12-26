@@ -3,12 +3,16 @@ package com.github.barteksc.pdfviewer
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.RectF
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.bilandesgin.bilanpdf.DocumentPasswordException
 import com.github.barteksc.pdfviewer.exception.FileNotFoundException
 import com.github.barteksc.pdfviewer.exception.PageRenderingException
+import com.github.barteksc.pdfviewer.link.DefaultLinkHandler
 import com.github.barteksc.pdfviewer.link.LinkHandler
 import com.github.barteksc.pdfviewer.listener.OnDrawListener
 import com.github.barteksc.pdfviewer.listener.OnErrorListener
@@ -511,6 +515,193 @@ class PDFViewCompatTest {
         instrumentation.runOnMainSync {
             view.recycle()
             file.delete()
+        }
+    }
+
+    @Test
+    fun encryptedPdfPasswordHandling() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync { view = PDFView(context) }
+
+        // Wrong and missing passwords fail through onError without loading pages.
+        for ((name, password) in listOf<Pair<String, String?>>(
+            "wrong-password" to "not-the-password",
+            "missing-password" to null
+        )) {
+            val done = CountDownLatch(1)
+            val failure = AtomicReference<Throwable?>()
+            val pages = AtomicInteger(-1)
+            instrumentation.runOnMainSync {
+                var configurator = view.fromAsset("encrypted.pdf")
+                if (password != null) configurator = configurator.password(password)
+                configurator
+                    .onError(object : OnErrorListener {
+                        override fun onError(t: Throwable) {
+                            failure.set(t)
+                            done.countDown()
+                        }
+                    })
+                    .onLoad(object : OnLoadCompleteListener {
+                        override fun loadComplete(nbPages: Int) {
+                            pages.set(nbPages)
+                            done.countDown()
+                        }
+                    })
+                    .load()
+            }
+            assertTrue("$name timed out", done.await(20, TimeUnit.SECONDS))
+            assertTrue(
+                "$name reported ${failure.get()} instead of a password error",
+                failure.get() is DocumentPasswordException
+            )
+            assertEquals("$name should not deliver pages", -1, pages.get())
+            instrumentation.runOnMainSync {
+                assertTrue(view.isRecycled())
+                view.recycle()
+            }
+        }
+
+        // The same view opens the encrypted fixture once the correct password is supplied.
+        val loaded = CountDownLatch(1)
+        val pages = AtomicInteger(-1)
+        val error = AtomicReference<Throwable?>()
+        instrumentation.runOnMainSync {
+            view.fromAsset("encrypted.pdf")
+                .password("bilan-secret")
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        loaded.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        pages.set(nbPages)
+                        loaded.countDown()
+                    }
+                })
+                .load()
+        }
+        assertTrue("encrypted load timed out: ${error.get()}", loaded.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        assertEquals(3, pages.get())
+        instrumentation.runOnMainSync {
+            assertFalse(view.isRecycled())
+            assertEquals("BilanPDF encrypted compat fixture", view.getDocumentMeta()?.title)
+            view.recycle()
+            assertTrue(view.isRecycled())
+        }
+    }
+
+    @Test
+    fun linkFixtureReportsLinksAndDispatchesTap() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val loaded = CountDownLatch(1)
+        val rendered = CountDownLatch(1)
+        val tapped = CountDownLatch(1)
+        val pages = AtomicInteger(-1)
+        val error = AtomicReference<Throwable?>()
+        val tapEvent = AtomicReference<LinkTapEvent?>()
+        lateinit var view: PDFView
+
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            view.fromAsset("link-test.pdf")
+                .linkHandler(object : LinkHandler {
+                    override fun handleLinkEvent(event: LinkTapEvent) {
+                        tapEvent.set(event)
+                        tapped.countDown()
+                    }
+                })
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        loaded.countDown()
+                        rendered.countDown()
+                    }
+                })
+                .onRender(object : OnRenderListener {
+                    override fun onInitiallyRendered(nbPages: Int) {
+                        rendered.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        pages.set(nbPages)
+                        loaded.countDown()
+                    }
+                })
+                .load()
+        }
+
+        assertTrue("link fixture load timed out: ${error.get()}", loaded.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        assertEquals(3, pages.get())
+
+        instrumentation.runOnMainSync { layout(view) }
+        assertTrue("link fixture render timed out: ${error.get()}", rendered.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+
+        var tapX = 0f
+        var tapY = 0f
+        instrumentation.runOnMainSync {
+            // The page size changes when the bitmap arrives; lay out again before hit testing.
+            layout(view)
+            val links = view.getLinks(0)
+            assertEquals(1, links.size)
+            val link = links.single()
+            assertEquals("https://example.com", link.uri)
+            assertNull(link.destPageIdx)
+            val rect = link.bounds
+            assertEquals(50f, rect.left, 1f)
+            assertEquals(122f, rect.top, 1f)
+            assertEquals(150f, rect.right, 1f)
+            assertEquals(142f, rect.bottom, 1f)
+
+            val pageSize = view.getPageSize(0)
+            assertEquals(1080f, pageSize.width, 1f)
+            tapX = (rect.centerX() / 595f) * pageSize.width
+            tapY = (rect.centerY() / 842f) * pageSize.height
+        }
+
+        instrumentation.runOnMainSync {
+            val downTime = SystemClock.uptimeMillis()
+            val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, tapX, tapY, 0)
+            val up = MotionEvent.obtain(downTime, downTime + 30, MotionEvent.ACTION_UP, tapX, tapY, 0)
+            try {
+                view.dispatchTouchEvent(down)
+                view.dispatchTouchEvent(up)
+            } finally {
+                down.recycle()
+                up.recycle()
+            }
+        }
+        assertTrue("link tap not dispatched: ${error.get()}", tapped.await(5, TimeUnit.SECONDS))
+        assertNull(error.get())
+        val event = tapEvent.get()
+        assertNotNull(event)
+        assertEquals("https://example.com", event!!.link.uri)
+        assertNull(event.link.destPageIdx)
+        assertEquals(tapX, event.originalX, 1f)
+        assertEquals(tapY, event.originalY, 1f)
+        val mapped = event.mappedLinkRect
+        assertTrue(mapped.left < mapped.right)
+        assertTrue(mapped.top < mapped.bottom)
+        assertTrue(event.originalX in mapped.left..mapped.right)
+        assertTrue(event.originalY in mapped.top..mapped.bottom)
+
+        // DefaultLinkHandler jumps to an internal destination present in the pages list.
+        instrumentation.runOnMainSync {
+            val internal = PdfDocument.Link(RectF(), 2, null)
+            DefaultLinkHandler(view).handleLinkEvent(
+                LinkTapEvent(0f, 0f, 0f, 0f, RectF(), internal)
+            )
+            assertEquals(2, view.currentPage)
+            view.recycle()
+            assertTrue(view.isRecycled())
         }
     }
 }

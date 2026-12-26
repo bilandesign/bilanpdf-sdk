@@ -1,6 +1,6 @@
 # AndroidPdfViewer compatibility module
 
-**Last updated:** 25 December 2026
+**Last updated:** 26 December 2026
 **Version:** 0.2.0 (published) and unreleased compatibility expansion on `main`
 
 `bilanpdf-compat-androidpdfviewer` provides a compatibility layer over BilanPDF
@@ -212,8 +212,10 @@ Helper types:
   `LinkTapEvent` fields; `DefaultLinkHandler` uses only the URI and destination
   page index.
 - **Password handling is pass-through.** `password(String)` is forwarded to
-  BilanPDF; the current instrumented test uses an unprotected sample and does
-  not verify encrypted PDFs.
+  BilanPDF. The instrumented test opens an AES-256 encrypted fixture with the
+  correct password and checks that a wrong or missing password fails through
+  `onError` with `DocumentPasswordException` without delivering pages. The
+  caller still has to supply the correct password before calling `load()`.
 - **Rendering and interaction are BilanPDF behavior.** PDFium remains a
   third-party dependency; document loading/rendering issues in PDFium or
   `pdfium-android` may require upstream changes, workarounds or a fork. The
@@ -272,11 +274,14 @@ directly from a ViewModel or coroutine in a Compose app.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
 - The main module is verified by the instrumented test `PDFViewCompatTest` in
-  `bilanpdf-compat-androidpdfviewer` (4 tests on the Android emulator). The
-  test covers the legacy load/listeners, `pages` subset/order, recycle and
+  `bilanpdf-compat-androidpdfviewer` (6 tests on the Android emulator). The
+  tests cover the legacy load/listeners, `pages` subset/order, recycle and
   reload, stream/source opening, errors, options, zoom/navigation queries,
-  scroll handle attachment and basic drawing/link hooks; it does not exercise
-  encrypted PDFs, non-empty link fixtures or every animation/drawing path.
+  scroll handle attachment, password-protected PDFs (correct, wrong and
+  missing passwords) and a real link fixture with link-tap dispatch and
+  internal destination jumps. They do not exercise every animation/drawing
+  path or compare rendering pixel-for-pixel with the original
+  AndroidPdfViewer.
 
 ## References
 
