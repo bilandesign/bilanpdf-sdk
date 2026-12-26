@@ -25,6 +25,9 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Tests failed; not creating a release bundle." }
     }
 
+    $bundle = Join-Path $root "build\central-bundle"
+    if (Test-Path $bundle) { Remove-Item $bundle -Recurse -Force }
+
     $args = @(
         "publishAllPublicationsToCentralBundleRepository",
         "-PcentralBundle=true",
@@ -36,7 +39,6 @@ try {
     & .\gradlew.bat @args --console=plain
     if ($LASTEXITCODE -ne 0) { throw "Publishing to the Central bundle failed." }
 
-    $bundle = Join-Path $root "build\central-bundle"
     if (-not (Test-Path $bundle)) { throw "Bundle directory not found: $bundle" }
 
     $zip = Join-Path $root "build\bilanpdf-$Version-central.zip"
