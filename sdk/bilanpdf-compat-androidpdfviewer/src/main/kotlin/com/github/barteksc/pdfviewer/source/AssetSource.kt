@@ -1,0 +1,36 @@
+package com.github.barteksc.pdfviewer.source
+
+import android.content.Context
+import com.bilandesgin.bilanpdf.source.DocumentSource as BilanSource
+import com.shockwave.pdfium.PdfDocument
+import com.shockwave.pdfium.PdfiumCore
+import java.io.File
+import java.io.IOException
+
+/** Legacy asset source, backed by [BilanSource.Asset] when used with `PDFView.fromSource`. */
+class AssetSource(private val assetName: String) : DocumentSource, BilanBackedSource {
+
+    override fun toBilanSource(context: Context): BilanSource = BilanSource.Asset(assetName)
+
+    @Throws(IOException::class)
+    override fun createDocument(
+        context: Context,
+        core: PdfiumCore,
+        password: String?
+    ): PdfDocument {
+        val file = copyAssetToCache(context, assetName)
+        val descriptor = android.os.ParcelFileDescriptor.open(
+            file,
+            android.os.ParcelFileDescriptor.MODE_READ_ONLY
+        )
+        return core.newDocument(descriptor, password)
+    }
+
+    private fun copyAssetToCache(context: Context, assetName: String): File {
+        val target = File(context.cacheDir, "legacy-asset-${assetName.hashCode()}.pdf")
+        context.assets.open(assetName).use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+        return target
+    }
+}

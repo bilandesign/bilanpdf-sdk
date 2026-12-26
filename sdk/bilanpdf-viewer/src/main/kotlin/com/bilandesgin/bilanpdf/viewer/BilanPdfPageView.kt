@@ -3,6 +3,7 @@ package com.bilandesgin.bilanpdf.viewer
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -55,13 +56,19 @@ class BilanPdfPageView @JvmOverloads constructor(
             override fun onDown(e: MotionEvent): Boolean = true
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (!doubleTapEnabled) return false
                 setZoom(if (zoom > 1.5f) 1f else 2f)
                 return true
             }
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (onTap?.invoke(e) == true) return true
                 handleLinkTap(e.x, e.y)
                 return false
+            }
+
+            override fun onLongPress(e: MotionEvent) {
+                onLongPress?.invoke(e)
             }
         }
     )
@@ -142,8 +149,31 @@ class BilanPdfPageView @JvmOverloads constructor(
     /** Link rectangles by page index. */
     private val links = HashMap<Int, List<PdfLink>>()
 
+    /** Optional display order over a subset of document pages (display index -> document page). */
+    @Volatile
+    private var pageOrder: List<Int>? = null
+
+    /** Whether PDF annotations are passed to the engine when rendering. */
+    @Volatile
+    private var annotationRendering = true
+
     /** Called on the main thread for a tapped link. */
     var onLinkTapped: ((pageIndex: Int, link: PdfLink) -> Unit)? = null
+
+    /** Like [onLinkTapped], with tap and mapped link coordinates. */
+    var onLinkTap: ((PageLinkTap) -> Unit)? = null
+
+    /** Called on a single tap; returning true consumes the tap (no link handling). */
+    var onTap: ((MotionEvent) -> Boolean)? = null
+
+    /** Called when the user long-presses a page, while long press is enabled. */
+    var onLongPress: ((MotionEvent) -> Unit)? = null
+
+    /**
+     * Called at the end of each page overlay's draw with the overlay canvas,
+     * its width and height in pixels, and the display position.
+     */
+    var onDrawPage: ((canvas: Canvas, width: Float, height: Float, displayPage: Int) -> Unit)? = null
 
     /** Selectable text runs by page index. */
     private val textRuns = HashMap<Int, List<PageTextRun>>()
@@ -191,6 +221,15 @@ class BilanPdfPageView @JvmOverloads constructor(
     @Volatile
     private var released = false
 
+    @Volatile
+    private var doubleTapEnabled = true
+
+    @Volatile
+    private var swipeEnabled = true
+
+    @Volatile
+    private var pageSpacingPx = 0
+
     private var fitMode = PageFitMode.WIDTH
     private var displayMode = PageDisplayMode.VERTICAL
     private var doublePage = false
@@ -202,14 +241,27 @@ class BilanPdfPageView @JvmOverloads constructor(
     /** Called on the main thread whenever the visible page changes. */
     var onPageRendered: ((pageIndex: Int) -> Unit)? = null
 
+    /** Called on the main thread when a page bitmap is ready to display. */
+    var onPageReady: ((pageIndex: Int) -> Unit)? = null
+
     /** Called on the main thread when rendering fails. */
     var onError: ((Throwable) -> Unit)? = null
 
+    /** Called on the main thread with the page index when that page fails to render. */
+    var onPageError: ((pageIndex: Int, error: Throwable) -> Unit)? = null
+
+    /** Called on the main thread while scrolling with the document progress in 0..1. */
+    var onPageScrolled: ((pageIndex: Int, positionOffset: Float) -> Unit)? = null
+
     val pageCount: Int
-        get() = document?.pageCount ?: 0
+        get() = pageOrder?.size ?: document?.pageCount ?: 0
 
     val currentPage: Int
         get() = current
+
+    /** Current zoom factor as last applied by [setZoom]. */
+    val zoomLevel: Float
+        get() = zoom
 
     init {
         layoutManager = LinearLayoutManager(context)
@@ -231,6 +283,14 @@ class BilanPdfPageView @JvmOverloads constructor(
                     current = position
                     onPageRendered?.invoke(position)
                 }
+                val vertical = displayMode == PageDisplayMode.VERTICAL
+                val range = (if (vertical) {
+                    computeVerticalScrollRange() - computeVerticalScrollExtent()
+                } else {
+                    computeHorizontalScrollRange() - computeHorizontalScrollExtent()
+                }).coerceAtLeast(1)
+                val offset = if (vertical) computeVerticalScrollOffset() else computeHorizontalScrollOffset()
+                onPageScrolled?.invoke(current, (offset.toFloat() / range).coerceIn(0f, 1f))
                 if (dy != 0) {
                     forEachVisibleHolder { holder ->
                         if (holder.tiles != null) refreshTiles(holder)
@@ -249,6 +309,35 @@ class BilanPdfPageView @JvmOverloads constructor(
         if (document != null) {
             scrollToPosition(0)
         }
+    }
+
+    /**
+     * Shows only [pages] in this order (document page indices). `null` restores
+     * the full document order. Invalid pages are ignored.
+     */
+    fun setPageOrder(pages: List<Int>?) {
+        if (released) return
+        val doc = document
+        pageOrder = when {
+            pages == null -> null
+            doc == null -> emptyList()
+            else -> pages.filter { it in 0 until doc.pageCount }
+        }
+        pageAspects.clear()
+        invalidateRenders()
+        current = 0
+        pageAdapter.notifyDataSetChanged()
+        if (pageCount > 0) scrollToPosition(0)
+    }
+
+    /** Document page index displayed at [displayPosition]. */
+    fun documentPageAt(displayPosition: Int): Int =
+        pageOrder?.getOrNull(displayPosition) ?: displayPosition
+
+    /** Display position for a document page, or -1 when it is not in the current page order. */
+    fun displayPositionForDocumentPage(documentPage: Int): Int {
+        val order = pageOrder ?: return documentPage
+        return order.indexOf(documentPage)
     }
 
     fun goToPage(index: Int) {
@@ -338,13 +427,13 @@ class BilanPdfPageView @JvmOverloads constructor(
      * Maps a tap to the page under it and reports the link, if any. The
      * ImageView matrix handles both vertical and horizontal layouts.
      */
-    private fun handleLinkTap(x: Float, y: Float) {
-        val child = findChildViewUnder(x, y) ?: return
+    private fun handleLinkTap(x: Float, y: Float): Boolean {
+        val child = findChildViewUnder(x, y) ?: return false
         val position = getChildAdapterPosition(child)
-        if (position == NO_POSITION) return
-        val pageLinks = links[position]?.takeIf { it.isNotEmpty() } ?: return
-        val holder = getChildViewHolder(child) as? PageHolder ?: return
-        val drawable = holder.image.drawable ?: return
+        if (position == NO_POSITION) return false
+        val pageLinks = links[position]?.takeIf { it.isNotEmpty() } ?: return false
+        val holder = getChildViewHolder(child) as? PageHolder ?: return false
+        val drawable = holder.image.drawable ?: return false
 
         val localX = x - child.left + holder.scroll.scrollX
         val localY = y - child.top + holder.scroll.scrollY
@@ -361,10 +450,39 @@ class BilanPdfPageView @JvmOverloads constructor(
                 "BilanPdfPageView",
                 "link miss page=$position tap=($x,$y) local=($localX,$localY) drawable=${drawable.intrinsicWidth}x${drawable.intrinsicHeight} links=$pageLinks"
             )
-            return
+            return false
         }
 
         onLinkTapped?.invoke(position, link)
+
+        val pageLeft = (child.left - holder.scroll.scrollX + holder.frame.left).toFloat()
+        val pageTop = (child.top - holder.scroll.scrollY + holder.frame.top).toFloat()
+        val pageWidth = holder.frame.width.takeIf { it > 0 } ?: drawable.intrinsicWidth
+        val pageHeight = holder.frame.height.takeIf { it > 0 } ?: drawable.intrinsicHeight
+        val bounds = floatArrayOf(
+            link.left * drawable.intrinsicWidth,
+            link.top * drawable.intrinsicHeight,
+            link.right * drawable.intrinsicWidth,
+            link.bottom * drawable.intrinsicHeight
+        )
+        holder.image.imageMatrix.mapPoints(bounds)
+        onLinkTap?.invoke(
+            PageLinkTap(
+                displayPage = position,
+                link = link,
+                tapX = x,
+                tapY = y,
+                pageLeft = pageLeft,
+                pageTop = pageTop,
+                pageWidth = pageWidth.toFloat(),
+                pageHeight = pageHeight.toFloat(),
+                linkLeft = pageLeft + bounds[0],
+                linkTop = pageTop + bounds[1],
+                linkRight = pageLeft + bounds[2],
+                linkBottom = pageTop + bounds[3]
+            )
+        )
+        return true
     }
 
     /** Supplies selectable words for one page (normalized rectangles). */
@@ -508,12 +626,46 @@ class BilanPdfPageView @JvmOverloads constructor(
         snapHelper = PagerSnapHelper().also { it.attachToRecyclerView(this) }
     }
 
-    /**
-     * Darkens rendered pages for night reading. Purely a display filter; the
+    /** Darkens rendered pages for night reading. Purely a display filter; the
      * bitmaps and the document are unchanged.
      */
     fun setPageNightMode(enabled: Boolean) {
         nightMode = enabled
+        pageAdapter.notifyDataSetChanged()
+    }
+
+    /** Whether the PDF's own annotations are rendered into page bitmaps. */
+    fun setAnnotationRendering(enabled: Boolean) {
+        if (annotationRendering == enabled) return
+        annotationRendering = enabled
+        invalidateRenders()
+        pageAdapter.notifyDataSetChanged()
+    }
+
+    /** Enables or disables double-tap zoom. */
+    fun setDoubleTapEnabled(enabled: Boolean) {
+        doubleTapEnabled = enabled
+    }
+
+    /** Enables or disables long-press callbacks. */
+    fun setLongPressEnabled(enabled: Boolean) {
+        tapDetector.setIsLongpressEnabled(enabled)
+    }
+
+    /** Whether the horizontal one-page display mode is active. */
+    val isHorizontal: Boolean
+        get() = displayMode == PageDisplayMode.HORIZONTAL
+
+    /** Enables or disables touch scrolling; taps still reach link/text handling. */
+    fun setSwipeEnabled(enabled: Boolean) {
+        swipeEnabled = enabled
+    }
+
+    /** Adds a horizontal/vertical gap between pages, in pixels. */
+    fun setPageSpacing(px: Int) {
+        val value = px.coerceAtLeast(0)
+        if (pageSpacingPx == value) return
+        pageSpacingPx = value
         pageAdapter.notifyDataSetChanged()
     }
 
@@ -533,7 +685,8 @@ class BilanPdfPageView @JvmOverloads constructor(
         // Feed the detectors once for every event, even when the inner
         // HorizontalScrollView consumes the gesture.
         tapDetector.onTouchEvent(event)
-        scaleDetector.onTouchEvent(event)
+        if (swipeEnabled) scaleDetector.onTouchEvent(event)
+        if (!swipeEnabled) return true
         return super.dispatchTouchEvent(event)
     }
 
@@ -574,6 +727,15 @@ class BilanPdfPageView @JvmOverloads constructor(
         onHighlightRemoved = null
         onTextSelected = null
         onLinkTapped = null
+        onLinkTap = null
+        onTap = null
+        onLongPress = null
+        onDrawPage = null
+        forEachVisibleHolder { it.overlay.onDrawOverlay = null }
+        onPageScrolled = null
+        onPageReady = null
+        onPageError = null
+        pageOrder = null
         document = null
         // notifyDataSetChanged throws while RecyclerView is laying out or
         // scrolling, which can happen when release() runs from onDispose during
@@ -631,9 +793,11 @@ class BilanPdfPageView @JvmOverloads constructor(
 
         override fun onBindViewHolder(holder: PageHolder, position: Int) {
             val doc = document ?: return
+            val sourcePage = documentPageAt(position)
             val token = ++holder.token
             val generation = renderGeneration
             val night = nightMode
+            val renderAnnotations = annotationRendering
 
             holder.image.setImageBitmap(null)
             holder.image.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -643,6 +807,9 @@ class BilanPdfPageView @JvmOverloads constructor(
             holder.overlay.setMarks(annotations[position].orEmpty())
             holder.overlay.setTextRuns(textRuns[position].orEmpty())
             holder.overlay.setSelectionMode(selectionMode != SelectionMode.OFF)
+            holder.overlay.onDrawOverlay = onDrawPage?.let { listener ->
+                { canvas, w, h -> listener(canvas, w, h, position) }
+            }
             holder.overlay.onTextSelected = { runs ->
                 if (selectionMode == SelectionMode.MARKER && runs.isNotEmpty()) {
                     addHighlight(
@@ -660,7 +827,15 @@ class BilanPdfPageView @JvmOverloads constructor(
                 } else {
                     LayoutParams.WRAP_CONTENT
                 }
-            )
+            ).apply {
+                if (pageSpacingPx > 0) {
+                    if (displayMode == PageDisplayMode.HORIZONTAL) {
+                        setMargins(pageSpacingPx / 2, 0, pageSpacingPx - pageSpacingPx / 2, 0)
+                    } else {
+                        setMargins(0, pageSpacingPx / 2, 0, pageSpacingPx - pageSpacingPx / 2)
+                    }
+                }
+            }
 
             val spanCount = if (doublePage && displayMode == PageDisplayMode.VERTICAL) 2 else 1
             val targetWidth =
@@ -676,14 +851,28 @@ class BilanPdfPageView @JvmOverloads constructor(
             } else {
                 // Two-page mode always fits the column width, otherwise a
                 // height-fitted page would overlap its neighbour.
-                val placeholder = if (fitMode == PageFitMode.HEIGHT && !doublePage) {
-                    val h = (targetHeight * zoom).toInt().coerceAtLeast(1)
-                    val displayAspect = displayedAspect(PLACEHOLDER_ASPECT)
-                    h to (h / displayAspect).toInt().coerceAtLeast(1)
-                } else {
-                    val w = (targetWidth * zoom).toInt().coerceAtLeast(1)
-                    val displayAspect = displayedAspect(PLACEHOLDER_ASPECT)
-                    w to (w * displayAspect).toInt().coerceAtLeast(1)
+                val placeholder = when {
+                    fitMode == PageFitMode.HEIGHT && !doublePage -> {
+                        val h = (targetHeight * zoom).toInt().coerceAtLeast(1)
+                        val displayAspect = displayedAspect(PLACEHOLDER_ASPECT)
+                        h to (h / displayAspect).toInt().coerceAtLeast(1)
+                    }
+                    fitMode == PageFitMode.BOTH && !doublePage -> {
+                        val displayAspect = displayedAspect(PLACEHOLDER_ASPECT)
+                        PageBitmapSize.calculateFitFull(
+                            widthPoints = 1f,
+                            heightPoints = displayAspect,
+                            viewportWidth = targetWidth,
+                            viewportHeight = targetHeight,
+                            zoom = zoom,
+                            fallbackAspect = displayAspect
+                        )
+                    }
+                    else -> {
+                        val w = (targetWidth * zoom).toInt().coerceAtLeast(1)
+                        val displayAspect = displayedAspect(PLACEHOLDER_ASPECT)
+                        w to (w * displayAspect).toInt().coerceAtLeast(1)
+                    }
                 }
                 holder.frame.layoutParams =
                     FrameLayout.LayoutParams(placeholder.first, placeholder.second)
@@ -701,7 +890,7 @@ class BilanPdfPageView @JvmOverloads constructor(
                     try {
                         val cached = cachedBitmap(generation, position)
                         val bitmap = cached ?: run {
-                            val info = doc.pageInfo(position)
+                            val info = doc.pageInfo(sourcePage)
                             if (info.widthPoints > 0f && info.heightPoints > 0f) {
                                 pageAspects[position] = info.heightPoints / info.widthPoints
                             }
@@ -724,8 +913,12 @@ class BilanPdfPageView @JvmOverloads constructor(
                                 bitmapSize(info, targetWidth, targetHeight, zoom)
 
                             val rendered = doc.renderPage(
-                                position,
-                                RenderOptions(bitmapWidth, bitmapHeight)
+                                sourcePage,
+                                RenderOptions(
+                                    bitmapWidth,
+                                    bitmapHeight,
+                                    renderAnnotations = renderAnnotations
+                                )
                             ) as BitmapRenderResult
 
                             if (released || !storeBitmap(generation, position, rendered.bitmap)) {
@@ -755,6 +948,7 @@ class BilanPdfPageView @JvmOverloads constructor(
                                 // bitmap existed; redraw it now.
                                 holder.overlay.invalidate()
                                 centerScroll(holder)
+                                onPageReady?.invoke(position)
                             }
                             if (token == holder.token && generation == renderGeneration) {
                                 prefetchAround(position, targetWidth, targetHeight)
@@ -762,7 +956,10 @@ class BilanPdfPageView @JvmOverloads constructor(
                         }
                     } catch (t: Throwable) {
                         mainHandler.post {
-                            if (!released && token == holder.token) onError?.invoke(t)
+                            if (!released && token == holder.token) {
+                                onPageError?.invoke(position, t)
+                                onError?.invoke(t)
+                            }
                         }
                     }
                 }
@@ -796,6 +993,7 @@ class BilanPdfPageView @JvmOverloads constructor(
         holder.overlay.invalidate()
         centerScroll(holder)
         refreshTiles(holder)
+        onPageReady?.invoke(page)
     }
 
     /** Page aspect as displayed after rotation. */
@@ -902,10 +1100,11 @@ class BilanPdfPageView @JvmOverloads constructor(
                     val doc = document ?: return@execute
 
                     val rendered = doc.renderPage(
-                        key.page,
+                        documentPageAt(key.page),
                         RenderOptions(
                             fullWidth,
                             fullHeight,
+                            renderAnnotations = annotationRendering,
                             region = RenderRegion(left, top, tileWidth, tileHeight)
                         )
                     ) as BitmapRenderResult
@@ -946,8 +1145,8 @@ class BilanPdfPageView @JvmOverloads constructor(
         info: PdfPageInfo,
         targetWidth: Int,
         targetHeight: Int
-    ): Pair<Int, Int> = if (displayMode == PageDisplayMode.HORIZONTAL) {
-        PageBitmapSize.calculateFitFull(
+    ): Pair<Int, Int> = when {
+        displayMode == PageDisplayMode.HORIZONTAL -> PageBitmapSize.calculateFitFull(
             widthPoints = info.widthPoints,
             heightPoints = info.heightPoints,
             viewportWidth = targetWidth,
@@ -955,16 +1154,22 @@ class BilanPdfPageView @JvmOverloads constructor(
             zoom = zoom,
             fallbackAspect = PLACEHOLDER_ASPECT
         )
-    } else if (fitMode == PageFitMode.HEIGHT && !doublePage) {
-        PageBitmapSize.calculateHeightFull(
+        fitMode == PageFitMode.HEIGHT && !doublePage -> PageBitmapSize.calculateHeightFull(
             widthPoints = info.widthPoints,
             heightPoints = info.heightPoints,
             targetHeight = targetHeight,
             zoom = zoom,
             fallbackAspect = PLACEHOLDER_ASPECT
         )
-    } else {
-        PageBitmapSize.calculateFull(
+        fitMode == PageFitMode.BOTH && !doublePage -> PageBitmapSize.calculateFitFull(
+            widthPoints = info.widthPoints,
+            heightPoints = info.heightPoints,
+            viewportWidth = targetWidth,
+            viewportHeight = targetHeight,
+            zoom = zoom,
+            fallbackAspect = PLACEHOLDER_ASPECT
+        )
+        else -> PageBitmapSize.calculateFull(
             widthPoints = info.widthPoints,
             heightPoints = info.heightPoints,
             targetWidth = targetWidth,
@@ -991,26 +1196,27 @@ class BilanPdfPageView @JvmOverloads constructor(
         val doc = document ?: return
         if (released) return
         val generation = renderGeneration
-        val pageCount = try {
-            doc.pageCount
+        val displayCount = try {
+            pageCount
         } catch (_: Throwable) {
             // The caller may have closed the document while the render callback
             // was queued; preloading is optional, so give up quietly.
             return
         }
-        for (page in PagePreload.around(position, pageCount)) {
-            if (cachedBitmap(generation, page) != null) continue
-            val key = (generation.toLong() shl 32) or (page.toLong() and 0xffffffffL)
+        for (position in PagePreload.around(position, displayCount)) {
+            if (cachedBitmap(generation, position) != null) continue
+            val key = (generation.toLong() shl 32) or (position.toLong() and 0xffffffffL)
             if (!prefetching.add(key)) continue
 
+            val sourcePage = documentPageAt(position)
             val info = try {
-                doc.pageInfo(page)
+                doc.pageInfo(sourcePage)
             } catch (_: Throwable) {
                 prefetching.remove(key)
                 continue
             }
             if (info.widthPoints > 0f && info.heightPoints > 0f) {
-                pageAspects[page] = info.heightPoints / info.widthPoints
+                pageAspects[position] = info.heightPoints / info.widthPoints
             }
             val (bitmapWidth, bitmapHeight) =
                 bitmapSize(info, targetWidth, targetHeight, zoom)
@@ -1019,13 +1225,17 @@ class BilanPdfPageView @JvmOverloads constructor(
                 executor.execute {
                     try {
                         if (released || generation != renderGeneration) return@execute
-                        if (cachedBitmap(generation, page) != null) return@execute
+                        if (cachedBitmap(generation, position) != null) return@execute
                         val rendered = doc.renderPage(
-                            page,
-                            RenderOptions(bitmapWidth, bitmapHeight)
+                            sourcePage,
+                            RenderOptions(
+                                bitmapWidth,
+                                bitmapHeight,
+                                renderAnnotations = annotationRendering
+                            )
                         ) as BitmapRenderResult
                         if (released || generation != renderGeneration ||
-                            !storeBitmap(generation, page, rendered.bitmap)
+                            !storeBitmap(generation, position, rendered.bitmap)
                         ) {
                             rendered.bitmap.recycle()
                         }
@@ -1050,36 +1260,42 @@ class BilanPdfPageView @JvmOverloads constructor(
         targetWidth: Int,
         targetHeight: Int,
         zoom: Float
-    ): Pair<Int, Int> =
-        if (displayMode == PageDisplayMode.HORIZONTAL) {
-            PageBitmapSize.calculateFit(
-                widthPoints = info.widthPoints,
-                heightPoints = info.heightPoints,
-                viewportWidth = targetWidth,
-                viewportHeight = targetHeight,
-                zoom = 1f,
-                pixelBudget = bitmapPixelBudget,
-                fallbackAspect = PLACEHOLDER_ASPECT
-            )
-        } else if (fitMode == PageFitMode.HEIGHT && !doublePage) {
-            PageBitmapSize.calculateHeight(
-                widthPoints = info.widthPoints,
-                heightPoints = info.heightPoints,
-                targetHeight = targetHeight,
-                zoom = zoom,
-                pixelBudget = bitmapPixelBudget,
-                fallbackAspect = PLACEHOLDER_ASPECT
-            )
-        } else {
-            PageBitmapSize.calculate(
-                widthPoints = info.widthPoints,
-                heightPoints = info.heightPoints,
-                targetWidth = targetWidth,
-                zoom = zoom,
-                pixelBudget = bitmapPixelBudget,
-                fallbackAspect = PLACEHOLDER_ASPECT
-            )
-        }
+    ): Pair<Int, Int> = when {
+        displayMode == PageDisplayMode.HORIZONTAL -> PageBitmapSize.calculateFit(
+            widthPoints = info.widthPoints,
+            heightPoints = info.heightPoints,
+            viewportWidth = targetWidth,
+            viewportHeight = targetHeight,
+            zoom = 1f,
+            pixelBudget = bitmapPixelBudget,
+            fallbackAspect = PLACEHOLDER_ASPECT
+        )
+        fitMode == PageFitMode.HEIGHT && !doublePage -> PageBitmapSize.calculateHeight(
+            widthPoints = info.widthPoints,
+            heightPoints = info.heightPoints,
+            targetHeight = targetHeight,
+            zoom = zoom,
+            pixelBudget = bitmapPixelBudget,
+            fallbackAspect = PLACEHOLDER_ASPECT
+        )
+        fitMode == PageFitMode.BOTH && !doublePage -> PageBitmapSize.calculateFit(
+            widthPoints = info.widthPoints,
+            heightPoints = info.heightPoints,
+            viewportWidth = targetWidth,
+            viewportHeight = targetHeight,
+            zoom = zoom,
+            pixelBudget = bitmapPixelBudget,
+            fallbackAspect = PLACEHOLDER_ASPECT
+        )
+        else -> PageBitmapSize.calculate(
+            widthPoints = info.widthPoints,
+            heightPoints = info.heightPoints,
+            targetWidth = targetWidth,
+            zoom = zoom,
+            pixelBudget = bitmapPixelBudget,
+            fallbackAspect = PLACEHOLDER_ASPECT
+        )
+    }
 
     private class PageHolder(
         val scroll: HorizontalScrollView,

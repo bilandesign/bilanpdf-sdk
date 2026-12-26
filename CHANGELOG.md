@@ -4,6 +4,26 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **AndroidPdfViewer compatibility expansion (source on `main`, not in
+  published `0.2.0`):** `bilanpdf-compat-androidpdfviewer` now maps
+  `fromStream`/`fromSource`, `pages(int...)`, `password`, `pageFitPolicy`,
+  scroll handles, link handlers and the legacy `onError`/`onPageError`/
+  `onPageScroll`/`onRender`/`onDraw`/`onTap`/`onLongPress` listeners. `PDFView`
+  extends `RelativeLayout`, recycles/reloads safely, exposes zoom/navigation/
+  state controls and the legacy constants. Its built-in `DocumentSource`
+  classes, `DefaultLinkHandler`, `DefaultScrollHandle`, `LinkTapEvent` and
+  exceptions are provided; custom `DocumentSource` implementations are not
+  bridged. Layout/coordinate APIs and some display options remain documented
+  approximations, and internal AndroidPdfViewer classes are not reimplemented.
+  Verified by 4 instrumented tests in `PDFViewCompatTest`; `bilanpdf-viewer`
+  gained page ordering, fit-both mode, draw/link/long-press hooks and
+  annotation-rendering/spacing/swipe/double-tap controls (8 device tests still
+  passing). Totals: 96 JVM, 139 device, 15 Rust tests.
+
 ## [0.2.0] - 2026-12-25
 
 Second release: platform completion, search upgrade and long-term signatures.

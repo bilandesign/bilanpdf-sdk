@@ -1,13 +1,19 @@
 # AndroidPdfViewer compatibility module
 
 **Last updated:** 25 December 2026
-**Version:** 0.2.0
+**Version:** 0.2.0 (published) and unreleased compatibility expansion on `main`
 
 `bilanpdf-compat-androidpdfviewer` provides a compatibility layer over BilanPDF
 for apps that use the legacy AndroidPdfViewer package
 (`com.github.barteksc.pdfviewer`). It is a dependency-only replacement for apps
-whose usage stays within the supported subset listed below. It is **not yet a
-complete reimplementation** of every AndroidPdfViewer class and method.
+whose usage stays within the supported API subset listed below. It is **not a
+complete reimplementation** of every AndroidPdfViewer class, internal behavior
+or layout detail.
+
+> **Release status:** the published `0.2.0` artifact on Maven Central contains
+> only the initial, smaller subset (documented in its tag). The API expansion
+> described on this page is in the SDK source on `main` and has **not been
+> published** yet; it will be included in the next release.
 
 ## What AndroidPdfViewer supports
 
@@ -31,7 +37,7 @@ Checked against the official repository and its README on 25 December 2026:
 
 | Use case | Module / API |
 |---|---|
-| Existing Java/Kotlin app using the supported AndroidPdfViewer API with XML or Android Views | `bilanpdf-compat-androidpdfviewer`: recreates `com.github.barteksc.pdfviewer.PDFView`, `Configurator` and two legacy listeners over BilanPDF |
+| Existing Java/Kotlin app using the supported AndroidPdfViewer API with XML or Android Views | `bilanpdf-compat-androidpdfviewer`: recreates `com.github.barteksc.pdfviewer.PDFView`, `Configurator`, listeners, sources and helper types listed below over BilanPDF |
 | New or existing Jetpack Compose app | `bilanpdf-compose`: `BilanPdfViewer`, `BilanPdfViewerState`, `BilanPdfDocumentViewModel`/`BilanPdfDocumentHost`, and `BilanPdfComposeKit` |
 | Flutter app | `flutter/bilanpdf_flutter` plugin |
 | Kotlin/Java app that does not need the legacy API | `bilanpdf-viewer` (`BilanPdfPageView`), `bilanpdf-core` and the other SDK modules |
@@ -47,6 +53,9 @@ dependencies {
     implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
 }
 ```
+
+The expanded API below requires the unreleased `main` source build (or the next
+published version) until a release containing it is available.
 
 See [DEPENDENCIES.md](DEPENDENCIES.md) for how this module differs from
 `bilanpdf-viewer`, `bilanpdf-compose` and `bilanpdf-java` and which dependency
@@ -70,65 +79,145 @@ Consumer requirements:
 Apps still on `compileSdk 36`, `minSdk 21` or an older Android Gradle Plugin
 must update their build configuration before adding this module.
 
-### Implemented legacy API (0.2.0)
+### Implemented legacy API (source on `main`)
 
-- `com.github.barteksc.pdfviewer.PDFView` (extends `FrameLayout`):
-  - constructors `(Context)`, `(Context, AttributeSet)` and
-    `(Context, AttributeSet, Int)`;
-  - `fromAsset(String)`, `fromFile(File)`, `fromUri(Uri)`,
-    `fromBytes(byte[])`;
-  - `jumpTo(int, boolean)` (the animation flag is ignored);
-  - `getCurrentPage()` / `currentPage` and `getPageCount()` / `pageCount`;
-  - `getDocumentMeta()` and `getTableOfContents()`;
-  - `recycle()` (releases the view and closes the document).
-- `PDFView.Configurator`:
-  - `defaultPage(int)`, `nightMode(boolean)`;
-  - `swipeHorizontal(boolean)` (maps to horizontal/vertical display mode);
-  - `pageSnap(boolean)`;
-  - `onPageChange(OnPageChangeListener)`,
-    `onLoad(OnLoadCompleteListener)`;
-  - `onError((Throwable) -> Unit)` (Kotlin function type only);
-  - `load()`;
-  - accepted but ignored compatibility options:
-    `enableAnnotationRendering`, `enableSwipe`, `enableDoubletap`,
-    `enableAntialiasing`, `autoSpacing`, `fitEachPage`, `pageFling`,
-    `spacing`.
-- Listener interfaces:
-  `com.github.barteksc.pdfviewer.listener.OnPageChangeListener` and
-  `com.github.barteksc.pdfviewer.listener.OnLoadCompleteListener`.
+`com.github.barteksc.pdfviewer.PDFView extends RelativeLayout`:
 
-### Not implemented yet
+- Constructors `(Context)`, `(Context, AttributeSet)` and
+  `(Context, AttributeSet, Int)`, and public constants `DEFAULT_MIN_SCALE`,
+  `DEFAULT_MID_SCALE`, `DEFAULT_MAX_SCALE`.
+- Sources: `fromAsset(String)`, `fromFile(File)`, `fromUri(Uri)`,
+  `fromBytes(byte[])`, `fromStream(InputStream)` (reads the stream once on a
+  worker thread and closes it), and `fromSource(DocumentSource)`.
+- Lifecycle: `recycle()`, `isRecycled()`, `loadPages()`; `recycle()` is
+  idempotent and reusable, and a later `load()` opens a fresh document and
+  view. `onDetachedFromWindow()` recycles the view.
+- Document data: `getCurrentPage()` / `currentPage`, `getPageCount()` /
+  `pageCount`, `getDocumentMeta()`, `getTableOfContents()`,
+  `getLinks(int)` (PDF-point rectangles).
+- Navigation and position: `jumpTo(int, boolean)`, `jumpTo(int)`,
+  `getPositionOffset()`, `setPositionOffset(float)`,
+  `setPositionOffset(float, boolean)`, `getPageAtPositionOffset(float)`,
+  `moveTo(float, float)`, `moveTo(float, float, boolean)`,
+  `moveRelativeTo(float, float)`, `stopFling()`, `performPageSnap()`,
+  `getCurrentXOffset()`, `getCurrentYOffset()`, `fitToWidth(int)`.
+- Scale and zoom: `getZoom()`, `zoomTo(float)`, `zoomCenteredTo(float, PointF)`,
+  `zoomCenteredRelativeTo(float, PointF)`, `resetZoom()`,
+  `resetZoomWithAnimation()`, `zoomWithAnimation(float)`,
+  `zoomWithAnimation(float, float, float)`, `isZooming()`,
+  `getMinZoom()`/`setMinZoom(float)`, `getMidZoom()`/`setMidZoom(float)`,
+  `getMaxZoom()`/`setMaxZoom(float)`, `toRealScale(float)`,
+  `toCurrentScale(float)`.
+- View state: `setSwipeEnabled(boolean)` / `isSwipeEnabled()`,
+  `isSwipeVertical()`, `setNightMode(boolean)`,
+  `enableAnnotationRendering(boolean)` / `isAnnotationRendering()`,
+  `enableAntialiasing(boolean)` / `isAntialiasing()`,
+  `enableRenderDuringScale(boolean)` / `doRenderDuringScale()`,
+  `useBestQuality(boolean)` / `isBestQuality()`,
+  `setPageFling(boolean)` / `isPageFlingEnabled()`,
+  `setPageSnap(boolean)` / `isPageSnap()`, `getPageFitPolicy()`,
+  `isFitEachPage()`, `getSpacingPx()`, `isAutoSpacingEnabled()`,
+  `getPageSize(int)`, `documentFitsView()`, `pageFillsScreen()`,
+  `canScrollHorizontally(int)`, `canScrollVertically(int)`.
 
-If an app uses any of the following, 0.2.0 will not compile as a drop-in
-replacement:
+`PDFView.Configurator` (returned by the `from*` methods):
 
-- `PDFView.fromStream(InputStream)`, `fromSource(DocumentSource)`;
-- `Configurator.pages(int...)`, `password(String)`,
-  `pageFitPolicy(FitPolicy)`, `scrollHandle(ScrollHandle)`,
-  `linkHandler(LinkHandler)`, `disableLongpress()`;
-- listener overloads and interfaces: `OnErrorListener` (Java
-  `onError(OnErrorListener)`), `OnPageErrorListener`, `OnDrawListener`,
-  `OnPageScrollListener`, `OnRenderListener`, `OnTapListener`,
-  `OnLongPressListener`;
-- helper types: `com.github.barteksc.pdfviewer.util.FitPolicy`,
-  `scroll.ScrollHandle` / `DefaultScrollHandle`,
-  `source.DocumentSource` implementations, `link.LinkHandler`,
-  `PageRenderingException`, `FileNotFoundException`, and
-  `PDFView.getLinks(int)` (`PdfDocument.Link`);
-- runtime view controls and queries: zoom APIs, offset/move APIs,
-  `getPageSize`, `fitToWidth`, `stopFling`, `loadPages`, `setSwipeEnabled`,
-  `setNightMode`, `setPageFling`, `setPageSnap`, `is*` state getters, and the
-  `PDFView` overload `jumpTo(int)`.
+- `pages(int...)`, `password(String)`, `defaultPage(int)`,
+  `swipeHorizontal(boolean)`, `enableSwipe(boolean)`,
+  `enableDoubletap(boolean)`, `enableAnnotationRendering(boolean)`,
+  `nightMode(boolean)`, `enableAntialiasing(boolean)`, `spacing(int)` (dp),
+  `autoSpacing(boolean)`, `pageFitPolicy(FitPolicy)`, `fitEachPage(boolean)`,
+  `pageSnap(boolean)`, `pageFling(boolean)`, `disableLongpress()`,
+  `scrollHandle(ScrollHandle)`, `linkHandler(LinkHandler)`, `load()`.
+- Listeners: `onLoad(OnLoadCompleteListener)`,
+  `onError(OnErrorListener)` plus the Kotlin-only lambda overload
+  `onError((Throwable) -> Unit)` kept from 0.2.0,
+  `onPageError(OnPageErrorListener)`,
+  `onPageChange(OnPageChangeListener)`,
+  `onPageScroll(OnPageScrollListener)`,
+  `onRender(OnRenderListener)`, `onDraw(OnDrawListener)`,
+  `onDrawAll(OnDrawListener)`, `onTap(OnTapListener)`,
+  `onLongPress(OnLongPressListener)`.
+- Option mapping: `pages` selects/reorders a subset (duplicates allowed,
+  out-of-range indices ignored; `pages()` with no arguments gives zero pages).
+  `pageFitPolicy` maps `WIDTH`, `HEIGHT` and `BOTH` to the viewer fit mode.
+  `spacing` is converted from dp to pixels and applied between pages.
+  `swipeHorizontal(true)` selects horizontal paging. `enableSwipe`,
+  `enableDoubletap`, `enableAnnotationRendering`, `nightMode` and
+  `disableLongpress` control the corresponding viewer behavior.
+  `pageSnap`/`pageFling` both enable the viewer's single page-snap flag (OR).
+  `linkHandler` defaults to `DefaultLinkHandler` in the compat module.
+- `recycle()` clears listeners, closes the document, removes the old scroll
+  handle layout and resets state/options to defaults. Calling `load()` on a
+  loaded view recycles it first instead of throwing.
 
-Behavioral gaps in the implemented subset:
+Listener interfaces in `com.github.barteksc.pdfviewer.listener`:
+`OnLoadCompleteListener`, `OnPageChangeListener`, `OnErrorListener`,
+`OnPageErrorListener`, `OnPageScrollListener`, `OnRenderListener`,
+`OnDrawListener`, `OnTapListener`, `OnLongPressListener`.
 
-- `enableAnnotationRendering(false)` does not disable annotation rendering.
-- `autoSpacing`, `spacing`, `enableSwipe`, `enableDoubletap`,
-  `enableAntialiasing`, `fitEachPage` and `pageFling` are accepted but have
-  no effect.
-- `jumpTo(page, animate)` ignores `animate`.
-- `PDFView` extends `FrameLayout`, not `RelativeLayout`.
-- `recycle()` also shuts down the internal loader permanently.
+Helper types:
+
+- `util.FitPolicy` (`WIDTH`, `HEIGHT`, `BOTH`).
+- `scroll.ScrollHandle` and `scroll.DefaultScrollHandle` (simplified
+  scrollbar/page-number handle).
+- `link.LinkHandler` and `link.DefaultLinkHandler` (opens non-empty link URIs
+  with `ACTION_VIEW`; performs internal destination jumps when the destination
+  document page is in the current `pages` list).
+- `model.LinkTapEvent`; `PdfDocument.Meta`, `PdfDocument.Bookmark`,
+  `PdfDocument.Link` and `SizeF` from the provided `pdfium-android`.
+- `source.DocumentSource` plus built-in `AssetSource`, `FileSource`,
+  `UriSource`, `ByteArraySource` and `InputStreamSource`. The built-in sources
+  implement the legacy `createDocument(Context, PdfiumCore, String)` method and
+  are also bridged to BilanPDF when passed to `fromSource`.
+- `exception.PageRenderingException` and `exception.FileNotFoundException`.
+
+### Known limitations and behavioral differences
+
+- **Custom `DocumentSource` implementations are not bridged.** Only the
+  built-in sources work with `fromSource`; a custom implementation that creates
+  a raw pdfium `PdfDocument` fails through the error listener with a clear
+  message. `InputStreamSource` reads its stream once and is not reusable.
+- **Not every class is reimplemented.** The compatibility target is the
+  Java/Kotlin Android Views API above. AndroidPdfViewer's internal rendering
+  classes and package-level hooks (such as `PagesLoader`, `DragPinchManager`,
+  `PdfFile`, `PageSizeCalculator`, `PagePart`, animation/cache helpers and
+  `Callbacks`) are not part of this module; code that references those
+  internals will not compile against it.
+- **Approximate layout and coordinate APIs.** The viewer is a
+  `RecyclerView`-backed page view, not AndroidPdfViewer's custom canvas. As a
+  result `getPageSize`, `documentFitsView`, `pageFillsScreen`,
+  `getPageAtPositionOffset`, `getCurrentXOffset`/`getCurrentYOffset`,
+  `getPositionOffset`/`setPositionOffset`, `moveTo` and `fitToWidth` are
+  approximations based on the current viewport and scroll position. In
+  horizontal paging mode the viewer always fits each page to the screen, so
+  `pageFitPolicy` is not applied there. `getPageSize` is the fitted size at
+  zoom 1, not the zoomed size.
+- **Stored-only options and scale limits.** `useBestQuality`,
+  `enableRenderDuringScale`, `enableAntialiasing`, `autoSpacing` and
+  `fitEachPage` are stored and returned by their getters but do not change
+  rendering or layout. `autoSpacing` does not reproduce AndroidPdfViewer's
+  variable page centering, and both `fitEachPage` values fit each page
+  individually. `minZoom`/`midZoom`/`maxZoom` store their values but do not
+  constrain the viewer, which still clamps gesture/API zoom to 0.5–4.0. The
+  zoom centering/pivot arguments and `jumpTo`/zoom animation flags are ignored
+  (operations are immediate).
+- **`pageSnap` and `pageFling` are combined.** Both map to one viewer snap
+  flag, so they cannot be configured independently.
+- **Drawing and link-tap coordinates are approximate.** `onDraw`/`onDrawAll`
+  receive the per-page overlay canvas and its pixel size rather than the
+  legacy document-canvas transform; `onDraw` fires for the current page and
+  `onDrawAll` for every drawn page. Link tap events and `getLinks` use PDF
+  points for the link rectangle and view-derived coordinates for
+  `LinkTapEvent` fields; `DefaultLinkHandler` uses only the URI and destination
+  page index.
+- **Password handling is pass-through.** `password(String)` is forwarded to
+  BilanPDF; the current instrumented test uses an unprotected sample and does
+  not verify encrypted PDFs.
+- **Rendering and interaction are BilanPDF behavior.** PDFium remains a
+  third-party dependency; document loading/rendering issues in PDFium or
+  `pdfium-android` may require upstream changes, workarounds or a fork. The
+  module owns its compatibility code only.
 
 For APIs outside this subset, either migrate the affected call sites to
 `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose), or report the missing
@@ -139,11 +228,16 @@ API in an issue so it can be added.
 ```java
 PDFView pdfView = findViewById(R.id.pdfView);
 pdfView.fromAsset("book.pdf")
+    .pages(0, 2, 1)
     .defaultPage(0)
     .nightMode(false)
     .swipeHorizontal(false)
+    .pageFitPolicy(FitPolicy.WIDTH)
+    .spacing(8)
+    .scrollHandle(new DefaultScrollHandle(this))
     .onPageChange(this)
     .onLoad(this)
+    .onError(this)
     .load();
 
 // Later:
@@ -173,12 +267,16 @@ directly from a ViewModel or coroutine in a Compose app.
   the same `com.github.barteksc.pdfviewer` package and classes would collide.
 - Existing XML layouts and Java/Kotlin calls that stay within the implemented
   subset keep using `com.github.barteksc.pdfviewer.PDFView` and `Configurator`.
-  The view opens the document itself and `recycle()` releases it and closes the
+  The view opens the document itself; `recycle()` releases it and closes the
   document.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
-- The module is verified by the instrumented test `PDFViewCompatTest` in
-  `bilanpdf-compat-androidpdfviewer`, covering the supported subset above.
+- The main module is verified by the instrumented test `PDFViewCompatTest` in
+  `bilanpdf-compat-androidpdfviewer` (4 tests on the Android emulator). The
+  test covers the legacy load/listeners, `pages` subset/order, recycle and
+  reload, stream/source opening, errors, options, zoom/navigation queries,
+  scroll handle attachment and basic drawing/link hooks; it does not exercise
+  encrypted PDFs, non-empty link fixtures or every animation/drawing path.
 
 ## References
 

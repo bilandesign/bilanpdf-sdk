@@ -158,12 +158,7 @@ pdfView.jumpTo(page, true);
 pdfView.recycle();
 ```
 
-**مهم:** هذه الطبقة تنفذ حالياً مجموعة فرعية فقط من واجهة AndroidPdfViewer.
-بعض الدوال مثل `fromStream` و`fromSource` و`pages(int...)` و`password` و
-`pageFitPolicy` و`scrollHandle` و`onError(OnErrorListener)` و`onPageError` و
-`onDraw` ومعظم أدوات التكبير/التمرير غير منفذة بعد، لذلك لا يعمل كل تطبيق
-بمجرد تغيير التبعية. راجع القائمة الكاملة والنطاق بدقة في
-[`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
+**مهم:** هذه الطبقة تنفذ مجموعة فرعية فقط من واجهة AndroidPdfViewer، وليست إعادة تنفيذ كاملة. تحتوي الحزمة المنشورة `0.2.0` على المجموعة الأولية فقط؛ أما المصدر على `main` (غير منشور بعد) فيضيف `fromStream`/`fromSource` و`pages(int...)` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` و`onError(OnErrorListener)` و`onPageError` و`onDraw` والمستمعات الأخرى وأدوات التكبير/التمرير مع تقريبات وقيود موثقة، ولا يربط تطبيقات `DocumentSource` المخصصة. لذلك لا يعمل كل تطبيق بمجرد تغيير التبعية. راجع القائمة الكاملة والنطاق بدقة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
 
 ### 3.5 الوحدات الاختيارية
 
@@ -197,7 +192,7 @@ dependencies {
 | `bilanpdf-export` | `io.github.bilandesign:bilanpdf-export:0.2.0` | تصدير النص/Markdown/صور الصفحات/التعليقات/DOCX | تصدير محتوى المستند | `bilanpdf-core` |
 | `bilanpdf-native` | `io.github.bilandesign:bilanpdf-native:0.2.0` | نواة Rust الاختيارية عبر JNI (تطبيع النص + الحجب الجراحي) | عند استخدام النواة الأصلية مباشرة (يجلبها `tools` تلقائياً) | — |
 | `bilanpdf-java` | `io.github.bilandesign:bilanpdf-java:0.2.0` | واجهات Java حاجزة ملائمة | مشاريع Java التي تريد استدعاءات متزامنة مبسطة | `core`، `tools`، `signatures`، `export`، `annotations`، `storage`، `viewer` |
-| `bilanpdf-compat-androidpdfviewer` | `io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0` | إعادة توفير حزمة `com.github.barteksc.pdfviewer` لمجموعة فرعية من واجهة AndroidPdfViewer | فقط عند استبدال AndroidPdfViewer في تطبيق Views قائم | `core`، `viewer`، `engine-pdfium`، `pdfium-android` |
+| `bilanpdf-compat-androidpdfviewer` | `io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0` | إعادة توفير حزمة `com.github.barteksc.pdfviewer` لمجموعة فرعية من واجهة AndroidPdfViewer (التوسعة على `main` غير منشورة بعد في `0.2.0`) | فقط عند استبدال AndroidPdfViewer في تطبيق Views قائم | `core`، `viewer`، `engine-pdfium`، `pdfium-android` |
 
 ---
 
@@ -209,7 +204,7 @@ dependencies {
 | `Dependency ... requires ... compileSdk 37` أو `minCompileSdk` | التطبيق على `compileSdk` أقل من 37.1 | ارفع `compileSdk` إلى 37.1 و`minSdk` إلى 23 وحدّث AGP إذا لزم |
 | `uses-sdk:minSdkVersion ... cannot be smaller than version 23` | `minSdk` في التطبيق أقل من 23 | ارفع `minSdk` إلى 23 |
 | `Duplicate class com.github.barteksc.pdfviewer...` | بقاء تبعية AndroidPdfViewer الأصلية مع طبقة التوافق | احذف التبعية القديمة بالكامل |
-| `Unresolved reference: fromStream` أو `pages` أو `pageFitPolicy` أو `onDraw` ... | استخدام API غير منفذ في طبقة التوافق | عدّل الكود إلى `BilanPdfPageView`/`BilanPdfViewer`، أو اطلب إضافة الـAPI، أو راجع [نطاق التوافق](ANDROIDPDFVIEWER_COMPAT.md) |
+| `Unresolved reference: ...` لاستدعاء من AndroidPdfViewer غير مدعوم أو من توسعة `main` غير المنشورة في `0.2.0` | استخدام API غير متوفر في إصدار طبقة التوافق المستخدم | راجع [نطاق التوافق](ANDROIDPDFVIEWER_COMPAT.md)؛ حدّث الحزمة عند نشر التوسعة، أو اطلب إضافة الـAPI، أو استخدم `BilanPdfPageView`/`BilanPdfViewer` |
 | `Unresolved reference: PDFView` | أضفت `bilanpdf-viewer` بدلاً من `bilanpdf-compat-androidpdfviewer` | استخدم `bilanpdf-compat-androidpdfviewer:0.2.0` مع إزالة الأصلية، أو استخدم واجهة `BilanPdfPageView` |
 | `Unresolved reference: BilanPdfPageView` | أضفت `bilanpdf-compat-androidpdfviewer` فقط | أضف `bilanpdf-viewer:0.2.0` (و`bilanpdf-engine-pdfium:0.2.0` للعرض) |
 

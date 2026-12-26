@@ -705,7 +705,7 @@ It is a dependency-only replacement for apps whose usage stays within the suppor
 implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
 ```
 
-The module requires `compileSdk 37.1` and `minSdk 23`, and transitively provides `bilanpdf-core`, `bilanpdf-viewer`, `bilanpdf-engine-pdfium` and `pdfium-android`. It is not yet a complete reimplementation of every AndroidPdfViewer class and method: `fromStream`, `pages`, `pageFitPolicy`, scroll/zoom controls and most other listeners are not implemented. It supports Java/Kotlin with Android Views only and does not provide a native Jetpack Compose API (the support request in Issue #1158 remains open) or Flutter. It is therefore not wrapped in `bilanpdf-compose`; Compose applications use `BilanPdfViewer` directly, and Flutter applications use the plugin. Using the old `PDFView` inside `AndroidView` is technically possible as a migration bridge, but it is not an official Compose API and is not covered by Compose tests.
+The module requires `compileSdk 37.1` and `minSdk 23`, and transitively provides `bilanpdf-core`, `bilanpdf-viewer`, `bilanpdf-engine-pdfium` and `pdfium-android`. The published `0.2.0` artifact contains the initial subset only; the source on `main` (unreleased) expands it with `fromStream`/`fromSource`, `pages`/`password`/`pageFitPolicy`, scroll handles, link handlers, all legacy listeners, zoom/navigation controls and reusable `recycle()`, with documented approximations and remaining limitations. It is still not a complete reimplementation of every AndroidPdfViewer class or internal behavior. It supports Java/Kotlin with Android Views only and does not provide a native Jetpack Compose API (the support request in Issue #1158 remains open) or Flutter. It is therefore not wrapped in `bilanpdf-compose`; Compose applications use `BilanPdfViewer` directly, and Flutter applications use the plugin. Using the old `PDFView` inside `AndroidView` is technically possible as a migration bridge, but it is not an official Compose API and is not covered by Compose tests.
 
 Verifying actual application behavior and testing the functions it relies on remains necessary in any migration between libraries. Details are in [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md).
 
@@ -841,7 +841,7 @@ The BilanPDF project documents JVM test results and Android tests that require a
 
 Documented test areas include opening documents and rendering pages, lifecycle management, database migrations, search, editing operations, OCR, and the different APIs.
 
-The reviewed support matrix lists **96 JVM tests, 136 device tests, 15 Rust tests and 25 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
+The reviewed support matrix lists **96 JVM tests, 139 device tests, 15 Rust tests and 25 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
 
 These numbers reflect a documented project state at a point in time and may change as modules and tests are updated.
 

@@ -46,6 +46,9 @@ class AnnotationOverlayView @JvmOverloads constructor(
     /** Called on release with every selected word, in reading order. */
     var onTextSelected: ((List<PageTextRun>) -> Unit)? = null
 
+    /** Called at the end of each draw with the overlay canvas and its size. */
+    var onDrawOverlay: ((Canvas, Float, Float) -> Unit)? = null
+
     fun bind(image: ImageView) {
         imageView = image
     }
@@ -107,6 +110,8 @@ class AnnotationOverlayView @JvmOverloads constructor(
             drawHandle(canvas, handlePoint(minOf(from, to), start = true))
             drawHandle(canvas, handlePoint(maxOf(from, to), start = false))
         }
+
+        onDrawOverlay?.invoke(canvas, width.toFloat(), height.toFloat())
     }
 
     private fun drawHandle(canvas: Canvas, center: PointF) {

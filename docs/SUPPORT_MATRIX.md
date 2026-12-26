@@ -1,7 +1,7 @@
 # Support matrix: what is tested and what is not
 
 **Last updated:** 25 December 2026
-**Version:** 0.2.0
+**Version:** 0.2.0 (published) + unreleased compatibility expansion on `main`
 
 Legend:
 
@@ -33,9 +33,9 @@ Counts are test methods, not assertions.
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
 | `bilanpdf-native` (Rust) | 15 (Rust) | 3 | ✅ parity + ~11x benchmark |
-| `bilanpdf-compat-androidpdfviewer` | — | 1 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; `fromStream`/`pages`/`pageFitPolicy`, scroll/zoom APIs and most other listeners are not implemented; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
+| `bilanpdf-compat-androidpdfviewer` | — | 4 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; layout and coordinate APIs are approximations, custom `DocumentSource` is unsupported; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
 
-**Totals (SDK):** 96 JVM tests, 136 device tests, 15 Rust tests. All passing.
+**Totals (SDK):** 96 JVM tests, 139 device tests, 15 Rust tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64) and
 on the Android test APK that packages it.
 
@@ -67,10 +67,12 @@ on the Android test APK that packages it.
   in `web/test/` (run locally; not yet wired into the CI workflow), but no
   complete Web SDK or Web signatures.
 - `bilanpdf-compat-androidpdfviewer` covers a subset of the legacy
-  AndroidPdfViewer API only; apps using the missing classes/methods listed in
-  [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md) need a code change
-  (or the missing API must be added). It also requires `compileSdk 37.1` and
-  `minSdk 23`.
+  AndroidPdfViewer API only. The API expansion on `main` is not yet published
+  in `0.2.0`; custom `DocumentSource` implementations are not bridged, layout
+  and coordinate queries are approximations, several display options are
+  stored without visual effect, and internal AndroidPdfViewer classes are not
+  reimplemented. See [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md).
+  It also requires `compileSdk 37.1` and `minSdk 23`.
 
 ## Capability parity (not API parity)
 

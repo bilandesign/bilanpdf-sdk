@@ -1,76 +1,569 @@
 package com.github.barteksc.pdfviewer
 
 import android.content.Context
+import android.graphics.PointF
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
-import android.widget.FrameLayout
+import android.widget.RelativeLayout
+import androidx.recyclerview.widget.RecyclerView
 import com.bilandesgin.bilanpdf.BilanPDF
 import com.bilandesgin.bilanpdf.BilanPdfDocument
+import com.bilandesgin.bilanpdf.BilanPdfException
 import com.bilandesgin.bilanpdf.engine.PdfBookmark
 import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
-import com.bilandesgin.bilanpdf.source.DocumentSource
+import com.bilandesgin.bilanpdf.source.DocumentSource as BilanSource
 import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView
 import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
+import com.bilandesgin.bilanpdf.viewer.PageFitMode
+import com.bilandesgin.bilanpdf.viewer.PageLinkTap
+import com.github.barteksc.pdfviewer.link.DefaultLinkHandler
+import com.github.barteksc.pdfviewer.link.LinkHandler
+import com.github.barteksc.pdfviewer.listener.OnDrawListener
+import com.github.barteksc.pdfviewer.listener.OnErrorListener
 import com.github.barteksc.pdfviewer.listener.OnLoadCompleteListener
+import com.github.barteksc.pdfviewer.listener.OnLongPressListener
 import com.github.barteksc.pdfviewer.listener.OnPageChangeListener
+import com.github.barteksc.pdfviewer.listener.OnPageErrorListener
+import com.github.barteksc.pdfviewer.listener.OnPageScrollListener
+import com.github.barteksc.pdfviewer.listener.OnRenderListener
+import com.github.barteksc.pdfviewer.listener.OnTapListener
+import com.github.barteksc.pdfviewer.model.LinkTapEvent
+import com.github.barteksc.pdfviewer.scroll.ScrollHandle
+import com.github.barteksc.pdfviewer.source.BilanBackedSource
+import com.github.barteksc.pdfviewer.source.DocumentSource
+import com.github.barteksc.pdfviewer.util.FitPolicy
 import com.shockwave.pdfium.PdfDocument
+import com.shockwave.pdfium.util.SizeF
 import java.io.File
+import java.io.InputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import kotlin.math.roundToInt
 
 /**
- * Drop-in replacement for AndroidPdfViewer's `PDFView`, backed by BilanPDF.
+ * Compatibility implementation of AndroidPdfViewer's `PDFView`, backed by
+ * BilanPDF. It owns its compatibility code and opens the document itself; it
+ * does not include or call AndroidPdfViewer.
  *
- * The legacy API (`fromAsset(...).load()`, `jumpTo`, `getCurrentPage`,
- * `getTableOfContents`, `recycle`, ...) is preserved so existing apps only
- * change their Gradle dependency. Remove the original AndroidPdfViewer
- * dependency: both define the `com.github.barteksc.pdfviewer` package.
+ * Remove the original AndroidPdfViewer dependency before adding this module:
+ * both define the `com.github.barteksc.pdfviewer` package.
  */
 class PDFView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
-) : FrameLayout(context, attrs, defStyleAttr) {
+) : RelativeLayout(context, attrs, defStyleAttr) {
 
     internal val engine = PdfiumEngine(context)
-    internal val inner = BilanPdfPageView(context)
-    private val loader = Executors.newSingleThreadExecutor()
+    internal var inner = BilanPdfPageView(context)
+    private var loader = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** Document opened by this view (closed by [recycle]). Main thread only. */
+    /** Document opened by this view. Closed by [recycle] and before reloading. */
+    @Volatile
     internal var ownedDocument: BilanPdfDocument? = null
 
-    internal var errorListener: ((Throwable) -> Unit)? = null
+    @Volatile
+    private var loadGeneration = 0
+
+    @Volatile
+    private var isRecycledFlag = true
+
+    @Volatile
+    private var renderNotified = false
+
+    // Per-load callbacks (cleared by recycle()).
+    private var errorCallback: ((Throwable) -> Unit)? = null
+    private var pageErrorListener: OnPageErrorListener? = null
+    private var pageChangeListener: OnPageChangeListener? = null
+    private var pageScrollListener: OnPageScrollListener? = null
+    private var loadListener: OnLoadCompleteListener? = null
+    private var renderListener: OnRenderListener? = null
+    private var tapListener: OnTapListener? = null
+    private var longPressListener: OnLongPressListener? = null
+    private var drawListener: OnDrawListener? = null
+    private var drawAllListener: OnDrawListener? = null
+    private var linkHandler: LinkHandler? = null
+    private var scrollHandle: ScrollHandle? = null
+    private var scrollHandleSetup = false
+
+    // View state.
+    @Volatile
+    private var swipeEnabledFlag = true
+
+    @Volatile
+    private var annotationRenderingFlag = false
+
+    @Volatile
+    private var antialiasingFlag = true
+
+    @Volatile
+    private var spacingPxValue = 0
+
+    @Volatile
+    private var autoSpacingFlag = false
+
+    @Volatile
+    private var pageSnapFlag = false
+
+    @Volatile
+    private var pageFlingFlag = false
+
+    @Volatile
+    private var fitEachPageFlag = false
+
+    @Volatile
+    private var fitPolicyValue = FitPolicy.WIDTH
+
+    @Volatile
+    private var nightModeFlag = false
+
+    @Volatile
+    private var bestQualityFlag = false
+
+    @Volatile
+    private var renderDuringScaleFlag = false
 
     init {
         addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    /** Zero-based current page, as in the legacy API. */
+    // ---------------------------------------------------------------- legacy getters
+
+    @get:JvmName("currentPageValue")
     val currentPage: Int
         get() = inner.currentPage
 
+    fun getCurrentPage(): Int = currentPage
+
+    @get:JvmName("pageCountValue")
     val pageCount: Int
         get() = inner.pageCount
 
+    fun getPageCount(): Int = pageCount
+
+    /** Live zoom of the underlying page view (clamped by the viewer to 0.5..4). */
+    @get:JvmName("zoomValue")
+    val zoom: Float
+        get() = inner.zoomLevel
+
+    fun getZoom(): Float = zoom
+
+    @get:JvmName("currentXOffsetValue")
+    val currentXOffset: Float
+        get() = if (inner.isHorizontal) -inner.computeHorizontalScrollOffset().toFloat() else 0f
+
+    fun getCurrentXOffset(): Float = currentXOffset
+
+    @get:JvmName("currentYOffsetValue")
+    val currentYOffset: Float
+        get() = if (!inner.isHorizontal) -inner.computeVerticalScrollOffset().toFloat() else 0f
+
+    fun getCurrentYOffset(): Float = currentYOffset
+
+    @get:JvmName("positionOffsetValue")
+    @set:JvmName("positionOffsetValue")
+    var positionOffset: Float
+        get() {
+            val count = pageCount
+            if (count <= 1) return 0f
+            val vertical = !inner.isHorizontal
+            val range = if (vertical) {
+                inner.computeVerticalScrollRange() - inner.computeVerticalScrollExtent()
+            } else {
+                inner.computeHorizontalScrollRange() - inner.computeHorizontalScrollExtent()
+            }
+            if (range > 0) {
+                val offset = if (vertical) {
+                    inner.computeVerticalScrollOffset()
+                } else {
+                    inner.computeHorizontalScrollOffset()
+                }
+                return (offset.toFloat() / range).coerceIn(0f, 1f)
+            }
+            return (currentPage.toFloat() / (count - 1)).coerceIn(0f, 1f)
+        }
+        set(value) {
+            setPositionOffset(value, true)
+        }
+
+    fun getPositionOffset(): Float = positionOffset
+
+    @get:JvmName("swipeVerticalValue")
+    val isSwipeVertical: Boolean
+        get() = !inner.isHorizontal
+
+    fun isSwipeVertical(): Boolean = isSwipeVertical
+
+    @get:JvmName("swipeEnabledValue")
+    @set:JvmName("swipeEnabledValue")
+    var isSwipeEnabled: Boolean
+        get() = swipeEnabledFlag
+        set(value) {
+            setSwipeEnabled(value)
+        }
+
+    fun isSwipeEnabled(): Boolean = isSwipeEnabled
+
+    @get:JvmName("annotationRenderingValue")
+    val isAnnotationRendering: Boolean
+        get() = annotationRenderingFlag
+
+    fun isAnnotationRendering(): Boolean = isAnnotationRendering
+
+    @get:JvmName("antialiasingValue")
+    val isAntialiasing: Boolean
+        get() = antialiasingFlag
+
+    fun isAntialiasing(): Boolean = isAntialiasing
+
+    @get:JvmName("spacingPxValue")
+    val spacingPx: Int
+        get() = spacingPxValue
+
+    fun getSpacingPx(): Int = spacingPx
+
+    @get:JvmName("autoSpacingValue")
+    val isAutoSpacingEnabled: Boolean
+        get() = autoSpacingFlag
+
+    fun isAutoSpacingEnabled(): Boolean = isAutoSpacingEnabled
+
+    @get:JvmName("pageFlingValue")
+    val isPageFlingEnabled: Boolean
+        get() = pageFlingFlag
+
+    fun isPageFlingEnabled(): Boolean = isPageFlingEnabled
+
+    @get:JvmName("pageSnapValue")
+    val isPageSnap: Boolean
+        get() = pageSnapFlag
+
+    fun isPageSnap(): Boolean = isPageSnap
+
+    @get:JvmName("pageFitPolicyValue")
+    val pageFitPolicy: FitPolicy
+        get() = fitPolicyValue
+
+    fun getPageFitPolicy(): FitPolicy = pageFitPolicy
+
+    @get:JvmName("fitEachPageValue")
+    val isFitEachPage: Boolean
+        get() = fitEachPageFlag
+
+    fun isFitEachPage(): Boolean = isFitEachPage
+
+    @get:JvmName("bestQualityValue")
+    val isBestQuality: Boolean
+        get() = bestQualityFlag
+
+    fun isBestQuality(): Boolean = isBestQuality
+
+    @get:JvmName("zoomingValue")
+    val isZooming: Boolean
+        get() = zoom != minZoom
+
+    fun isZooming(): Boolean = isZooming
+
+    @get:JvmName("renderDuringScaleValue")
+    val doRenderDuringScale: Boolean
+        get() = renderDuringScaleFlag
+
+    fun doRenderDuringScale(): Boolean = doRenderDuringScale
+
+    @get:JvmName("minZoomValue")
+    @set:JvmName("minZoomValue")
+    var minZoom: Float = DEFAULT_MIN_SCALE
+
+    fun getMinZoom(): Float = minZoom
+
+    fun setMinZoom(minZoom: Float) {
+        this.minZoom = minZoom
+    }
+
+    @get:JvmName("midZoomValue")
+    @set:JvmName("midZoomValue")
+    var midZoom: Float = DEFAULT_MID_SCALE
+
+    fun getMidZoom(): Float = midZoom
+
+    fun setMidZoom(midZoom: Float) {
+        this.midZoom = midZoom
+    }
+
+    @get:JvmName("maxZoomValue")
+    @set:JvmName("maxZoomValue")
+    var maxZoom: Float = DEFAULT_MAX_SCALE
+
+    fun getMaxZoom(): Float = maxZoom
+
+    fun setMaxZoom(maxZoom: Float) {
+        this.maxZoom = maxZoom
+    }
+
+    fun isRecycled(): Boolean = isRecycledFlag
+
+    override fun canScrollHorizontally(direction: Int): Boolean =
+        inner.canScrollHorizontally(direction)
+
+    override fun canScrollVertically(direction: Int): Boolean =
+        inner.canScrollVertically(direction)
+
+    fun toRealScale(size: Float): Float = size / getZoom()
+
+    fun toCurrentScale(size: Float): Float = size * getZoom()
+
+    // ---------------------------------------------------------------- sources
+
     fun fromAsset(asset: String): Configurator =
-        Configurator(this, DocumentSource.Asset(asset))
+        Configurator(this) { BilanSource.Asset(asset) }
 
     fun fromFile(file: File): Configurator =
-        Configurator(this, DocumentSource.LocalFile(file))
+        Configurator(this) { BilanSource.LocalFile(file) }
 
     fun fromUri(uri: Uri): Configurator =
-        Configurator(this, DocumentSource.ContentUri(uri))
+        Configurator(this) { BilanSource.ContentUri(uri) }
 
     fun fromBytes(bytes: ByteArray): Configurator =
-        Configurator(this, DocumentSource.Bytes(bytes))
+        Configurator(this) { BilanSource.Bytes(bytes) }
 
-    /** Legacy API: jumps to a zero-based page. Animation is not supported. */
-    @Suppress("UNUSED_PARAMETER")
+    /** Reads [stream] once on a worker thread, closes it, and opens the bytes. */
+    fun fromStream(stream: InputStream): Configurator =
+        Configurator(this) { BilanSource.Bytes(stream.use { it.readBytes() }) }
+
+    /**
+     * Accepts the built-in legacy sources ([com.github.barteksc.pdfviewer.source.AssetSource],
+     * `FileSource`, `UriSource`, `ByteArraySource`, `InputStreamSource`). Custom sources
+     * that create a raw pdfium document are reported through the error listener.
+     */
+    fun fromSource(source: DocumentSource): Configurator =
+        Configurator(this) { context ->
+            val backed = source as? BilanBackedSource
+                ?: throw BilanPdfException(
+                    "Custom legacy DocumentSource implementations are not bridged to BilanPDF; " +
+                        "use fromAsset/fromFile/fromUri/fromBytes/fromStream or a built-in source"
+                )
+            backed.toBilanSource(context)
+        }
+
+    // ---------------------------------------------------------------- navigation and state
+
     fun jumpTo(page: Int, animate: Boolean) {
+        @Suppress("UNUSED_VARIABLE")
+        val ignoredAnimation = animate
         inner.goToPage(page)
     }
+
+    fun jumpTo(page: Int) {
+        jumpTo(page, false)
+    }
+
+    fun setNightMode(nightMode: Boolean) {
+        nightModeFlag = nightMode
+        inner.setPageNightMode(nightMode)
+    }
+
+    fun setSwipeEnabled(enableSwipe: Boolean) {
+        swipeEnabledFlag = enableSwipe
+        inner.setSwipeEnabled(enableSwipe)
+    }
+
+    fun enableAnnotationRendering(annotationRendering: Boolean) {
+        annotationRenderingFlag = annotationRendering
+        inner.setAnnotationRendering(annotationRendering)
+    }
+
+    fun enableAntialiasing(enableAntialiasing: Boolean) {
+        antialiasingFlag = enableAntialiasing
+    }
+
+    fun setPageSnap(pageSnap: Boolean) {
+        pageSnapFlag = pageSnap
+        syncSnap()
+    }
+
+    fun setPageFling(pageFling: Boolean) {
+        pageFlingFlag = pageFling
+        syncSnap()
+    }
+
+    private fun syncSnap() {
+        inner.setSnapEnabled(pageSnapFlag || pageFlingFlag)
+    }
+
+    fun useBestQuality(bestQuality: Boolean) {
+        bestQualityFlag = bestQuality
+    }
+
+    fun enableRenderDuringScale(enable: Boolean) {
+        renderDuringScaleFlag = enable
+    }
+
+    fun zoomTo(zoom: Float) {
+        inner.setZoom(zoom)
+    }
+
+    fun zoomCenteredTo(zoom: Float, pivot: PointF) {
+        @Suppress("UNUSED_VARIABLE")
+        val ignoredPivot = pivot
+        inner.setZoom(zoom)
+    }
+
+    fun zoomCenteredRelativeTo(dzoom: Float, pivot: PointF) {
+        zoomCenteredTo(getZoom() * dzoom, pivot)
+    }
+
+    fun resetZoom() {
+        zoomTo(minZoom)
+    }
+
+    fun resetZoomWithAnimation() {
+        resetZoom()
+    }
+
+    fun zoomWithAnimation(scale: Float) {
+        zoomTo(scale)
+    }
+
+    fun zoomWithAnimation(centerX: Float, centerY: Float, scale: Float) {
+        @Suppress("UNUSED_VARIABLE")
+        run {
+            val cx = centerX
+            val cy = centerY
+        }
+        zoomTo(scale)
+    }
+
+    fun fitToWidth(page: Int) {
+        inner.setFitMode(PageFitMode.WIDTH)
+        fitPolicyValue = FitPolicy.WIDTH
+        inner.setZoom(1f)
+        inner.goToPage(page)
+    }
+
+    fun moveTo(offsetX: Float, offsetY: Float) {
+        moveTo(offsetX, offsetY, true)
+    }
+
+    fun moveTo(offsetX: Float, offsetY: Float, moveHandle: Boolean) {
+        if (inner.isHorizontal) {
+            val dx = offsetX - currentXOffset
+            if (dx != 0f) inner.scrollBy(dx.roundToInt(), 0)
+        } else {
+            val dy = offsetY - currentYOffset
+            if (dy != 0f) inner.scrollBy(0, dy.roundToInt())
+        }
+        if (moveHandle) scrollHandle?.setScroll(getPositionOffset())
+    }
+
+    fun moveRelativeTo(dx: Float, dy: Float) {
+        if (inner.isHorizontal) {
+            inner.scrollBy(dx.roundToInt(), 0)
+        } else {
+            inner.scrollBy(0, dy.roundToInt())
+        }
+    }
+
+    fun setPositionOffset(progress: Float) {
+        setPositionOffset(progress, true)
+    }
+
+    fun setPositionOffset(progress: Float, moveHandle: Boolean) {
+        val count = pageCount
+        if (count <= 0) return
+        val clamped = progress.coerceIn(0f, 1f)
+        val target = if (count == 1) 0 else (clamped * (count - 1)).roundToInt()
+        inner.goToPage(target)
+        if (moveHandle) scrollHandle?.setScroll(clamped)
+    }
+
+    fun stopFling() {
+        inner.stopScroll()
+    }
+
+    fun loadPages() {
+        // Pages render lazily in the RecyclerView-backed viewer.
+    }
+
+    fun performPageSnap() {
+        if ((pageSnapFlag || pageFlingFlag) && pageCount > 0) {
+            inner.smoothScrollToPosition(currentPage)
+        }
+    }
+
+    fun getPageAtPositionOffset(positionOffset: Float): Int {
+        val count = pageCount
+        if (count <= 0) return 0
+        return (positionOffset.coerceIn(0f, 1f) * count).toInt().coerceIn(0, count - 1)
+    }
+
+    /** Base page size in view pixels at zoom 1 (approximation of the legacy layout size). */
+    fun getPageSize(pageIndex: Int): SizeF {
+        val doc = ownedDocument ?: return SizeF(0f, 0f)
+        if (pageIndex !in 0 until pageCount) return SizeF(0f, 0f)
+        val sourcePage = inner.documentPageAt(pageIndex)
+        val info = runCatching { doc.pageInfo(sourcePage) }.getOrNull()
+            ?: return SizeF(0f, 0f)
+        val aspect = if (info.widthPoints > 0f && info.heightPoints > 0f) {
+            info.heightPoints / info.widthPoints
+        } else {
+            PLACEHOLDER_ASPECT
+        }
+        return displaySize(aspect, 1f)
+    }
+
+    private fun displaySize(aspect: Float, zoom: Float): SizeF {
+        val viewportWidth = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val viewportHeight = height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val vw = viewportWidth.toFloat().coerceAtLeast(1f)
+        val vh = viewportHeight.toFloat().coerceAtLeast(1f)
+        val safeAspect = aspect.coerceIn(0.05f, 20f)
+        val mode = if (inner.isHorizontal) PageFitMode.BOTH else toPageFitMode(fitPolicyValue)
+        val (w, h) = when (mode) {
+            PageFitMode.WIDTH -> vw to (vw * safeAspect)
+            PageFitMode.HEIGHT -> (vh / safeAspect) to vh
+            PageFitMode.BOTH -> {
+                val fittedWidth = minOf(vw, vh / safeAspect)
+                fittedWidth to (fittedWidth * safeAspect)
+            }
+        }
+        return SizeF(w * zoom, h * zoom)
+    }
+
+    fun documentFitsView(): Boolean {
+        val count = pageCount
+        if (count <= 0) return false
+        val vertical = !inner.isHorizontal
+        val viewport = if (vertical) width.toFloat() else height.toFloat()
+        if (viewport <= 0f) return false
+        var total = 0f
+        for (index in 0 until count) {
+            val size = getPageSize(index)
+            total += if (vertical) size.height else size.width
+            if (total > viewport) return false
+        }
+        total += spacingPxValue * (count - 1)
+        return total <= viewport
+    }
+
+    fun pageFillsScreen(): Boolean {
+        if (pageCount <= 0) return false
+        val vertical = !inner.isHorizontal
+        val viewport = (if (vertical) height else width).toFloat()
+        if (viewport <= 0f) return false
+        val size = getPageSize(currentPage)
+        val zoomNow = getZoom()
+        return if (vertical) {
+            size.height * zoomNow >= viewport
+        } else {
+            size.width * zoomNow >= viewport
+        }
+    }
+
+    // ---------------------------------------------------------------- document data
 
     /** Legacy document metadata, or null before loading. */
     fun getDocumentMeta(): PdfDocument.Meta? {
@@ -91,34 +584,26 @@ class PDFView @JvmOverloads constructor(
     fun getTableOfContents(): List<PdfDocument.Bookmark> =
         ownedDocument?.tableOfContents()?.map { it.toLegacy() } ?: emptyList()
 
-    /** Legacy API: releases the view and closes the document. */
-    fun recycle() {
-        inner.setDocument(null)
-        ownedDocument?.close()
-        ownedDocument = null
-        loader.shutdown()
-        inner.release()
-    }
-
-    internal fun loadAsync(configurator: Configurator) {
-        loader.execute {
-            try {
-                val opened = BilanPDF.open(engine, configurator.source)
-                mainHandler.post {
-                    ownedDocument?.close()
-                    ownedDocument = opened
-                    inner.onPageRendered = { page ->
-                        configurator.pageListener?.onPageChanged(page, opened.pageCount)
-                    }
-                    inner.onError = { error -> errorListener?.invoke(error) }
-                    inner.setDocument(opened)
-                    inner.goToPage(configurator.defaultPage)
-                    configurator.nightMode?.let { inner.setPageNightMode(it) }
-                    configurator.loadListener?.loadComplete(opened.pageCount)
-                }
-            } catch (t: Throwable) {
-                mainHandler.post { errorListener?.invoke(t) }
-            }
+    /**
+     * Link rectangles for a displayed page (0-based page index in the loaded
+     * page list). Bounds are in PDF points, like pdfium's link rectangles.
+     */
+    fun getLinks(page: Int): List<PdfDocument.Link> {
+        val doc = ownedDocument ?: return emptyList()
+        if (page !in 0 until pageCount) return emptyList()
+        val sourcePage = inner.documentPageAt(page)
+        val info = runCatching { doc.pageInfo(sourcePage) }.getOrNull() ?: return emptyList()
+        return runCatching { doc.links(sourcePage) }.getOrDefault(emptyList()).map { link ->
+            PdfDocument.Link(
+                RectF(
+                    link.left * info.widthPoints,
+                    link.top * info.heightPoints,
+                    link.right * info.widthPoints,
+                    link.bottom * info.heightPoints
+                ),
+                link.pageIndex,
+                link.uri
+            )
         }
     }
 
@@ -131,55 +616,377 @@ class PDFView @JvmOverloads constructor(
             override fun hasChildren(): Boolean = this@toLegacy.children.isNotEmpty()
         }
 
+    /** Display position of a document page, or -1 when it is not in the current pages() subset. */
+    internal fun displayPageForDocumentPage(documentPage: Int): Int =
+        inner.displayPositionForDocumentPage(documentPage)
+
+    // ---------------------------------------------------------------- lifecycle
+
+    override fun onDetachedFromWindow() {
+        recycle()
+        super.onDetachedFromWindow()
+    }
+
     /**
-     * Legacy builder returned by `fromAsset`/`fromFile`/`fromUri`. Options that
-     * have no BilanPDF equivalent are accepted and ignored.
+     * Releases the current document and view and prepares this `PDFView` for a
+     * later `load()`. Safe to call more than once.
+     */
+    fun recycle() {
+        loadGeneration++
+        errorCallback = null
+        pageErrorListener = null
+        pageChangeListener = null
+        pageScrollListener = null
+        loadListener = null
+        renderListener = null
+        tapListener = null
+        longPressListener = null
+        drawListener = null
+        drawAllListener = null
+        linkHandler = null
+        if (scrollHandleSetup) {
+            scrollHandle?.destroyLayout()
+            scrollHandleSetup = false
+        }
+        scrollHandle = null
+        ownedDocument?.let { runCatching { it.close() } }
+        ownedDocument = null
+        inner.setDocument(null)
+        inner.release()
+        removeView(inner)
+        inner = BilanPdfPageView(context)
+        addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        loader.shutdown()
+        isRecycledFlag = true
+        renderNotified = false
+        swipeEnabledFlag = true
+        annotationRenderingFlag = false
+        antialiasingFlag = true
+        spacingPxValue = 0
+        autoSpacingFlag = false
+        pageSnapFlag = false
+        pageFlingFlag = false
+        fitEachPageFlag = false
+        fitPolicyValue = FitPolicy.WIDTH
+        nightModeFlag = false
+        bestQualityFlag = false
+        renderDuringScaleFlag = false
+        minZoom = DEFAULT_MIN_SCALE
+        midZoom = DEFAULT_MID_SCALE
+        maxZoom = DEFAULT_MAX_SCALE
+    }
+
+    internal fun load(configurator: Configurator) {
+        recycle()
+        val generation = loadGeneration
+        bindListeners(configurator)
+        val sourceFactory = configurator.sourceFactory
+        val password = configurator.passwordValue
+        val appContext = context.applicationContext
+        try {
+            val executor = if (loader.isShutdown) {
+                Executors.newSingleThreadExecutor().also { loader = it }
+            } else {
+                loader
+            }
+            executor.execute {
+                if (generation != loadGeneration) return@execute
+                val opened = try {
+                    val source = sourceFactory(appContext)
+                    BilanPDF.open(engine, source, password)
+                } catch (t: Throwable) {
+                    mainHandler.post {
+                        if (generation == loadGeneration) {
+                            deliverLoadError(t)
+                        }
+                    }
+                    return@execute
+                }
+                mainHandler.post {
+                    if (generation != loadGeneration) {
+                        runCatching { opened.close() }
+                    } else {
+                        applyLoaded(configurator, opened)
+                    }
+                }
+            }
+        } catch (t: RejectedExecutionException) {
+            mainHandler.post {
+                if (generation == loadGeneration) deliverLoadError(t)
+            }
+        }
+    }
+
+    private fun bindListeners(configurator: Configurator) {
+        errorCallback = configurator.errorCallback
+        pageErrorListener = configurator.pageErrorListener
+        pageChangeListener = configurator.pageChangeListener
+        pageScrollListener = configurator.pageScrollListener
+        loadListener = configurator.loadListener
+        renderListener = configurator.renderListener
+        tapListener = configurator.tapListener
+        longPressListener = configurator.longPressListener
+        drawListener = configurator.drawListener
+        drawAllListener = configurator.drawAllListener
+        linkHandler = configurator.linkHandlerRef ?: DefaultLinkHandler(this)
+    }
+
+    private fun deliverLoadError(error: Throwable) {
+        val callback = errorCallback
+        if (callback != null) {
+            callback(error)
+        } else {
+            pageErrorListener?.onPageError(-1, error)
+        }
+    }
+
+    private fun applyLoaded(configurator: Configurator, opened: BilanPdfDocument) {
+        ownedDocument = opened
+        isRecycledFlag = false
+        renderNotified = false
+
+        inner.setDisplayMode(
+            if (configurator.swipeHorizontalEnabled) PageDisplayMode.HORIZONTAL else PageDisplayMode.VERTICAL
+        )
+        swipeEnabledFlag = configurator.swipeEnabled
+        inner.setSwipeEnabled(swipeEnabledFlag)
+        inner.setDoubleTapEnabled(configurator.doubleTapEnabled)
+        annotationRenderingFlag = configurator.annotationRendering
+        inner.setAnnotationRendering(annotationRenderingFlag)
+        nightModeFlag = configurator.nightModeEnabled
+        inner.setPageNightMode(nightModeFlag)
+        inner.setLongPressEnabled(configurator.longPressEnabled)
+        antialiasingFlag = configurator.antialiasing
+        spacingPxValue = dpToPx(configurator.spacingDp)
+        inner.setPageSpacing(spacingPxValue)
+        autoSpacingFlag = configurator.autoSpacingEnabled
+        fitPolicyValue = configurator.fitPolicy
+        inner.setFitMode(toPageFitMode(fitPolicyValue))
+        fitEachPageFlag = configurator.fitEachPageEnabled
+        pageSnapFlag = configurator.pageSnapEnabled
+        pageFlingFlag = configurator.pageFlingEnabled
+        syncSnap()
+        inner.setZoom(1f)
+
+        inner.onPageRendered = { page ->
+            if (scrollHandleSetup) scrollHandle?.setPageNum(page + 1)
+            pageChangeListener?.onPageChanged(page, inner.pageCount)
+        }
+        inner.onPageReady = { _ ->
+            if (!renderNotified) {
+                renderNotified = true
+                renderListener?.onInitiallyRendered(inner.pageCount)
+            }
+        }
+        inner.onError = { error -> errorCallback?.invoke(error) }
+        inner.onPageError = { page, error ->
+            val listener = pageErrorListener
+            if (listener != null) {
+                listener.onPageError(page, error)
+            } else {
+                errorCallback?.invoke(error)
+            }
+        }
+        inner.onPageScrolled = { page, offset ->
+            if (scrollHandleSetup &&
+                inner.scrollState != RecyclerView.SCROLL_STATE_IDLE
+            ) {
+                scrollHandle?.setScroll(offset)
+                scrollHandle?.setPageNum(page + 1)
+            }
+            pageScrollListener?.onPageScrolled(page, offset)
+        }
+        inner.onTap = { event -> tapListener?.onTap(event) ?: false }
+        inner.onLongPress = { event -> longPressListener?.onLongPress(event) }
+        inner.onDrawPage = { canvas, pageWidth, pageHeight, page ->
+            drawAllListener?.onLayerDrawn(canvas, pageWidth, pageHeight, page)
+            if (page == inner.currentPage) {
+                drawListener?.onLayerDrawn(canvas, pageWidth, pageHeight, page)
+            }
+        }
+        inner.onLinkTap = { tap -> dispatchLegacyLinkTap(tap) }
+
+        inner.setDocument(opened)
+        configurator.pageNumbers?.let { pages ->
+            inner.setPageOrder(pages.toList())
+        }
+        for (position in 0 until inner.pageCount) {
+            val sourcePage = inner.documentPageAt(position)
+            val pageLinks = runCatching { opened.links(sourcePage) }.getOrDefault(emptyList())
+            if (pageLinks.isNotEmpty()) inner.setLinks(position, pageLinks)
+        }
+
+        scrollHandle = configurator.scrollHandleRef
+        scrollHandle?.let { handle ->
+            handle.setupLayout(this)
+            scrollHandleSetup = true
+            handle.setPageNum(1)
+        }
+
+        loadListener?.loadComplete(inner.pageCount)
+        inner.goToPage(configurator.defaultPageNumber)
+    }
+
+    private fun dispatchLegacyLinkTap(tap: PageLinkTap) {
+        val doc = ownedDocument ?: return
+        val sourcePage = inner.documentPageAt(tap.displayPage)
+        val info = runCatching { doc.pageInfo(sourcePage) }.getOrNull() ?: return
+        val legacyLink = PdfDocument.Link(
+            RectF(
+                tap.link.left * info.widthPoints,
+                tap.link.top * info.heightPoints,
+                tap.link.right * info.widthPoints,
+                tap.link.bottom * info.heightPoints
+            ),
+            tap.link.pageIndex,
+            tap.link.uri
+        )
+        val event = LinkTapEvent(
+            tap.tapX,
+            tap.tapY,
+            tap.pageLeft,
+            tap.pageTop,
+            RectF(tap.linkLeft, tap.linkTop, tap.linkRight, tap.linkBottom),
+            legacyLink
+        )
+        linkHandler?.handleLinkEvent(event)
+    }
+
+    private fun dpToPx(dp: Int): Int =
+        (dp * resources.displayMetrics.density + 0.5f).toInt().coerceAtLeast(0)
+
+    /** Legacy scale constants, as public static fields on `PDFView`. */
+    companion object {
+        const val DEFAULT_MIN_SCALE = 1.0f
+        const val DEFAULT_MID_SCALE = 1.75f
+        const val DEFAULT_MAX_SCALE = 3.0f
+        const val PLACEHOLDER_ASPECT = 1.414f
+
+        fun toPageFitMode(policy: FitPolicy): PageFitMode = when (policy) {
+            FitPolicy.WIDTH -> PageFitMode.WIDTH
+            FitPolicy.HEIGHT -> PageFitMode.HEIGHT
+            FitPolicy.BOTH -> PageFitMode.BOTH
+        }
+    }
+
+    /**
+     * Legacy builder returned by `fromAsset`, `fromFile`, `fromUri`, `fromBytes`,
+     * `fromStream` and `fromSource`.
      */
     class Configurator internal constructor(
         private val view: PDFView,
-        internal val source: DocumentSource
+        internal val sourceFactory: (Context) -> BilanSource
     ) {
-        internal var defaultPage = 0
-        internal var nightMode: Boolean? = null
-        internal var pageListener: OnPageChangeListener? = null
+        internal var pageNumbers: IntArray? = null
+        internal var swipeEnabled = true
+        internal var doubleTapEnabled = true
+        internal var annotationRendering = false
+        internal var swipeHorizontalEnabled = false
+        internal var defaultPageNumber = 0
+        internal var passwordValue: String? = null
+        internal var nightModeEnabled = false
+        internal var antialiasing = true
+        internal var spacingDp = 0
+        internal var autoSpacingEnabled = false
+        internal var fitPolicy = FitPolicy.WIDTH
+        internal var fitEachPageEnabled = false
+        internal var pageSnapEnabled = false
+        internal var pageFlingEnabled = false
+        internal var longPressEnabled = true
+        internal var scrollHandleRef: ScrollHandle? = null
+        internal var linkHandlerRef: LinkHandler? = null
         internal var loadListener: OnLoadCompleteListener? = null
+        internal var errorCallback: ((Throwable) -> Unit)? = null
+        internal var pageErrorListener: OnPageErrorListener? = null
+        internal var pageChangeListener: OnPageChangeListener? = null
+        internal var pageScrollListener: OnPageScrollListener? = null
+        internal var renderListener: OnRenderListener? = null
+        internal var tapListener: OnTapListener? = null
+        internal var longPressListener: OnLongPressListener? = null
+        internal var drawListener: OnDrawListener? = null
+        internal var drawAllListener: OnDrawListener? = null
 
-        fun defaultPage(page: Int) = apply { defaultPage = page }
-
-        fun nightMode(enabled: Boolean) = apply { nightMode = enabled }
-
-        fun onPageChange(listener: OnPageChangeListener) = apply { pageListener = listener }
-
-        fun onLoad(listener: OnLoadCompleteListener) = apply { loadListener = listener }
-
-        fun onError(listener: (Throwable) -> Unit) = apply { view.errorListener = listener }
-
-        fun enableAnnotationRendering(enabled: Boolean) = apply { }
-
-        fun enableSwipe(enabled: Boolean) = apply { }
-
-        fun swipeHorizontal(enabled: Boolean) = apply {
-            view.inner.setDisplayMode(
-                if (enabled) PageDisplayMode.HORIZONTAL else PageDisplayMode.VERTICAL
-            )
+        /** Legacy subset/order of document pages. Invalid indices are ignored. */
+        fun pages(vararg pageNumbers: Int) = apply {
+            this.pageNumbers = pageNumbers.copyOf()
         }
 
-        fun enableDoubletap(enabled: Boolean) = apply { }
+        fun enableSwipe(enableSwipe: Boolean) = apply { swipeEnabled = enableSwipe }
 
-        fun enableAntialiasing(enabled: Boolean) = apply { }
+        fun enableDoubletap(enableDoubletap: Boolean) =
+            apply { doubleTapEnabled = enableDoubletap }
 
-        fun autoSpacing(enabled: Boolean) = apply { }
+        fun enableAnnotationRendering(annotationRendering: Boolean) =
+            apply { this.annotationRendering = annotationRendering }
 
-        fun fitEachPage(enabled: Boolean) = apply { }
+        fun onDraw(onDrawListener: OnDrawListener) = apply { drawListener = onDrawListener }
 
-        fun pageSnap(enabled: Boolean) = apply { view.inner.setSnapEnabled(enabled) }
+        fun onDrawAll(onDrawAllListener: OnDrawListener) =
+            apply { drawAllListener = onDrawAllListener }
 
-        fun pageFling(enabled: Boolean) = apply { }
+        fun onLoad(onLoadCompleteListener: OnLoadCompleteListener) =
+            apply { loadListener = onLoadCompleteListener }
 
-        fun spacing(dp: Int) = apply { }
+        fun onPageScroll(onPageScrollListener: OnPageScrollListener) =
+            apply { pageScrollListener = onPageScrollListener }
+
+        fun onError(onErrorListener: OnErrorListener) = apply {
+            errorCallback = { error -> onErrorListener.onError(error) }
+        }
+
+        /** Kotlin function overload kept from 0.2.0; hidden from Java so Java lambdas target [OnErrorListener]. */
+        @JvmSynthetic
+        fun onError(block: (Throwable) -> Unit) = apply {
+            errorCallback = block
+        }
+
+        fun onPageError(onPageErrorListener: OnPageErrorListener) =
+            apply { pageErrorListener = onPageErrorListener }
+
+        fun onPageChange(onPageChangeListener: OnPageChangeListener) =
+            apply { pageChangeListener = onPageChangeListener }
+
+        fun onRender(onRenderListener: OnRenderListener) =
+            apply { renderListener = onRenderListener }
+
+        fun onTap(onTapListener: OnTapListener) = apply { tapListener = onTapListener }
+
+        fun onLongPress(onLongPressListener: OnLongPressListener) =
+            apply { longPressListener = onLongPressListener }
+
+        fun linkHandler(linkHandler: LinkHandler) = apply { linkHandlerRef = linkHandler }
+
+        fun defaultPage(defaultPage: Int) = apply { defaultPageNumber = defaultPage }
+
+        fun swipeHorizontal(swipeHorizontal: Boolean) =
+            apply { swipeHorizontalEnabled = swipeHorizontal }
+
+        fun password(password: String?) = apply { passwordValue = password }
+
+        fun scrollHandle(scrollHandle: ScrollHandle) = apply { scrollHandleRef = scrollHandle }
+
+        fun enableAntialiasing(antialiasing: Boolean) = apply { this.antialiasing = antialiasing }
+
+        /** Spacing between pages in dp (as in AndroidPdfViewer). */
+        fun spacing(spacing: Int) = apply { this.spacingDp = spacing }
+
+        fun autoSpacing(autoSpacing: Boolean) = apply { autoSpacingEnabled = autoSpacing }
+
+        fun pageFitPolicy(pageFitPolicy: FitPolicy) =
+            apply { fitPolicy = pageFitPolicy }
+
+        fun fitEachPage(fitEachPage: Boolean) = apply { fitEachPageEnabled = fitEachPage }
+
+        fun pageSnap(pageSnap: Boolean) = apply { pageSnapEnabled = pageSnap }
+
+        fun pageFling(pageFling: Boolean) = apply { pageFlingEnabled = pageFling }
+
+        fun nightMode(nightMode: Boolean) = apply { nightModeEnabled = nightMode }
+
+        fun disableLongpress() = apply { this.longPressEnabled = false }
 
         fun load() {
-            view.loadAsync(this)
+            view.load(this)
         }
     }
 }

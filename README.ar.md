@@ -702,7 +702,7 @@
 implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
 ```
 
-تتطلب الوحدة `compileSdk 37.1` و`minSdk 23`، وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. لكنها ليست إعادة تنفيذ كاملة لكل أصناف AndroidPdfViewer ودوالها: فمثلاً `fromStream` و`pages` و`pageFitPolicy` وأدوات التكبير والتمرير ومعظم المستمعات الأخرى غير منفذة بعد. وهي تدعم Java/Kotlin مع Android Views فقط، ولا توفر API أصلياً لـ Jetpack Compose (طلب الدعم في Issue #1158 ما زال مفتوحاً) أو Flutter. لذلك لا تُغلف في `bilanpdf-compose`؛ تطبيقات Compose تستخدم `BilanPdfViewer` مباشرة، وتطبيقات Flutter تستخدم الإضافة. استخدام `PDFView` القديم داخل `AndroidView` ممكن تقنياً كجسر أثناء الترحيل، لكنه ليس API Compose رسمياً ولا يغطيه اختبار Compose.
+تتطلب الوحدة `compileSdk 37.1` و`minSdk 23`، وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. تحتوي الحزمة المنشورة `0.2.0` على المجموعة الفرعية الأولية فقط؛ أما المصدر على `main` (غير منشور بعد) فيوسّعها بـ `fromStream`/`fromSource` و`pages`/`password`/`pageFitPolicy` وأدوات التمرير ومعالجات الروابط وجميع المستمعات القديمة وأدوات التكبير/التنقل و`recycle()` القابل لإعادة الاستخدام، مع تقريبات وقيود موثقة. لكنها ما زالت ليست إعادة تنفيذ كاملة لكل أصناف AndroidPdfViewer أو سلوكها الداخلي. وهي تدعم Java/Kotlin مع Android Views فقط، ولا توفر API أصلياً لـ Jetpack Compose (طلب الدعم في Issue #1158 ما زال مفتوحاً) أو Flutter. لذلك لا تُغلف في `bilanpdf-compose`؛ تطبيقات Compose تستخدم `BilanPdfViewer` مباشرة، وتطبيقات Flutter تستخدم الإضافة. استخدام `PDFView` القديم داخل `AndroidView` ممكن تقنياً كجسر أثناء الترحيل، لكنه ليس API Compose رسمياً ولا يغطيه اختبار Compose.
 
 يبقى التحقق من السلوك الفعلي للتطبيق واختبار الوظائف التي يعتمد عليها ضرورياً عند أي انتقال بين المكتبات. التفاصيل في [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md).
 
@@ -838,7 +838,7 @@ implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
 
 تشمل مجالات الاختبار الموثقة جوانب مثل فتح المستندات ورسم الصفحات، وإدارة دورة الحياة، وترحيل قواعد البيانات، والبحث، وعمليات التحرير، والتعرف الضوئي، والواجهات المختلفة.
 
-تذكر مصفوفة الدعم التي تمت مراجعتها **96 اختبار JVM و136 اختبار جهاز و15 اختبار Rust و25 اختبار Dart**، إضافة إلى اختبار تكامل Flutter على الجهاز، وجميعها ناجحة في آخر تشغيل موثق.
+تذكر مصفوفة الدعم التي تمت مراجعتها **96 اختبار JVM و139 اختبار جهاز و15 اختبار Rust و25 اختبار Dart**، إضافة إلى اختبار تكامل Flutter على الجهاز، وجميعها ناجحة في آخر تشغيل موثق.
 
 تعكس هذه الأرقام حالة موثقة في المشروع بتاريخها، وقد تتغير مع تحديث الوحدات والاختبارات.
 

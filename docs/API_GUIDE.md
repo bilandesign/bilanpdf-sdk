@@ -749,13 +749,13 @@ AddDocumentResult added = blocking(cont -> library.addDocument(uri, null, cont))
 
 لا تستخدم هذا الجسر على الخيط الرئيسي في Android.
 
-**توافق AndroidPdfViewer:** `bilanpdf-compat-androidpdfviewer` توفر `com.github.barteksc.pdfviewer.PDFView` و`Configurator` والمستمعين `OnPageChangeListener` و`OnLoadCompleteListener` فوق BilanPDF لتطبيقات Java/Kotlin ذات Android Views/XML، مع إزالة تبعية AndroidPdfViewer الأصلية بالكامل لتفادي تعارض الأصناف:
+**توافق AndroidPdfViewer:** `bilanpdf-compat-androidpdfviewer` توفر `com.github.barteksc.pdfviewer.PDFView` و`Configurator` والمستمعات والأصناف المساعدة الموثقة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md) فوق BilanPDF لتطبيقات Java/Kotlin ذات Android Views/XML، مع إزالة تبعية AndroidPdfViewer الأصلية بالكامل لتفادي تعارض الأصناف:
 
 ```kotlin
 implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
 ```
 
-تتطلب الوحدة `compileSdk 37.1` و`minSdk 23`، وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. تدعم حالياً مجموعة فرعية من واجهة AndroidPdfViewer القديمة (`fromAsset/fromFile/fromUri/fromBytes` و`jumpTo(int, boolean)` و`getCurrentPage/getPageCount/getDocumentMeta/getTableOfContents/recycle` وخيارات `Configurator` الأساسية)؛ أما `fromStream` و`fromSource` و`pages` و`password` و`pageFitPolicy` و`scrollHandle` وأدوات التكبير/التمرير ومعظم المستمعات الأخرى (مثل `OnErrorListener` و`OnTapListener` و`OnDrawListener`) فغير منفذة بعد. AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل وقائمة النطاق الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
+تتطلب الوحدة `compileSdk 37.1` و`minSdk 23`، وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. تحتوي الحزمة المنشورة `0.2.0` على مجموعة فرعية أولية فقط؛ أما المصدر على `main` (غير منشور بعد) فيضيف `fromStream`/`fromSource` و`pages` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` والمستمعات (`OnErrorListener` و`OnPageErrorListener` و`OnDrawListener` و`OnTapListener` و`OnLongPressListener` وغيرها) وأدوات التكبير/التمرير و`recycle()` القابل لإعادة الاستخدام، مع تقريبات وقيود موثقة (ولا يربط تطبيقات `DocumentSource` المخصصة). ما زالت الطبقة مجموعة فرعية وليست إعادة تنفيذ كاملة لـ AndroidPdfViewer. AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل وقائمة النطاق الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
 
 ---
 

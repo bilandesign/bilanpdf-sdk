@@ -6,5 +6,8 @@ enum class PageFitMode {
     WIDTH,
 
     /** Page height follows the viewport (slides, landscape pages, one page per screen). */
-    HEIGHT
+    HEIGHT,
+
+    /** Page fits inside both viewport dimensions, preserving its aspect ratio. */
+    BOTH
 }
