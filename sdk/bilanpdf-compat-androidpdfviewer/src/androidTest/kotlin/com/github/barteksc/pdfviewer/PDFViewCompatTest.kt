@@ -377,6 +377,19 @@ class PDFViewCompatTest {
             view.zoomCenteredRelativeTo(2f, android.graphics.PointF(10f, 10f))
             assertEquals(3f, view.getZoom(), 0.001f)
             view.resetZoomWithAnimation()
+            assertEquals(0.75f, view.getZoom(), 0.001f)
+
+            // Zoom limits now constrain the viewer.
+            view.setMaxZoom(2f)
+            view.zoomTo(3f)
+            assertEquals(2f, view.getZoom(), 0.001f)
+            view.setMinZoom(1.25f)
+            view.zoomTo(0.5f)
+            assertEquals(1.25f, view.getZoom(), 0.001f)
+            view.zoomCenteredTo(3f, android.graphics.PointF(10f, 10f))
+            assertEquals(2f, view.getZoom(), 0.001f)
+            view.setMinZoom(0.75f)
+            view.setMaxZoom(4f)
 
             view.useBestQuality(true)
             assertTrue(view.isBestQuality)
@@ -483,7 +496,7 @@ class PDFViewCompatTest {
         assertTrue("missing file timed out", missingDone.await(20, TimeUnit.SECONDS))
         assertNotNull(missingError.get())
 
-        // A custom legacy DocumentSource is reported as not bridged.
+        // A failing custom legacy DocumentSource is reported through onError.
         val customError = AtomicReference<Throwable?>()
         val customDone = CountDownLatch(1)
         val custom = object : DocumentSource {
@@ -492,7 +505,7 @@ class PDFViewCompatTest {
                 context: Context,
                 core: PdfiumCore,
                 password: String?
-            ): PdfDocument = throw IOException("not used")
+            ): PdfDocument = throw IOException("custom source failure")
         }
         instrumentation.runOnMainSync {
             view.fromSource(custom)
@@ -516,6 +529,106 @@ class PDFViewCompatTest {
             view.recycle()
             file.delete()
         }
+    }
+
+    @Test
+    fun customDocumentSourceIsBridged() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val linkBytes = context.assets.open("link-test.pdf").use { it.readBytes() }
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync { view = PDFView(context) }
+
+        var receivedPassword: String? = null
+        var receivedContext: Context? = null
+        val custom = object : DocumentSource {
+            @Throws(IOException::class)
+            override fun createDocument(
+                context: Context,
+                core: PdfiumCore,
+                password: String?
+            ): PdfDocument {
+                receivedContext = context
+                receivedPassword = password
+                return core.newDocument(linkBytes)
+            }
+        }
+
+        val loaded = CountDownLatch(1)
+        val rendered = CountDownLatch(1)
+        val pages = AtomicInteger(-1)
+        val error = AtomicReference<Throwable?>()
+        instrumentation.runOnMainSync {
+            view.fromSource(custom)
+                .password("custom-pass")
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        loaded.countDown()
+                        rendered.countDown()
+                    }
+                })
+                .onRender(object : OnRenderListener {
+                    override fun onInitiallyRendered(nbPages: Int) {
+                        rendered.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        pages.set(nbPages)
+                        loaded.countDown()
+                    }
+                })
+                .load()
+        }
+
+        assertTrue("custom source load timed out: ${error.get()}", loaded.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        assertEquals(3, pages.get())
+        assertEquals("custom-pass", receivedPassword)
+        assertTrue(receivedContext === context.applicationContext)
+
+        instrumentation.runOnMainSync { layout(view) }
+        assertTrue("custom source render timed out: ${error.get()}", rendered.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        instrumentation.runOnMainSync {
+            assertNotNull(view.getDocumentMeta())
+            assertNotNull(view.getTableOfContents())
+            val links = view.getLinks(0)
+            assertEquals(1, links.size)
+            assertEquals("https://example.com", links.single().uri)
+            assertEquals(3, view.pageCount)
+            view.recycle()
+        }
+
+        // Legacy PdfPasswordException from a custom source maps to BilanPDF's
+        // DocumentPasswordException, the same error type the built-ins report.
+        val passwordError = AtomicReference<Throwable?>()
+        val passwordDone = CountDownLatch(1)
+        val locked = object : DocumentSource {
+            @Throws(IOException::class)
+            override fun createDocument(
+                context: Context,
+                core: PdfiumCore,
+                password: String?
+            ): PdfDocument = throw com.shockwave.pdfium.PdfPasswordException("locked")
+        }
+        instrumentation.runOnMainSync {
+            view.fromSource(locked)
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        passwordError.set(t)
+                        passwordDone.countDown()
+                    }
+                })
+                .load()
+        }
+        assertTrue("password error timed out", passwordDone.await(20, TimeUnit.SECONDS))
+        assertTrue(
+            "expected DocumentPasswordException, got ${passwordError.get()}",
+            passwordError.get() is DocumentPasswordException
+        )
+        instrumentation.runOnMainSync { view.recycle() }
     }
 
     @Test

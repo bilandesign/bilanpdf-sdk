@@ -11,7 +11,6 @@ import android.widget.RelativeLayout
 import androidx.recyclerview.widget.RecyclerView
 import com.bilandesgin.bilanpdf.BilanPDF
 import com.bilandesgin.bilanpdf.BilanPdfDocument
-import com.bilandesgin.bilanpdf.BilanPdfException
 import com.bilandesgin.bilanpdf.engine.PdfBookmark
 import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
 import com.bilandesgin.bilanpdf.source.DocumentSource as BilanSource
@@ -145,7 +144,7 @@ class PDFView @JvmOverloads constructor(
 
     fun getPageCount(): Int = pageCount
 
-    /** Live zoom of the underlying page view (clamped by the viewer to 0.5..4). */
+    /** Live zoom of the underlying page view, clamped between [minZoom] and [maxZoom]. */
     @get:JvmName("zoomValue")
     val zoom: Float
         get() = inner.zoomLevel
@@ -277,6 +276,10 @@ class PDFView @JvmOverloads constructor(
     @get:JvmName("minZoomValue")
     @set:JvmName("minZoomValue")
     var minZoom: Float = DEFAULT_MIN_SCALE
+        set(value) {
+            field = value
+            syncZoomBounds()
+        }
 
     fun getMinZoom(): Float = minZoom
 
@@ -297,11 +300,23 @@ class PDFView @JvmOverloads constructor(
     @get:JvmName("maxZoomValue")
     @set:JvmName("maxZoomValue")
     var maxZoom: Float = DEFAULT_MAX_SCALE
+        set(value) {
+            field = value
+            syncZoomBounds()
+        }
 
     fun getMaxZoom(): Float = maxZoom
 
     fun setMaxZoom(maxZoom: Float) {
         this.maxZoom = maxZoom
+    }
+
+    /** Applies the legacy zoom limits to the viewer; invalid values fall back to defaults. */
+    private fun syncZoomBounds() {
+        val max = maxZoom.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_MAX_SCALE
+        val min = minZoom.takeIf { it.isFinite() && it > 0f }?.coerceAtMost(max)
+            ?: minOf(DEFAULT_MIN_SCALE, max)
+        inner.setZoomBounds(min, max)
     }
 
     fun isRecycled(): Boolean = isRecycledFlag
@@ -335,26 +350,32 @@ class PDFView @JvmOverloads constructor(
         Configurator(this) { BilanSource.Bytes(stream.use { it.readBytes() }) }
 
     /**
-     * Accepts the built-in legacy sources ([com.github.barteksc.pdfviewer.source.AssetSource],
-     * `FileSource`, `UriSource`, `ByteArraySource`, `InputStreamSource`). Custom sources
-     * that create a raw pdfium document are reported through the error listener.
+     * Accepts both the built-in legacy sources ([com.github.barteksc.pdfviewer.source.AssetSource],
+     * `FileSource`, `UriSource`, `ByteArraySource`, `InputStreamSource`) and custom
+     * implementations. Built-ins map directly to BilanPDF sources; custom sources
+     * are called with a [com.shockwave.pdfium.PdfiumCore] and their pdfium document
+     * is rendered through [LegacyPdfEngine].
      */
-    fun fromSource(source: DocumentSource): Configurator =
-        Configurator(this) { context ->
-            val backed = source as? BilanBackedSource
-                ?: throw BilanPdfException(
-                    "Custom legacy DocumentSource implementations are not bridged to BilanPDF; " +
-                        "use fromAsset/fromFile/fromUri/fromBytes/fromStream or a built-in source"
-                )
-            backed.toBilanSource(context)
+    fun fromSource(source: DocumentSource): Configurator {
+        val backed = source as? BilanBackedSource
+        return if (backed != null) {
+            Configurator(
+                this,
+                sourceFactory = { context -> backed.toBilanSource(context) }
+            )
+        } else {
+            Configurator(
+                this,
+                legacySource = source,
+                sourceFactory = { BilanSource.Bytes(ByteArray(0)) }
+            )
         }
+    }
 
     // ---------------------------------------------------------------- navigation and state
 
     fun jumpTo(page: Int, animate: Boolean) {
-        @Suppress("UNUSED_VARIABLE")
-        val ignoredAnimation = animate
-        inner.goToPage(page)
+        inner.goToPage(page, animate)
     }
 
     fun jumpTo(page: Int) {
@@ -407,9 +428,7 @@ class PDFView @JvmOverloads constructor(
     }
 
     fun zoomCenteredTo(zoom: Float, pivot: PointF) {
-        @Suppress("UNUSED_VARIABLE")
-        val ignoredPivot = pivot
-        inner.setZoom(zoom)
+        inner.setZoomAround(zoom, pivot.x, pivot.y)
     }
 
     fun zoomCenteredRelativeTo(dzoom: Float, pivot: PointF) {
@@ -425,16 +444,11 @@ class PDFView @JvmOverloads constructor(
     }
 
     fun zoomWithAnimation(scale: Float) {
-        zoomTo(scale)
+        inner.setZoomAround(scale, width / 2f, height / 2f)
     }
 
     fun zoomWithAnimation(centerX: Float, centerY: Float, scale: Float) {
-        @Suppress("UNUSED_VARIABLE")
-        run {
-            val cx = centerX
-            val cy = centerY
-        }
-        zoomTo(scale)
+        inner.setZoomAround(scale, centerX, centerY)
     }
 
     fun fitToWidth(page: Int) {
@@ -692,8 +706,17 @@ class PDFView @JvmOverloads constructor(
             executor.execute {
                 if (generation != loadGeneration) return@execute
                 val opened = try {
-                    val source = sourceFactory(appContext)
-                    BilanPDF.open(engine, source, password)
+                    val legacySource = configurator.legacySource
+                    if (legacySource != null) {
+                        BilanPDF.open(
+                            LegacyPdfEngine(appContext, legacySource),
+                            BilanSource.Bytes(ByteArray(0)),
+                            password
+                        )
+                    } else {
+                        val source = sourceFactory(appContext)
+                        BilanPDF.open(engine, source, password)
+                    }
                 } catch (t: Throwable) {
                     mainHandler.post {
                         if (generation == loadGeneration) {
@@ -766,6 +789,7 @@ class PDFView @JvmOverloads constructor(
         pageSnapFlag = configurator.pageSnapEnabled
         pageFlingFlag = configurator.pageFlingEnabled
         syncSnap()
+        syncZoomBounds()
         inner.setZoom(1f)
 
         inner.onPageRendered = { page ->
@@ -875,6 +899,7 @@ class PDFView @JvmOverloads constructor(
      */
     class Configurator internal constructor(
         private val view: PDFView,
+        internal val legacySource: DocumentSource? = null,
         internal val sourceFactory: (Context) -> BilanSource
     ) {
         internal var pageNumbers: IntArray? = null

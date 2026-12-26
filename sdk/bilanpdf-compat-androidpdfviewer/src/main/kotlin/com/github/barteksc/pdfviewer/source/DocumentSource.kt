@@ -9,9 +9,10 @@ import java.io.IOException
  * Legacy AndroidPdfViewer document source.
  *
  * The built-in implementations ([AssetSource], [FileSource], [UriSource],
- * [ByteArraySource], [InputStreamSource]) are bridged to BilanPDF and work with
- * `PDFView.fromSource`. Custom implementations that build a raw pdfium
- * `PdfDocument` are declared for source compatibility but are not bridged.
+ * [ByteArraySource], [InputStreamSource]) map directly to BilanPDF sources.
+ * Custom implementations that build a pdfium `PdfDocument` are also supported
+ * by `PDFView.fromSource`: they are called with the module's `PdfiumCore` and
+ * the returned document is rendered through the legacy pdfium handle.
  */
 interface DocumentSource {
     @Throws(IOException::class)

@@ -57,7 +57,7 @@ class BilanPdfPageView @JvmOverloads constructor(
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 if (!doubleTapEnabled) return false
-                setZoom(if (zoom > 1.5f) 1f else 2f)
+                setZoomAround(if (zoom > 1.5f) 1f else 2f, e.x, e.y)
                 return true
             }
 
@@ -85,12 +85,12 @@ class BilanPdfPageView @JvmOverloads constructor(
             }
 
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                pending = (pending * detector.scaleFactor).coerceIn(MIN_ZOOM, MAX_ZOOM)
+                pending = (pending * detector.scaleFactor).coerceIn(minZoom, maxZoom)
                 return true
             }
 
             override fun onScaleEnd(detector: ScaleGestureDetector) {
-                setZoom(pending)
+                setZoomAround(pending, detector.focusX, detector.focusY)
             }
         }
     )
@@ -216,6 +216,23 @@ class BilanPdfPageView @JvmOverloads constructor(
     private var zoom = 1f
 
     @Volatile
+    private var minZoom = MIN_ZOOM
+
+    @Volatile
+    private var maxZoom = MAX_ZOOM
+
+    /** Content point kept under the focus of an in-progress zoom, if any. */
+    private var pendingFocus: ZoomFocus? = null
+
+    private data class ZoomFocus(
+        val page: Int,
+        val normalizedX: Float,
+        val focusXInItem: Float,
+        val normalizedY: Float,
+        val focusY: Float
+    )
+
+    @Volatile
     private var nightMode = false
 
     @Volatile
@@ -281,6 +298,7 @@ class BilanPdfPageView @JvmOverloads constructor(
                 }
                 if (position != NO_POSITION && position != current) {
                     current = position
+                    pendingFocus = null
                     onPageRendered?.invoke(position)
                 }
                 val vertical = displayMode == PageDisplayMode.VERTICAL
@@ -302,6 +320,7 @@ class BilanPdfPageView @JvmOverloads constructor(
 
     fun setDocument(document: BilanPdfDocument?) {
         if (released) return
+        pendingFocus = null
         this.document = document
         invalidateRenders()
         current = 0
@@ -318,6 +337,7 @@ class BilanPdfPageView @JvmOverloads constructor(
     fun setPageOrder(pages: List<Int>?) {
         if (released) return
         val doc = document
+        pendingFocus = null
         pageOrder = when {
             pages == null -> null
             doc == null -> emptyList()
@@ -341,16 +361,54 @@ class BilanPdfPageView @JvmOverloads constructor(
     }
 
     fun goToPage(index: Int) {
+        goToPage(index, smooth = false)
+    }
+
+    /** Jumps to [index]; when [smooth] is true the list scrolls there with an animation. */
+    fun goToPage(index: Int, smooth: Boolean) {
         val count = pageCount
         if (count == 0) return
         val target = index.coerceIn(0, count - 1)
         current = target
-        scrollToPosition(target)
+        pendingFocus = null
+        if (smooth) smoothScrollToPosition(target) else scrollToPosition(target)
         onPageRendered?.invoke(target)
     }
 
+    /**
+     * Sets the allowed zoom range. Defaults to 0.5..4.0; the legacy compat
+     * module applies AndroidPdfViewer's 1.0..3.0 defaults (or user values).
+     */
+    fun setZoomBounds(min: Float, max: Float) {
+        require(min.isFinite() && max.isFinite() && min > 0f && max >= min) {
+            "Zoom bounds must satisfy 0 < min <= max"
+        }
+        if (minZoom == min && maxZoom == max) return
+        minZoom = min
+        maxZoom = max
+        val clamped = zoom.coerceIn(min, max)
+        if (clamped != zoom) {
+            pendingFocus = null
+            applyZoom(clamped)
+        }
+    }
+
+    /** Current allowed zoom range. */
+    val minZoomLevel: Float
+        get() = minZoom
+
+    val maxZoomLevel: Float
+        get() = maxZoom
+
     fun setZoom(zoom: Float) {
-        this.zoom = zoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
+        val target = zoom.coerceIn(minZoom, maxZoom)
+        if (target == this.zoom) return
+        pendingFocus = null
+        applyZoom(target)
+    }
+
+    private fun applyZoom(target: Float) {
+        zoom = target
         // Horizontal mode fits one page per screen; the zoom is kept for when
         // the user switches back to vertical mode.
         if (displayMode == PageDisplayMode.HORIZONTAL) return
@@ -359,10 +417,60 @@ class BilanPdfPageView @JvmOverloads constructor(
         centerCurrentPage()
     }
 
+    /**
+     * Changes the zoom while keeping the page content under
+     * ([focusX], [focusY]) (view coordinates) in place. Falls back to
+     * [setZoom] when the current page is not laid out yet.
+     */
+    fun setZoomAround(zoom: Float, focusX: Float, focusY: Float) {
+        val target = zoom.coerceIn(minZoom, maxZoom)
+        if (displayMode == PageDisplayMode.HORIZONTAL) {
+            this.zoom = target
+            return
+        }
+        if (target == this.zoom) return
+
+        val aspect = pageAspects[current]
+        val holder = findViewHolderForAdapterPosition(current) as? PageHolder
+        if (aspect == null || holder == null ||
+            holder.frame.width <= 0 || holder.frame.height <= 0
+        ) {
+            setZoom(target)
+            return
+        }
+
+        val frameLeft = holder.itemView.left + holder.frame.left - holder.scroll.scrollX
+        val contentTop = focusY - holder.itemView.top - holder.frame.top
+        val normalizedX = ((focusX - frameLeft) / holder.frame.width).coerceIn(0f, 1f)
+        val normalizedY = (contentTop / holder.frame.height).coerceIn(0f, 1f)
+        val focusInItemX = focusX - holder.itemView.left
+
+        val spanCount = if (doublePage && displayMode == PageDisplayMode.VERTICAL) 2 else 1
+        val targetWidth = (width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) / spanCount
+        val targetHeight = height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val newHeight = verticalFrameSize(aspect, targetWidth, targetHeight, target).second
+
+        pendingFocus = ZoomFocus(
+            page = current,
+            normalizedX = normalizedX,
+            focusXInItem = focusInItemX,
+            normalizedY = normalizedY,
+            focusY = focusY
+        )
+        this.zoom = target
+        invalidateRenders()
+        pageAdapter.notifyDataSetChanged()
+        val pageOffset = (focusY - normalizedY * newHeight).toInt()
+        (layoutManager as? LinearLayoutManager)
+            ?.scrollToPositionWithOffset(current, pageOffset)
+    }
+
     /** Keeps the current page's middle in view after a zoom change. */
     private fun centerCurrentPage() {
         if (displayMode != PageDisplayMode.VERTICAL) return
         post {
+            // An anchored zoom already positioned the page; do not overwrite it.
+            if (pendingFocus != null) return@post
             val aspect = pageAspects[current] ?: return@post
             val span = if (doublePage) 2 else 1
             val pageHeight = ((width.coerceAtLeast(1) / span) * zoom * aspect).toInt()
@@ -379,6 +487,27 @@ class BilanPdfPageView @JvmOverloads constructor(
                 ?: holder.frame.layoutParams.width
             val max = (childWidth - holder.scroll.width).coerceAtLeast(0)
             holder.scroll.scrollTo(max / 2, 0)
+        }
+    }
+
+    /**
+     * Applies the horizontal anchor of [setZoomAround] once the page has its
+     * final width, or falls back to centering. Runs after [PageHolder]'s
+     * geometry is updated.
+     */
+    private fun centerOrApplyPendingFocus(holder: PageHolder, position: Int) {
+        val focus = pendingFocus
+        if (focus == null || focus.page != position) {
+            centerScroll(holder)
+            return
+        }
+        pendingFocus = null
+        holder.scroll.post {
+            val childWidth = holder.frame.width.takeIf { it > 0 }
+                ?: holder.frame.layoutParams.width
+            val max = (childWidth - holder.scroll.width).coerceAtLeast(0)
+            val desired = (focus.normalizedX * childWidth - focus.focusXInItem).toInt()
+            holder.scroll.scrollTo(desired.coerceIn(0, max), 0)
         }
     }
 
@@ -404,6 +533,7 @@ class BilanPdfPageView @JvmOverloads constructor(
         if (fitMode == mode) return
         fitMode = mode
         if (displayMode == PageDisplayMode.HORIZONTAL) return
+        pendingFocus = null
         invalidateRenders()
         pageAdapter.notifyDataSetChanged()
     }
@@ -556,6 +686,7 @@ class BilanPdfPageView @JvmOverloads constructor(
      */
     fun setDisplayMode(mode: PageDisplayMode) {
         if (displayMode == mode) return
+        pendingFocus = null
         displayMode = mode
         if (mode == PageDisplayMode.HORIZONTAL) doublePage = false
 
@@ -723,6 +854,7 @@ class BilanPdfPageView @JvmOverloads constructor(
         links.clear()
         selectionMode = SelectionMode.OFF
         markerHistory.clear()
+        pendingFocus = null
         onHighlightAdded = null
         onHighlightRemoved = null
         onTextSelected = null
@@ -851,29 +983,8 @@ class BilanPdfPageView @JvmOverloads constructor(
             } else {
                 // Two-page mode always fits the column width, otherwise a
                 // height-fitted page would overlap its neighbour.
-                val placeholder = when {
-                    fitMode == PageFitMode.HEIGHT && !doublePage -> {
-                        val h = (targetHeight * zoom).toInt().coerceAtLeast(1)
-                        val displayAspect = displayedAspect(PLACEHOLDER_ASPECT)
-                        h to (h / displayAspect).toInt().coerceAtLeast(1)
-                    }
-                    fitMode == PageFitMode.BOTH && !doublePage -> {
-                        val displayAspect = displayedAspect(PLACEHOLDER_ASPECT)
-                        PageBitmapSize.calculateFitFull(
-                            widthPoints = 1f,
-                            heightPoints = displayAspect,
-                            viewportWidth = targetWidth,
-                            viewportHeight = targetHeight,
-                            zoom = zoom,
-                            fallbackAspect = displayAspect
-                        )
-                    }
-                    else -> {
-                        val w = (targetWidth * zoom).toInt().coerceAtLeast(1)
-                        val displayAspect = displayedAspect(PLACEHOLDER_ASPECT)
-                        w to (w * displayAspect).toInt().coerceAtLeast(1)
-                    }
-                }
+                val placeholder =
+                    verticalFrameSize(PLACEHOLDER_ASPECT, targetWidth, targetHeight, zoom)
                 holder.frame.layoutParams =
                     FrameLayout.LayoutParams(placeholder.first, placeholder.second)
             }
@@ -947,7 +1058,7 @@ class BilanPdfPageView @JvmOverloads constructor(
                                 // The overlay may have been drawn before the
                                 // bitmap existed; redraw it now.
                                 holder.overlay.invalidate()
-                                centerScroll(holder)
+                                centerOrApplyPendingFocus(holder, position)
                                 onPageReady?.invoke(position)
                             }
                             if (token == holder.token && generation == renderGeneration) {
@@ -991,7 +1102,7 @@ class BilanPdfPageView @JvmOverloads constructor(
         holder.image.scaleType = ImageView.ScaleType.MATRIX
         holder.image.imageMatrix = rotationMatrix(rotationDegrees, width, height)
         holder.overlay.invalidate()
-        centerScroll(holder)
+        centerOrApplyPendingFocus(holder, page)
         refreshTiles(holder)
         onPageReady?.invoke(page)
     }
@@ -999,6 +1110,39 @@ class BilanPdfPageView @JvmOverloads constructor(
     /** Page aspect as displayed after rotation. */
     private fun displayedAspect(aspect: Float): Float =
         if (rotationDegrees % 180 == 0) aspect else 1f / aspect
+
+    /**
+     * Frame size (width to height) for a page with unrotated aspect (h/w) in
+     * the vertical display modes at [zoom]. Mirrors the bitmap geometry used
+     * once the page is rendered, so zoom anchoring and placeholders agree.
+     */
+    private fun verticalFrameSize(
+        aspect: Float,
+        targetWidth: Int,
+        targetHeight: Int,
+        zoom: Float
+    ): Pair<Int, Int> {
+        val displayAspect = displayedAspect(aspect)
+        return when {
+            fitMode == PageFitMode.HEIGHT && !doublePage -> {
+                val h = (targetHeight * zoom).toInt().coerceAtLeast(1)
+                h to (h / displayAspect).toInt().coerceAtLeast(1)
+            }
+            fitMode == PageFitMode.BOTH && !doublePage ->
+                PageBitmapSize.calculateFitFull(
+                    widthPoints = 1f,
+                    heightPoints = displayAspect,
+                    viewportWidth = targetWidth,
+                    viewportHeight = targetHeight,
+                    zoom = zoom,
+                    fallbackAspect = displayAspect
+                )
+            else -> {
+                val w = (targetWidth * zoom).toInt().coerceAtLeast(1)
+                w to (w * displayAspect).toInt().coerceAtLeast(1)
+            }
+        }
+    }
 
     private fun applyPageGeometry(holder: PageHolder, bitmapWidth: Int, bitmapHeight: Int) {
         val rotated = rotationDegrees % 180 != 0

@@ -16,15 +16,19 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   extends `RelativeLayout`, recycles/reloads safely, exposes zoom/navigation/
   state controls and the legacy constants. Its built-in `DocumentSource`
   classes, `DefaultLinkHandler`, `DefaultScrollHandle`, `LinkTapEvent` and
-  exceptions are provided; custom `DocumentSource` implementations are not
-  bridged. Layout/coordinate APIs and some display options remain documented
-  approximations, and internal AndroidPdfViewer classes are not reimplemented.
-  Verified by 6 instrumented tests in `PDFViewCompatTest`, including
+  exceptions are provided, and custom `DocumentSource` implementations are
+  bridged through the public `PdfiumCore` API (with legacy password errors
+  mapped to `DocumentPasswordException`). `minZoom`/`maxZoom` now bound the
+  viewer (defaults `1.0..3.0`), pivot-anchored zoom keeps content under the
+  focus point, and `jumpTo(page, true)` scrolls smoothly. Layout/coordinate
+  APIs and some display options remain documented approximations, and internal
+  AndroidPdfViewer classes are not reimplemented. Verified by 7 instrumented
+  tests in `PDFViewCompatTest`, including custom-source bridging,
   encrypted-password handling (correct, wrong and missing passwords) and a
   link fixture with link-tap dispatch; `bilanpdf-viewer` gained page ordering,
-  fit-both mode, draw/link/long-press hooks and annotation-rendering/spacing/
-  swipe/double-tap controls (8 device tests still passing). Totals: 96 JVM,
-  141 device, 15 Rust tests.
+  fit-both mode, draw/link/long-press hooks, annotation-rendering/spacing/
+  swipe/double-tap controls, configurable zoom bounds and anchored zoom
+  (9 device tests passing). Totals: 96 JVM, 143 device, 15 Rust tests.
 
 ## [0.2.0] - 2026-12-25
 

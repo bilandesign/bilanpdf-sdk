@@ -1,6 +1,7 @@
 package com.bilandesgin.bilanpdf.viewer
 
 import android.net.Uri
+import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bilandesgin.bilanpdf.BilanPdfDocument
@@ -76,5 +77,77 @@ class BilanPdfPageViewTest {
         instrumentation.runOnMainSync { view.release() }
         document.close()
         file.delete()
+    }
+
+    @Test
+    fun zoomBoundsAndAnchoredZoom() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = File(context.filesDir, "viewer-zoom.pdf").apply {
+            writeBytes(instrumentation.context.assets.open("sample.pdf").use { it.readBytes() })
+        }
+        val document: BilanPdfDocument =
+            BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+
+        val firstRender = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); firstRender.countDown() }
+            view.onPageReady = { page -> if (page == 0) firstRender.countDown() }
+            view.setDocument(document)
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY)
+            )
+            view.layout(0, 0, 1080, 1920)
+        }
+        assertTrue("initial render timed out", firstRender.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+
+        instrumentation.runOnMainSync {
+            view.setZoomBounds(1f, 3f)
+            assertEquals(1f, view.minZoomLevel, 0f)
+            assertEquals(3f, view.maxZoomLevel, 0f)
+            view.setZoom(5f)
+            assertEquals(3f, view.zoomLevel, 0f)
+            view.setZoom(0.25f)
+            assertEquals(1f, view.zoomLevel, 0f)
+
+            view.setZoomBounds(0.5f, 4f)
+            view.setZoom(1f)
+            // Detached views do not receive a layout pass automatically; lay
+            // out before the anchored call so the current holder is available.
+            relayout(view)
+        }
+        instrumentation.runOnMainSync {
+            // Anchored zoom keeps the content at the focus point; the vertical
+            // scroll offset becomes positive instead of recentering the page.
+            view.setZoomAround(2f, 540f, 300f)
+            assertEquals(2f, view.zoomLevel, 0f)
+            relayout(view)
+        }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            assertEquals(null, error.get())
+            assertTrue(
+                "expected anchored scroll offset, got ${view.computeVerticalScrollOffset()}",
+                view.computeVerticalScrollOffset() > 0
+            )
+            view.setZoomAround(10f, 540f, 300f)
+            assertEquals(4f, view.zoomLevel, 0f)
+            view.release()
+        }
+        document.close()
+        file.delete()
+    }
+
+    private fun relayout(view: BilanPdfPageView) {
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, 1080, 1920)
     }
 }

@@ -88,7 +88,8 @@ must update their build configuration before adding this module.
   `DEFAULT_MID_SCALE`, `DEFAULT_MAX_SCALE`.
 - Sources: `fromAsset(String)`, `fromFile(File)`, `fromUri(Uri)`,
   `fromBytes(byte[])`, `fromStream(InputStream)` (reads the stream once on a
-  worker thread and closes it), and `fromSource(DocumentSource)`.
+  worker thread and closes it), and `fromSource(DocumentSource)` (built-in and
+  custom sources; see below).
 - Lifecycle: `recycle()`, `isRecycled()`, `loadPages()`; `recycle()` is
   idempotent and reusable, and a later `load()` opens a fresh document and
   view. `onDetachedFromWindow()` recycles the view.
@@ -107,7 +108,12 @@ must update their build configuration before adding this module.
   `zoomWithAnimation(float, float, float)`, `isZooming()`,
   `getMinZoom()`/`setMinZoom(float)`, `getMidZoom()`/`setMidZoom(float)`,
   `getMaxZoom()`/`setMaxZoom(float)`, `toRealScale(float)`,
-  `toCurrentScale(float)`.
+  `toCurrentScale(float)`. `minZoom`/`maxZoom` bound the viewer zoom (the
+  defaults are the legacy `1.0..3.0`); `zoomTo`,
+  `zoomCenteredTo`, `zoomCenteredRelativeTo` and `zoomWithAnimation` clamp to
+  that range. The pivot overloads keep the page content under the given view
+  point when the page is laid out in vertical mode; `jumpTo(page, true)`
+  scrolls smoothly instead of jumping immediately.
 - View state: `setSwipeEnabled(boolean)` / `isSwipeEnabled()`,
   `isSwipeVertical()`, `setNightMode(boolean)`,
   `enableAnnotationRendering(boolean)` / `isAnnotationRendering()`,
@@ -147,6 +153,8 @@ must update their build configuration before adding this module.
   `disableLongpress` control the corresponding viewer behavior.
   `pageSnap`/`pageFling` both enable the viewer's single page-snap flag (OR).
   `linkHandler` defaults to `DefaultLinkHandler` in the compat module.
+  `minZoom`/`maxZoom` default to `1.0`/`3.0` and constrain the viewer;
+  `midZoom` is stored for the getter only.
 - `recycle()` clears listeners, closes the document, removes the old scroll
   handle layout and resets state/options to defaults. Calling `load()` on a
   loaded view recycles it first instead of throwing.
@@ -168,16 +176,20 @@ Helper types:
   `PdfDocument.Link` and `SizeF` from the provided `pdfium-android`.
 - `source.DocumentSource` plus built-in `AssetSource`, `FileSource`,
   `UriSource`, `ByteArraySource` and `InputStreamSource`. The built-in sources
-  implement the legacy `createDocument(Context, PdfiumCore, String)` method and
-  are also bridged to BilanPDF when passed to `fromSource`.
+  map directly to BilanPDF when passed to `fromSource`. Custom
+  `DocumentSource` implementations are also supported: `fromSource` calls
+  `createDocument(Context, PdfiumCore, String)` and renders the returned
+  pdfium `PdfDocument` through the public `PdfiumCore` API. A
+  `PdfPasswordException` from a custom source is reported as BilanPDF's
+  `DocumentPasswordException`; other failures reach `onError`. The compat
+  layer takes ownership of the returned `PdfDocument` and closes it with
+  `PdfiumCore.closeDocument` on `recycle()`; the source should therefore
+  return a fresh document and not reuse it after handing it over.
+  `InputStreamSource` reads its stream once and is not reusable.
 - `exception.PageRenderingException` and `exception.FileNotFoundException`.
 
 ### Known limitations and behavioral differences
 
-- **Custom `DocumentSource` implementations are not bridged.** Only the
-  built-in sources work with `fromSource`; a custom implementation that creates
-  a raw pdfium `PdfDocument` fails through the error listener with a clear
-  message. `InputStreamSource` reads its stream once and is not reusable.
 - **Not every class is reimplemented.** The compatibility target is the
   Java/Kotlin Android Views API above. AndroidPdfViewer's internal rendering
   classes and package-level hooks (such as `PagesLoader`, `DragPinchManager`,
@@ -193,15 +205,17 @@ Helper types:
   horizontal paging mode the viewer always fits each page to the screen, so
   `pageFitPolicy` is not applied there. `getPageSize` is the fitted size at
   zoom 1, not the zoomed size.
-- **Stored-only options and scale limits.** `useBestQuality`,
-  `enableRenderDuringScale`, `enableAntialiasing`, `autoSpacing` and
-  `fitEachPage` are stored and returned by their getters but do not change
-  rendering or layout. `autoSpacing` does not reproduce AndroidPdfViewer's
-  variable page centering, and both `fitEachPage` values fit each page
-  individually. `minZoom`/`midZoom`/`maxZoom` store their values but do not
-  constrain the viewer, which still clamps gesture/API zoom to 0.5–4.0. The
-  zoom centering/pivot arguments and `jumpTo`/zoom animation flags are ignored
-  (operations are immediate).
+- **Stored-only options and remaining zoom/animation differences.**
+  `useBestQuality`, `enableRenderDuringScale`, `enableAntialiasing`,
+  `autoSpacing`, `fitEachPage` and `midZoom` are stored and returned by their
+  getters but do not change rendering or layout; `autoSpacing` does not
+  reproduce AndroidPdfViewer's variable page centering, and both `fitEachPage`
+  values fit each page individually. `midZoom` is not used by double-tap zoom
+  (which toggles 1x/2x). `minZoom`/`maxZoom` do constrain the viewer and clamp
+  API/gesture zoom. Pivot-anchored zoom is applied to vertical mode when the
+  current page is laid out; horizontal mode keeps fitting each page to the
+  screen and stores the zoom for vertical mode. Animations are immediate
+  except `jumpTo(page, true)`, which uses smooth scrolling.
 - **`pageSnap` and `pageFling` are combined.** Both map to one viewer snap
   flag, so they cannot be configured independently.
 - **Drawing and link-tap coordinates are approximate.** `onDraw`/`onDrawAll`
@@ -274,14 +288,15 @@ directly from a ViewModel or coroutine in a Compose app.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
 - The main module is verified by the instrumented test `PDFViewCompatTest` in
-  `bilanpdf-compat-androidpdfviewer` (6 tests on the Android emulator). The
+  `bilanpdf-compat-androidpdfviewer` (7 tests on the Android emulator). The
   tests cover the legacy load/listeners, `pages` subset/order, recycle and
-  reload, stream/source opening, errors, options, zoom/navigation queries,
-  scroll handle attachment, password-protected PDFs (correct, wrong and
-  missing passwords) and a real link fixture with link-tap dispatch and
-  internal destination jumps. They do not exercise every animation/drawing
-  path or compare rendering pixel-for-pixel with the original
-  AndroidPdfViewer.
+  reload, stream/source opening, custom `DocumentSource` bridging (including
+  rendering, links, password forwarding and password-error translation),
+  errors, options and zoom bounds, zoom/navigation queries, scroll handle
+  attachment, password-protected PDFs (correct, wrong and missing passwords)
+  and a real link fixture with link-tap dispatch and internal destination
+  jumps. They do not exercise every animation/drawing path or compare
+  rendering pixel-for-pixel with the original AndroidPdfViewer.
 
 ## References
 

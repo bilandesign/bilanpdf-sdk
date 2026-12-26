@@ -1,6 +1,6 @@
 # تصميم العارض (Viewer)
 
-**آخر تحديث:** 21 ديسمبر 2026
+**آخر تحديث:** 26 ديسمبر 2026
 
 ## الهدف
 
@@ -17,7 +17,7 @@ BilanPdfPageView : RecyclerView
 └── ExecutorService (خيط واحد) ← رسم متسلسل
 ```
 
-الواجهة العامة: `setDocument`، `goToPage`، `setZoom`، `setFitMode`، `setDisplayMode`، `setDoublePage`، `setSnapEnabled`، `setAnnotations`، `setLinks`، `setPageNightMode`، `setTextRuns`، `setSelectionMode`، `pageCount`، `currentPage`، `onPageRendered`، `onTextSelected`، `onLinkTapped`، `onError`، `release`.
+الواجهة العامة: `setDocument`، `goToPage(page)` و`goToPage(page, smooth)`، `setZoom`، `setZoomAround`، `setZoomBounds`، `minZoomLevel`/`maxZoomLevel`، `zoomLevel`، `setFitMode`، `setDisplayMode`، `setDoublePage`، `setSnapEnabled`، `setPageOrder`، `documentPageAt`، `displayPositionForDocumentPage`، `setPageSpacing`، `setAnnotationRendering`، `setDoubleTapEnabled`، `setSwipeEnabled`، `setLongPressEnabled`، `setRotation`، `setAnnotations`، `setLinks`، `setPageNightMode`، `setTextRuns`، `setSelectionMode`، `onDrawPage`، `onLinkTapped`، `onLinkTap`، `onTap`، `onLongPress`، `onPageReady`، `onPageError`، `onPageScrolled`، `pageCount`، `currentPage`، `onPageRendered`، `onTextSelected`، `onError`، `release`.
 
 `currentPage` هي الصفحة الواقعة عند منتصف إطار العرض (`findChildViewUnder(width/2, height/2)`)، لا أول صفحة ظاهرة؛ حتى لا تُبلَّغ الصفحة السابقة عندما تكون الصفحة الأخيرة أقصر من الشاشة.
 
@@ -44,9 +44,10 @@ BilanPdfPageView : RecyclerView
 
 ## الإيماءات
 
-- **pinch:** يضبط مقياس العرض عند انتهاء الإيماءة (لا يُعاد الرسم أثناءها).
-- **النقر المزدوج:** يبدّل بين 1x و2x.
+- **pinch:** يضبط مقياس العرض عند انتهاء الإيماءة (لا يُعاد الرسم أثناءها)، ويثبّت المحتوى تحت نقطة التركيز.
+- **النقر المزدوج:** يبدّل بين 1x و2x حول نقطة النقر.
 - عند التكبير تصبح الصورة أوسع من الشاشة، ويمكن تحريكها أفقياً داخل `HorizontalScrollView` الخاص بكل صفحة.
+- التكبير مقيّد بـ `setZoomBounds(min, max)` (الافتراضي في العارض `0.5..4.0`، وفي طبقة التوافق `1.0..3.0`).
 - يتم تعطيل اعتراض التمرير أثناء الإيماءة عبر `requestDisallowInterceptTouchEvent`.
 
 ## أوضاع العرض
@@ -55,7 +56,7 @@ BilanPdfPageView : RecyclerView
 - `setDisplayMode(PageDisplayMode.HORIZONTAL)`: صفحة واحدة لكل شاشة، ملاءمة كاملة داخل العارض، وقلب أفقي. يُفضّل تفعيل snap.
 - `setDoublePage(true)`: صفحتان في صف واحد عبر `GridLayoutManager(2)`. يُلغى تلقائياً في الوضع الأفقي.
 - في الوضع الأفقي لا يُطبّق التكبير؛ يبقى المستوى محفوظاً ويُطبَّق عند العودة إلى الوضع العمودي.
-- عند التكبير يُثبَّت منتصف الصفحة: أفقياً داخل `HorizontalScrollView`، ورأسياً بضبط موضع العنصر في الوضع العمودي.
+- `setZoom` يوسّط الصفحة الحالية؛ `setZoomAround(zoom, x, y)` يثبّت المحتوى تحت نقطة التركيز أفقياً داخل `HorizontalScrollView` ورأسياً بضبط موضع العنصر في الوضع العمودي.
 - العارض يبدأ دائماً من ملاءمة 1×؛ التطبيق يستعيد مستوى التكبير المحفوظ لكل مستند عند الفتح.
 
 ## Snap
