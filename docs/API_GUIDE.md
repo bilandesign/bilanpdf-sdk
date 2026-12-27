@@ -354,7 +354,7 @@ val tools = PdfTools(context)
 - العلامة المائية بخط Helvetica، لذا النص يجب أن يكون Latin-1.
 - الصور تُفكّ مع subsampling بحد 2048px.
 - التوقيع البصري لا يغني عن التوقيع الرقمي بالشهادات (`bilanpdf-signatures`).
-- `RedactionMode.SECURE` هو الافتراضي ويعيد رسم الصفحة؛ `SURGICAL` تجريبي ويتطلب مكتبة Rust/PDFium، ويحذف الكائنات المتقاطعة فقط. **حالياً لا يمسح أيٌّ من الوضعين بيانات مستوى المستند** (البيانات الوصفية/XMP/قيم النماذج/المرفقات/Outlines/StructTreeRoot)؛ راجع الحدود في [PDF_TOOLS.md](PDF_TOOLS.md) قبل الاعتماد عليهما لحجب عالي الضمان.
+- `RedactionMode.SECURE` هو الافتراضي ويعيد رسم الصفحة؛ `SURGICAL` تجريبي ويتطلب مكتبة Rust/PDFium، ويحذف الكائنات المتقاطعة فقط. يطبّق الوضعان تطهيراً بنيوياً لمستوى المستند بعد الحجب: `/Info` وXMP (الكتالوج/الصفحات/الموارد وForm XObjects) و`/AcroForm` وwidgets وتعليقات الملفات والملفات المدمجة وJavaScript (`OpenAction`/`/AA`/شجرة الأسماء/أفعال التعليقات) وOutlines وStructTreeRoot وMarkInfo، مع إزالة `/Metadata` و`/AA` و`/AF` من الصفحات. هذا تطهير بنيوي وليس ضماناً شكلياً ضد كل بنية مخفية، والوضع الجراحي لم يخضع لمدقق خارجي؛ راجع الحدود في [PDF_TOOLS.md](PDF_TOOLS.md) قبل الاعتماد عليهما لحجب عالي الضمان.
 
 ---
 
@@ -615,7 +615,7 @@ kit.tools.redact(
 )
 ```
 
-`RedactionMode.SURGICAL` يمرر إلى Rust/PDFium ويتطلب توفر `libbilanpdf_text.so` (مثل واجهة `PdfTools`).
+`RedactionMode.SURGICAL` (تجريبي) يمرر إلى Rust/PDFium ويتطلب توفر `libbilanpdf_text.so` (مثل واجهة `PdfTools`)، ثم يمر الناتج على خطوة تطهير مستوى المستند نفسها المستخدمة في `SECURE`.
 
 - `BilanPdfComposeStorage`:
 

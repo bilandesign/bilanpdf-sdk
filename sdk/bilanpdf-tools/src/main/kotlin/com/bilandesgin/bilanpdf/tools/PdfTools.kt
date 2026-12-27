@@ -15,9 +15,11 @@ import com.bilandesgin.bilanpdf.PageIndexOutOfBoundsException
 import com.bilandesgin.bilanpdf.nativebridge.NativeRedaction
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -29,6 +31,7 @@ import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceEntry
@@ -45,6 +48,7 @@ import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.util.Matrix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -873,10 +877,20 @@ class PdfTools(context: Context) {
      * content of the page) cannot be recovered from the output. Other pages keep
      * their text.
      *
-     * With [RedactionMode.SURGICAL], PDFium page objects and annotations that
-     * intersect the regions are removed and black rectangles are painted over
-     * them, while the rest of the page keeps its text and vector content.
-     * [dpi] is ignored in this mode.
+     * With [RedactionMode.SURGICAL] (experimental), PDFium page objects and
+     * annotations that intersect the regions are removed and black rectangles
+     * are painted over them, while the rest of the page keeps its text and
+     * vector content. [dpi] is ignored in this mode.
+     *
+     * Both modes also scrub document-level data from the output: the `/Info`
+     * dictionary, XMP metadata reachable from the catalog (catalog, pages,
+     * resources and nested objects), `/AcroForm` and widget annotations,
+     * embedded files, JavaScript, `/OpenAction` and additional actions
+     * (`/AA`), outlines, structure tree and mark info. Remaining annotations on
+     * unaffected pages keep their content, but their JavaScript actions and
+     * `/AA` are stripped. This is a structural scrub, not a proof that no
+     * hidden construct remains; use an external validator (Adobe/veraPDF) for
+     * high-assurance workflows.
      *
      * Both modes write an unencrypted output when the source is encrypted;
      * re-protect it with [protectWithPassword] if needed.
@@ -961,6 +975,7 @@ class PdfTools(context: Context) {
                 }
             }
 
+            sanitizeDocument(document)
             write(document, destination)
         }
     }
@@ -1053,9 +1068,153 @@ class PdfTools(context: Context) {
             }
         }
 
+        // PDFium only edits page content; both modes scrub document-level
+        // sensitive data through the same PDFBox pass.
+        val sanitized = sanitizePdfBytes(output, password)
         val outputStream = contentResolver.openOutputStream(destination, "w")
             ?: throw BilanPdfException("Cannot open output $destination")
-        outputStream.use { it.write(output) }
+        outputStream.use { it.write(sanitized) }
+    }
+
+    /**
+     * Loads a redacted PDF and scrubs document-level data, returning
+     * unencrypted bytes when the input was encrypted.
+     */
+    private fun sanitizePdfBytes(input: ByteArray, password: String?): ByteArray {
+        val document = try {
+            ByteArrayInputStream(input).use {
+                PDDocument.load(it, password, MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY))
+            }
+        } catch (e: InvalidPasswordException) {
+            throw DocumentPasswordException(
+                "The document requires a password or the password is incorrect",
+                e
+            )
+        } catch (e: Exception) {
+            throw BilanPdfException("Failed to load the redacted PDF", e)
+        }
+        return document.use { doc ->
+            if (doc.isEncrypted) doc.setAllSecurityToBeRemoved(true)
+            sanitizeDocument(doc)
+            ByteArrayOutputStream().use { output ->
+                doc.save(output)
+                output.toByteArray()
+            }
+        }
+    }
+
+    /**
+     * Removes document-level sensitive data from [document] in place: `/Info`
+     * entries, XMP metadata reachable from the catalog (catalog, pages,
+     * resources, form XObjects, annotations...), `/AcroForm` and widget or
+     * file-attachment annotations, embedded files (name tree and `/AF`),
+     * JavaScript (name tree, actions and additional actions), `/OpenAction`,
+     * `/AA`, `/Outlines`, `/StructTreeRoot` and `/MarkInfo`.
+     *
+     * This is a best-effort structural scrub of reachable objects, not a
+     * guarantee against every hidden construct; pair it with an external
+     * validator for high-assurance workflows.
+     */
+    private fun sanitizeDocument(document: PDDocument) {
+        val catalog = document.documentCatalog.cosObject
+
+        // Document info dictionary (/Title, /Author, /Subject, /Keywords,
+        // /Creator, /Producer, custom keys and dates).
+        val info = document.documentInformation.cosObject
+        for (key in info.keySet().toList()) {
+            info.removeItem(key)
+        }
+
+        // XMP metadata streams anywhere reachable from the catalog.
+        val visited: MutableSet<COSBase> = Collections.newSetFromMap(IdentityHashMap<COSBase, Boolean>())
+        removeMetadataRecursively(catalog, visited)
+
+        // Interactive form values and their widget appearances.
+        catalog.removeItem(COSName.ACRO_FORM)
+
+        // Embedded files, JavaScript name tree and associated files.
+        catalog.removeItem(COSName.EMBEDDED_FILES)
+        catalog.removeItem(COSName.getPDFName("AF"))
+        catalog.removeItem(COSName.COLLECTION)
+        val names = catalog.getCOSDictionary(COSName.NAMES)
+        if (names != null) {
+            names.removeItem(COSName.EMBEDDED_FILES)
+            names.removeItem(COSName.JAVA_SCRIPT)
+            if (names.size() == 0) catalog.removeItem(COSName.NAMES)
+        }
+
+        // Automatic actions, outlines and tagged-PDF structures.
+        catalog.removeItem(COSName.OPEN_ACTION)
+        catalog.removeItem(COSName.AA)
+        catalog.removeItem(COSName.OUTLINES)
+        catalog.removeItem(COSName.STRUCT_TREE_ROOT)
+        catalog.removeItem(COSName.MARK_INFO)
+
+        // Page-level metadata, additional actions, associated files and
+        // annotations that carry forms, files or scripts.
+        val subtypeKey = COSName.getPDFName("Subtype")
+        val widgetSubtype = COSName.getPDFName("Widget")
+        val fileAttachmentSubtype = COSName.getPDFName("FileAttachment")
+        val annotsKey = COSName.getPDFName("Annots")
+        val afKey = COSName.getPDFName("AF")
+        for (page in document.pages) {
+            val pageDict = page.cosObject
+            pageDict.removeItem(COSName.METADATA)
+            pageDict.removeItem(COSName.AA)
+            pageDict.removeItem(afKey)
+            try {
+                val annotations = page.annotations
+                val kept = ArrayList<PDAnnotation>(annotations.size)
+                for (annotation in annotations) {
+                    val dict = annotation.cosObject
+                    val subtype = dict.getCOSName(subtypeKey)
+                    if (subtype == widgetSubtype || subtype == fileAttachmentSubtype) {
+                        continue
+                    }
+                    dict.removeItem(COSName.AA)
+                    dict.removeItem(COSName.METADATA)
+                    stripJavaScriptAction(dict)
+                    kept.add(annotation)
+                }
+                if (kept.size != annotations.size) {
+                    if (kept.isEmpty()) pageDict.removeItem(annotsKey)
+                    else page.setAnnotations(kept)
+                }
+            } catch (_: Exception) {
+                // A malformed annotation list must not leave widgets or file
+                // attachments behind; drop the whole array in that case.
+                pageDict.removeItem(annotsKey)
+            }
+        }
+    }
+
+    /** Deletes `/Metadata` from every dictionary/array reachable from [node]. */
+    private fun removeMetadataRecursively(node: COSBase?, visited: MutableSet<COSBase>) {
+        if (node == null || !visited.add(node)) return
+        when (node) {
+            is COSObject -> removeMetadataRecursively(node.getObject(), visited)
+            is COSDictionary -> {
+                node.removeItem(COSName.METADATA)
+                for (key in node.keySet().toList()) {
+                    removeMetadataRecursively(node.getDictionaryObject(key), visited)
+                }
+            }
+            is COSArray -> {
+                for (i in 0 until node.size()) {
+                    removeMetadataRecursively(node.get(i), visited)
+                }
+            }
+        }
+    }
+
+    /** Removes a direct `/A` JavaScript action from an annotation or action holder. */
+    private fun stripJavaScriptAction(dict: COSDictionary) {
+        val action = dict.getCOSDictionary(COSName.getPDFName("A"))
+        if (action != null &&
+            action.getCOSName(COSName.getPDFName("S")) == COSName.JAVA_SCRIPT
+        ) {
+            dict.removeItem(COSName.getPDFName("A"))
+        }
     }
 
     // ---------------------------------------------------------------------

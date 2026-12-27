@@ -6,6 +6,29 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **Document-level sanitization for both redaction modes (source on `main`, not
+  published):** `PdfTools.redact` now scrubs document-level sensitive data in
+  both `RedactionMode.SECURE` and `RedactionMode.SURGICAL` before writing the
+  output: `/Info` entries, XMP `/Metadata` reachable from the catalog (catalog,
+  pages, resources, form XObjects, annotations), `/AcroForm` and widget or
+  file-attachment annotations, embedded files (`/Names /EmbeddedFiles`, `/AF`,
+  `/Collection`), JavaScript (`/Names /JavaScript`, annotation actions,
+  `/OpenAction`, catalog and page `/AA`), `/Outlines`, `/StructTreeRoot` and
+  `/MarkInfo`. Remaining annotations on unaffected pages keep their content but
+  lose `/AA` and JavaScript `/A`; page-level `/Metadata`, `/AA` and `/AF` are
+  removed. The sanitization also runs when a mode receives empty or degenerate
+  regions. This is a structural scrub, not a formal guarantee against every
+  hidden construct; `SURGICAL` is labelled experimental/approximate and neither
+  mode has been checked by an external validator (Adobe/veraPDF). `SECURE`
+  remains the default and the public API signatures are unchanged.
+- Added `RedactionSecurityTest` (4 instrumented tests) covering Arabic/English
+  text, images, Form XObjects, AcroForm widgets, embedded files, Info/XMP/page
+  and resource metadata, JavaScript/OpenAction/AA, outlines, structure tree,
+  annotations, rotation/CropBox, encryption and multi-page documents in both
+  modes. Totals: 112 JVM, 166 device, 15 Rust tests.
+
 ### Fixed
 
 - **Native PDFium lifecycle and FFI safety (source on `main`, not published):**
@@ -28,9 +51,9 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 - Clarified redaction security scope truthfully for both modes: `SECURE`
   rasterizes affected pages and `SURGICAL` (experimental) removes intersecting
-  objects/annotations, but neither currently scrubs document-level sensitive
-  data (Info/XMP metadata, form values/AcroForm, embedded attachments, outlines
-  or structure tree). Hardening is tracked for the next release work.
+  objects/annotations. The document-level gap identified there is closed in this
+  unreleased tree by the sanitization pass listed under Security; it remains a
+  structural scrub, not a guarantee against every hidden construct.
 
 ### Added
 
@@ -74,7 +97,7 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   is tracked by `tools/upstream/check-pdfium-upstream.ps1` (pinned vs
   latest `pdfium-android`, bundled libpng/zlib banners); PDFium native
   defects, missing-font rendering and bundled-library CVEs remain
-  upstream and are not claimed fixed. Totals: 112 JVM, 162 device,
+  upstream and are not claimed fixed. Totals: 112 JVM, 166 device,
   15 Rust tests.
 
 ## [0.2.0] - 2026-12-25

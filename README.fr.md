@@ -311,9 +311,9 @@ Cette fonction est utile pour préparer des fichiers à l'archivage ou pour orga
 Le module d'outils propose deux opérations de caviardage (Redaction) pour les zones sensibles d'un document :
 
 - **`RedactionMode.SECURE` (par défaut) :** redessine les pages concernées à un `DPI` défini et remplace leur contenu par une image après avoir tracé les rectangles en noir ; le texte et les images sous les zones caviardées ne peuvent plus être récupérés, tandis que les autres pages restent textuelles.
-- **`RedactionMode.SURGICAL` :** supprime les objets PDFium et les annotations qui croisent les rectangles et trace des rectangles noirs par-dessus, tout en conservant le reste du texte et des éléments vectoriels. Il nécessite la bibliothèque native Rust/PDFium (`libbilanpdf_text.so`).
+- **`RedactionMode.SURGICAL` (expérimental) :** supprime les objets PDFium et les annotations qui croisent les rectangles et trace des rectangles noirs par-dessus, tout en conservant le reste du texte et des éléments vectoriels. Il nécessite la bibliothèque native Rust/PDFium (`libbilanpdf_text.so`).
 
-Aucun des deux modes ne nettoie actuellement les données sensibles au niveau du document (métadonnées Info/XMP, valeurs des formulaires/AcroForm, pièces jointes intégrées, signets ou arbre de structure), et le mode chirurgical est expérimental et n'a pas été validé par un auditeur externe ; `SECURE` reste le mode par défaut et le plus sûr pour le contenu des pages, et le durcissement de l'assainissement au niveau du document est suivi pour les prochains travaux.
+Les deux modes assainissent aussi les données sensibles au niveau du document avant d'écrire le résultat : entrées `/Info`, métadonnées XMP accessibles depuis le catalogue (catalogue, pages, ressources, Form XObjects et annotations), `/AcroForm` et annotations widget ou pièce jointe, fichiers intégrés, JavaScript (`OpenAction`, `/AA`, arbre de noms et actions d'annotation), signets, arbre de structure et mark info ; les annotations restantes des pages non concernées perdent leurs actions JavaScript. Il s'agit d'un nettoyage structurel, pas d'une garantie formelle contre toute construction cachée. Le mode chirurgical est expérimental, approximatif aux limites des objets et n'a pas été validé par un auditeur externe ; `SECURE` reste le mode par défaut et le plus sûr pour le contenu des pages.
 
 ---
 
@@ -838,7 +838,7 @@ Le projet BilanPDF documente les résultats des tests JVM et des tests Android n
 
 Les domaines de test documentés comprennent l'ouverture des documents et le rendu des pages, la gestion du cycle de vie, les migrations de base de données, la recherche, les opérations d'édition, l'OCR et les différentes interfaces.
 
-La matrice de prise en charge examinée mentionne **112 tests JVM, 162 tests sur appareil, 15 tests Rust et 25 tests Dart**, en plus du test d'intégration Flutter sur appareil, tous réussis lors de la dernière exécution documentée.
+La matrice de prise en charge examinée mentionne **112 tests JVM, 166 tests sur appareil, 15 tests Rust et 25 tests Dart**, en plus du test d'intégration Flutter sur appareil, tous réussis lors de la dernière exécution documentée.
 
 Ces chiffres reflètent un état documenté du projet à une date donnée et peuvent évoluer avec la mise à jour des modules et des tests.
 
@@ -936,7 +936,7 @@ Android est la plateforme principale où les tests sont documentés le plus larg
 
 L'implémentation iOS nécessite une vérification par compilation et exécution, tandis que le chemin Web reste partiel.
 
-Certaines fonctions de signature à long terme (LTV) et le caviardage chirurgical nécessitent une validation externe supplémentaire ; le caviardage chirurgical est expérimental, requiert la bibliothèque native Rust, et aucun des deux modes de caviardage ne nettoie actuellement les métadonnées au niveau du document, les valeurs des formulaires ou les pièces jointes (durcissement suivi).
+Certaines fonctions de signature à long terme (LTV) et le caviardage chirurgical nécessitent une validation externe supplémentaire ; le caviardage chirurgical est expérimental, requiert la bibliothèque native Rust et reste approximatif aux limites des objets. Les deux modes de caviardage appliquent un nettoyage structurel au niveau du document (métadonnées Info/XMP, AcroForm/widgets, fichiers intégrés/JavaScript, actions, signets, arbre de structure, métadonnées de pages et de ressources), qui n'est pas une garantie formelle contre toute construction cachée.
 
 La conversion DOCX se concentre sur le texte et ne garantit pas la restauration de la mise en page visuelle d'origine du document.
 

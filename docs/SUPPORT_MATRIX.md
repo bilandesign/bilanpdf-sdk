@@ -25,7 +25,7 @@ Counts are test methods, not assertions.
 | `bilanpdf-duplicates` | — | 10 | ✅ byte-verified groups |
 | `bilanpdf-search` | 28 | 2 | ✅ BM25, Latin/Arabic normalization |
 | `bilanpdf-annotations` | — | 5 | ✅ |
-| `bilanpdf-tools` | — | 35 | ✅ 25 operations (secure + surgical redaction) |
+| `bilanpdf-tools` | — | 39 | ✅ 25 operations; secure + experimental surgical redaction with document-level sanitization; 4-test redaction security corpus (Arabic/English, image, Form XObject, widgets, attachments, Info/XMP, JS/actions, outlines, structure tree, rotation/CropBox, encryption, annotations) |
 | `bilanpdf-signatures` | 15 | 2 | ✅ visible/invisible, timestamp, DSS |
 | `bilanpdf-ocr` | 8 | 8 | ✅ Arabic/English, searchable PDF |
 | `bilanpdf-viewer` | 32 | 15 | ✅ tiles, marker, rotation, zoom bounds and anchored zoom, legacy `fitEachPage`/`autoSpacing`/RTL layout, independent snap/fling, mid-zoom double-tap, best-quality/render-during-scale/antialiasing flags, continuous position offset and horizontal `onDraw` translation |
@@ -35,7 +35,7 @@ Counts are test methods, not assertions.
 | `bilanpdf-native` (Rust) | 15 (Rust) | 8 | ✅ normalization parity + benchmark, redaction lifecycle after PdfiumCore refcount reaches zero, shared `PdfiumCore.lock` (fail-closed), concurrent redaction/open-close, malformed input and encrypted-password error codes |
 | `bilanpdf-compat-androidpdfviewer` | — | 11 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; layout/RTL/snap/fling/quality/mid-zoom/onDraw options now applied in the viewer, with documented approximations for horizontal zoom, bounded horizontal fling, cross-axis pan and `getCurrentXOffset`/`getCurrentYOffset`; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
 
-**Totals (SDK):** 112 JVM tests, 162 device tests, 15 Rust tests. All passing.
+**Totals (SDK):** 112 JVM tests, 166 device tests, 15 Rust tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64), on the
 `bilanpdf-native` AAR that packages it, on the `pdfium-android` AAR, and on the
 Android test APK.
@@ -69,11 +69,14 @@ cannot be resolved.
 - Long-term signature validation is complete at the DSS/VRI/revocation level,
   but the result has not been checked by an external validator (Adobe/veraPDF).
 - DOCX conversion preserves text, RTL and page breaks, not the original layout.
-- Neither redaction mode currently scrubs document-level sensitive data
-  (Info/XMP metadata, form values/AcroForm, embedded attachments, outlines or
-  structure tree); this applies to `SECURE` as well as `SURGICAL` and is tracked
-  for hardening. Surgical redaction is experimental, is not checked by an
-  external validator, and secure redaction remains the default.
+- Both redaction modes scrub document-level data structurally (Info/XMP,
+  AcroForm/widgets, embedded files/JavaScript, OpenAction/AA, outlines,
+  structure tree/mark info, page/resource metadata, and JavaScript actions on
+  remaining annotations), including for empty/degenerate regions. This is a
+  structural scrub of reachable objects, not a formal guarantee against every
+  hidden construct. Surgical redaction is experimental, approximate at object
+  boundaries, is not checked by an external validator, and secure redaction
+  remains the default.
 - iOS has no automated tests. Web has Node tests and a headless Chrome test
   in `web/test/` (run locally; not yet wired into the CI workflow), but no
   complete Web SDK or Web signatures.
