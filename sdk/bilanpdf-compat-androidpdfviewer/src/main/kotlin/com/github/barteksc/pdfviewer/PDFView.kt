@@ -126,9 +126,28 @@ class PDFView @JvmOverloads constructor(
     @Volatile
     private var renderDuringScaleFlag = false
 
+    /** Explicit RTL choice from [setRtlEnabled]/Configurator; null follows layout direction. */
+    @Volatile
+    private var rtlOverride: Boolean? = null
+
     init {
         addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
+
+    override fun onRtlPropertiesChanged(layoutDirection: Int) {
+        super.onRtlPropertiesChanged(layoutDirection)
+        val rtl = rtlOverride ?: (layoutDirection == LAYOUT_DIRECTION_RTL)
+        if (!isRecycledFlag) inner.setRtlEnabled(rtl)
+    }
+
+    /** Reverses horizontal page order/swipe direction. When unset, follows layout direction. */
+    fun setRtlEnabled(enabled: Boolean) {
+        rtlOverride = enabled
+        inner.setRtlEnabled(enabled)
+    }
+
+    fun isRtlEnabled(): Boolean =
+        rtlOverride ?: (layoutDirection == LAYOUT_DIRECTION_RTL)
 
     // ---------------------------------------------------------------- legacy getters
 
@@ -166,25 +185,7 @@ class PDFView @JvmOverloads constructor(
     @get:JvmName("positionOffsetValue")
     @set:JvmName("positionOffsetValue")
     var positionOffset: Float
-        get() {
-            val count = pageCount
-            if (count <= 1) return 0f
-            val vertical = !inner.isHorizontal
-            val range = if (vertical) {
-                inner.computeVerticalScrollRange() - inner.computeVerticalScrollExtent()
-            } else {
-                inner.computeHorizontalScrollRange() - inner.computeHorizontalScrollExtent()
-            }
-            if (range > 0) {
-                val offset = if (vertical) {
-                    inner.computeVerticalScrollOffset()
-                } else {
-                    inner.computeHorizontalScrollOffset()
-                }
-                return (offset.toFloat() / range).coerceIn(0f, 1f)
-            }
-            return (currentPage.toFloat() / (count - 1)).coerceIn(0f, 1f)
-        }
+        get() = inner.positionOffsetValue()
         set(value) {
             setPositionOffset(value, true)
         }
@@ -290,6 +291,12 @@ class PDFView @JvmOverloads constructor(
     @get:JvmName("midZoomValue")
     @set:JvmName("midZoomValue")
     var midZoom: Float = DEFAULT_MID_SCALE
+        set(value) {
+            field = value
+            inner.setMidZoom(
+                value.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_MID_SCALE
+            )
+        }
 
     fun getMidZoom(): Float = midZoom
 
@@ -399,6 +406,7 @@ class PDFView @JvmOverloads constructor(
 
     fun enableAntialiasing(enableAntialiasing: Boolean) {
         antialiasingFlag = enableAntialiasing
+        inner.setAntialiasing(enableAntialiasing)
     }
 
     fun setPageSnap(pageSnap: Boolean) {
@@ -412,15 +420,18 @@ class PDFView @JvmOverloads constructor(
     }
 
     private fun syncSnap() {
-        inner.setSnapEnabled(pageSnapFlag || pageFlingFlag)
+        inner.setPageSnapEnabled(pageSnapFlag)
+        inner.setPageFlingEnabled(pageFlingFlag)
     }
 
     fun useBestQuality(bestQuality: Boolean) {
         bestQualityFlag = bestQuality
+        inner.setBestQuality(bestQuality)
     }
 
     fun enableRenderDuringScale(enable: Boolean) {
         renderDuringScaleFlag = enable
+        inner.setRenderDuringScaleEnabled(enable)
     }
 
     fun zoomTo(zoom: Float) {
@@ -454,7 +465,17 @@ class PDFView @JvmOverloads constructor(
     fun fitToWidth(page: Int) {
         inner.setFitMode(PageFitMode.WIDTH)
         fitPolicyValue = FitPolicy.WIDTH
-        inner.setZoom(1f)
+        val pageWidth = if (page in 0 until pageCount) {
+            inner.pageSizeAt(page, 1f).first
+        } else {
+            0f
+        }
+        val viewWidth = width.takeIf { it > 0 }?.toFloat() ?: 0f
+        if (pageWidth > 0f && viewWidth > 0f) {
+            inner.setZoom(viewWidth / pageWidth)
+        } else {
+            inner.setZoom(1f)
+        }
         inner.goToPage(page)
     }
 
@@ -464,21 +485,15 @@ class PDFView @JvmOverloads constructor(
 
     fun moveTo(offsetX: Float, offsetY: Float, moveHandle: Boolean) {
         if (inner.isHorizontal) {
-            val dx = offsetX - currentXOffset
-            if (dx != 0f) inner.scrollBy(dx.roundToInt(), 0)
+            inner.scrollToContentOffset(-offsetX)
         } else {
-            val dy = offsetY - currentYOffset
-            if (dy != 0f) inner.scrollBy(0, dy.roundToInt())
+            inner.scrollToContentOffset(-offsetY)
         }
         if (moveHandle) scrollHandle?.setScroll(getPositionOffset())
     }
 
     fun moveRelativeTo(dx: Float, dy: Float) {
-        if (inner.isHorizontal) {
-            inner.scrollBy(dx.roundToInt(), 0)
-        } else {
-            inner.scrollBy(0, dy.roundToInt())
-        }
+        moveTo(currentXOffset + dx, currentYOffset + dy)
     }
 
     fun setPositionOffset(progress: Float) {
@@ -486,11 +501,9 @@ class PDFView @JvmOverloads constructor(
     }
 
     fun setPositionOffset(progress: Float, moveHandle: Boolean) {
-        val count = pageCount
-        if (count <= 0) return
+        if (pageCount <= 0) return
         val clamped = progress.coerceIn(0f, 1f)
-        val target = if (count == 1) 0 else (clamped * (count - 1)).roundToInt()
-        inner.goToPage(target)
+        inner.scrollToProgress(clamped)
         if (moveHandle) scrollHandle?.setScroll(clamped)
     }
 
@@ -503,79 +516,22 @@ class PDFView @JvmOverloads constructor(
     }
 
     fun performPageSnap() {
-        if ((pageSnapFlag || pageFlingFlag) && pageCount > 0) {
-            inner.smoothScrollToPosition(currentPage)
-        }
+        if (pageCount > 0) inner.performPageSnap()
     }
 
-    fun getPageAtPositionOffset(positionOffset: Float): Int {
-        val count = pageCount
-        if (count <= 0) return 0
-        return (positionOffset.coerceIn(0f, 1f) * count).toInt().coerceIn(0, count - 1)
-    }
+    fun getPageAtPositionOffset(positionOffset: Float): Int =
+        inner.pageAtPositionOffset(positionOffset)
 
-    /** Base page size in view pixels at zoom 1 (approximation of the legacy layout size). */
+    /** Base page size in view pixels at zoom 1, like AndroidPdfViewer's PdfFile. */
     fun getPageSize(pageIndex: Int): SizeF {
-        val doc = ownedDocument ?: return SizeF(0f, 0f)
         if (pageIndex !in 0 until pageCount) return SizeF(0f, 0f)
-        val sourcePage = inner.documentPageAt(pageIndex)
-        val info = runCatching { doc.pageInfo(sourcePage) }.getOrNull()
-            ?: return SizeF(0f, 0f)
-        val aspect = if (info.widthPoints > 0f && info.heightPoints > 0f) {
-            info.heightPoints / info.widthPoints
-        } else {
-            PLACEHOLDER_ASPECT
-        }
-        return displaySize(aspect, 1f)
+        val (width, height) = inner.pageSizeAt(pageIndex, 1f)
+        return SizeF(width, height)
     }
 
-    private fun displaySize(aspect: Float, zoom: Float): SizeF {
-        val viewportWidth = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val viewportHeight = height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
-        val vw = viewportWidth.toFloat().coerceAtLeast(1f)
-        val vh = viewportHeight.toFloat().coerceAtLeast(1f)
-        val safeAspect = aspect.coerceIn(0.05f, 20f)
-        val mode = if (inner.isHorizontal) PageFitMode.BOTH else toPageFitMode(fitPolicyValue)
-        val (w, h) = when (mode) {
-            PageFitMode.WIDTH -> vw to (vw * safeAspect)
-            PageFitMode.HEIGHT -> (vh / safeAspect) to vh
-            PageFitMode.BOTH -> {
-                val fittedWidth = minOf(vw, vh / safeAspect)
-                fittedWidth to (fittedWidth * safeAspect)
-            }
-        }
-        return SizeF(w * zoom, h * zoom)
-    }
+    fun documentFitsView(): Boolean = inner.documentFitsView()
 
-    fun documentFitsView(): Boolean {
-        val count = pageCount
-        if (count <= 0) return false
-        val vertical = !inner.isHorizontal
-        val viewport = if (vertical) width.toFloat() else height.toFloat()
-        if (viewport <= 0f) return false
-        var total = 0f
-        for (index in 0 until count) {
-            val size = getPageSize(index)
-            total += if (vertical) size.height else size.width
-            if (total > viewport) return false
-        }
-        total += spacingPxValue * (count - 1)
-        return total <= viewport
-    }
-
-    fun pageFillsScreen(): Boolean {
-        if (pageCount <= 0) return false
-        val vertical = !inner.isHorizontal
-        val viewport = (if (vertical) height else width).toFloat()
-        if (viewport <= 0f) return false
-        val size = getPageSize(currentPage)
-        val zoomNow = getZoom()
-        return if (vertical) {
-            size.height * zoomNow >= viewport
-        } else {
-            size.width * zoomNow >= viewport
-        }
-    }
+    fun pageFillsScreen(): Boolean = inner.pageFillsScreen()
 
     // ---------------------------------------------------------------- document data
 
@@ -685,6 +641,7 @@ class PDFView @JvmOverloads constructor(
         nightModeFlag = false
         bestQualityFlag = false
         renderDuringScaleFlag = false
+        rtlOverride = null
         minZoom = DEFAULT_MIN_SCALE
         midZoom = DEFAULT_MID_SCALE
         maxZoom = DEFAULT_MAX_SCALE
@@ -780,15 +737,27 @@ class PDFView @JvmOverloads constructor(
         inner.setPageNightMode(nightModeFlag)
         inner.setLongPressEnabled(configurator.longPressEnabled)
         antialiasingFlag = configurator.antialiasing
+        inner.setAntialiasing(antialiasingFlag)
         spacingPxValue = dpToPx(configurator.spacingDp)
         inner.setPageSpacing(spacingPxValue)
         autoSpacingFlag = configurator.autoSpacingEnabled
+        inner.setAutoSpacing(autoSpacingFlag)
         fitPolicyValue = configurator.fitPolicy
         inner.setFitMode(toPageFitMode(fitPolicyValue))
         fitEachPageFlag = configurator.fitEachPageEnabled
+        inner.setFitEachPage(fitEachPageFlag)
         pageSnapFlag = configurator.pageSnapEnabled
         pageFlingFlag = configurator.pageFlingEnabled
         syncSnap()
+        configurator.rtlEnabled?.let {
+            rtlOverride = it
+        }
+        inner.setRtlEnabled(rtlOverride ?: (layoutDirection == LAYOUT_DIRECTION_RTL))
+        inner.setBestQuality(bestQualityFlag)
+        inner.setRenderDuringScaleEnabled(renderDuringScaleFlag)
+        inner.setMidZoom(
+            midZoom.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_MID_SCALE
+        )
         syncZoomBounds()
         inner.setZoom(1f)
 
@@ -822,10 +791,12 @@ class PDFView @JvmOverloads constructor(
         }
         inner.onTap = { event -> tapListener?.onTap(event) ?: false }
         inner.onLongPress = { event -> longPressListener?.onLongPress(event) }
-        inner.onDrawPage = { canvas, pageWidth, pageHeight, page ->
-            drawAllListener?.onLayerDrawn(canvas, pageWidth, pageHeight, page)
-            if (page == inner.currentPage) {
-                drawListener?.onLayerDrawn(canvas, pageWidth, pageHeight, page)
+        if (drawListener != null || drawAllListener != null) {
+            inner.onDrawPage = { canvas, pageWidth, pageHeight, page ->
+                drawAllListener?.onLayerDrawn(canvas, pageWidth, pageHeight, page)
+                if (page == inner.currentPage) {
+                    drawListener?.onLayerDrawn(canvas, pageWidth, pageHeight, page)
+                }
             }
         }
         inner.onLinkTap = { tap -> dispatchLegacyLinkTap(tap) }
@@ -865,12 +836,21 @@ class PDFView @JvmOverloads constructor(
             tap.link.pageIndex,
             tap.link.uri
         )
+        // AndroidPdfViewer's LinkTapEvent carries document-space coordinates:
+        // -currentOffset + tap, and the mapped link rect in the same space.
+        val (originX, originY) = inner.pageOriginInDocument(tap.displayPage)
+        val localX = tap.tapX - tap.pageLeft
+        val localY = tap.tapY - tap.pageTop
+        val mappedLeft = originX + (tap.linkLeft - tap.pageLeft)
+        val mappedTop = originY + (tap.linkTop - tap.pageTop)
+        val mappedRight = originX + (tap.linkRight - tap.pageLeft)
+        val mappedBottom = originY + (tap.linkBottom - tap.pageTop)
         val event = LinkTapEvent(
             tap.tapX,
             tap.tapY,
-            tap.pageLeft,
-            tap.pageTop,
-            RectF(tap.linkLeft, tap.linkTop, tap.linkRight, tap.linkBottom),
+            originX + localX,
+            originY + localY,
+            RectF(mappedLeft, mappedTop, mappedRight, mappedBottom),
             legacyLink
         )
         linkHandler?.handleLinkEvent(event)
@@ -917,6 +897,7 @@ class PDFView @JvmOverloads constructor(
         internal var fitEachPageEnabled = false
         internal var pageSnapEnabled = false
         internal var pageFlingEnabled = false
+        internal var rtlEnabled: Boolean? = null
         internal var longPressEnabled = true
         internal var scrollHandleRef: ScrollHandle? = null
         internal var linkHandlerRef: LinkHandler? = null
@@ -1005,6 +986,9 @@ class PDFView @JvmOverloads constructor(
         fun pageSnap(pageSnap: Boolean) = apply { pageSnapEnabled = pageSnap }
 
         fun pageFling(pageFling: Boolean) = apply { pageFlingEnabled = pageFling }
+
+        /** Extension (not in legacy AndroidPdfViewer): reverse horizontal pages for RTL. */
+        fun rtl(rtl: Boolean) = apply { rtlEnabled = rtl }
 
         fun nightMode(nightMode: Boolean) = apply { nightModeEnabled = nightMode }
 

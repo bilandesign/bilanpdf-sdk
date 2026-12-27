@@ -7,6 +7,7 @@ import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bilandesgin.bilanpdf.DocumentPasswordException
@@ -44,6 +45,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -66,6 +68,35 @@ class PDFViewCompatTest {
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
         )
         view.layout(0, 0, width, height)
+    }
+
+    private fun doubleTap(view: View, x: Float, y: Float) {
+        val downTime = SystemClock.uptimeMillis()
+        fun send(action: Int, offset: Long) {
+            val event = MotionEvent.obtain(downTime, downTime + offset, action, x, y, 0)
+            try {
+                view.dispatchTouchEvent(event)
+            } finally {
+                event.recycle()
+            }
+        }
+        send(MotionEvent.ACTION_DOWN, 0)
+        send(MotionEvent.ACTION_UP, 20)
+        send(MotionEvent.ACTION_DOWN, 120)
+        send(MotionEvent.ACTION_UP, 140)
+    }
+
+    private fun tap(view: View, x: Float, y: Float) {
+        val downTime = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0)
+        val up = MotionEvent.obtain(downTime, downTime + 30, MotionEvent.ACTION_UP, x, y, 0)
+        try {
+            view.dispatchTouchEvent(down)
+            view.dispatchTouchEvent(up)
+        } finally {
+            down.recycle()
+            up.recycle()
+        }
     }
 
     @Test
@@ -775,7 +806,11 @@ class PDFViewCompatTest {
             assertEquals(142f, rect.bottom, 1f)
 
             val pageSize = view.getPageSize(0)
-            assertEquals(1080f, pageSize.width, 1f)
+            // fitEachPage is false by default in AndroidPdfViewer: every page
+            // is scaled by viewportWidth / originalMaxWidth. Page 0 is 595 pt
+            // wide, the widest page is 612 pt, so 1080 * 595 / 612 = 1050 px.
+            assertEquals(1050f, pageSize.width, 1f)
+            assertEquals(1485f, pageSize.height, 1f)
             tapX = (rect.centerX() / 595f) * pageSize.width
             tapY = (rect.centerY() / 842f) * pageSize.height
         }
@@ -813,6 +848,312 @@ class PDFViewCompatTest {
                 LinkTapEvent(0f, 0f, 0f, 0f, RectF(), internal)
             )
             assertEquals(2, view.currentPage)
+            view.recycle()
+            assertTrue(view.isRecycled())
+        }
+    }
+
+    @Test
+    fun layoutOptionsRtlAndQualityFlagsAreHonoured() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val loaded = CountDownLatch(1)
+        val rendered = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            view.fromAsset("mixed-sizes.pdf")
+                .pageFitPolicy(FitPolicy.WIDTH)
+                .fitEachPage(false)
+                .autoSpacing(true)
+                .spacing(10)
+                .rtl(true)
+                .pageSnap(true)
+                .pageFling(false)
+                .enableAntialiasing(false)
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        loaded.countDown()
+                        rendered.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        loaded.countDown()
+                    }
+                })
+                .onRender(object : OnRenderListener {
+                    override fun onInitiallyRendered(nbPages: Int) {
+                        rendered.countDown()
+                    }
+                })
+                .load()
+        }
+        assertTrue("load timed out: ${error.get()}", loaded.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        instrumentation.runOnMainSync { layout(view) }
+        assertTrue("render timed out: ${error.get()}", rendered.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+
+        instrumentation.runOnMainSync {
+            // Re-layout after the page metrics pass so sizes reflect the real layout.
+            layout(view)
+            assertFalse(view.isFitEachPage)
+            assertTrue(view.isAutoSpacingEnabled)
+            assertEquals(
+                (10 * context.resources.displayMetrics.density + 0.5f).toInt(),
+                view.spacingPx
+            )
+            assertTrue(view.isPageSnap)
+            assertFalse(view.isPageFlingEnabled)
+            assertTrue(view.isRtlEnabled())
+            assertFalse(view.isAntialiasing)
+
+            // fitEachPage=false scales every page by viewportWidth / max width:
+            // max width is 400 pt -> 2.7x; pages are (200x400), (400x200), (200x200).
+            assertEquals(540f, view.getPageSize(0).width, 1f)
+            assertEquals(1080f, view.getPageSize(0).height, 1f)
+            assertEquals(1080f, view.getPageSize(1).width, 1f)
+            assertEquals(540f, view.getPageSize(1).height, 1f)
+            assertEquals(540f, view.getPageSize(2).width, 1f)
+            assertEquals(540f, view.getPageSize(2).height, 1f)
+
+            view.enableAntialiasing(true)
+            assertTrue(view.isAntialiasing)
+            view.setPageSnap(false)
+            view.setPageFling(true)
+            assertFalse(view.isPageSnap)
+            assertTrue(view.isPageFlingEnabled)
+            view.useBestQuality(true)
+            assertTrue(view.isBestQuality)
+            view.enableRenderDuringScale(true)
+            assertTrue(view.doRenderDuringScale)
+            view.enableRenderDuringScale(false)
+            assertFalse(view.doRenderDuringScale)
+
+            // Double tap follows AndroidPdfViewer's mid -> max -> min cycle.
+            view.zoomTo(PDFView.DEFAULT_MIN_SCALE)
+            layout(view)
+            doubleTap(view, 540f, 480f)
+            assertEquals(PDFView.DEFAULT_MID_SCALE, view.getZoom(), 0.01f)
+            doubleTap(view, 540f, 480f)
+            assertEquals(PDFView.DEFAULT_MAX_SCALE, view.getZoom(), 0.01f)
+            doubleTap(view, 540f, 480f)
+            assertEquals(PDFView.DEFAULT_MIN_SCALE, view.getZoom(), 0.01f)
+            view.recycle()
+            assertTrue(view.isRecycled())
+        }
+    }
+
+    @Test
+    fun drawCallbacksAndContinuousPositionOffset() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val loaded = CountDownLatch(1)
+        val rendered = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        val drawPages = CopyOnWriteArrayList<Int>()
+        val drawAllPages = CopyOnWriteArrayList<Int>()
+        val drawSizes = CopyOnWriteArrayList<Triple<Int, Float, Float>>()
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            view.fromAsset("sample.pdf")
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        loaded.countDown()
+                        rendered.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        loaded.countDown()
+                    }
+                })
+                .onRender(object : OnRenderListener {
+                    override fun onInitiallyRendered(nbPages: Int) {
+                        rendered.countDown()
+                    }
+                })
+                .onDraw(object : OnDrawListener {
+                    override fun onLayerDrawn(
+                        canvas: Canvas,
+                        pageWidth: Float,
+                        pageHeight: Float,
+                        pageNr: Int
+                    ) {
+                        drawPages.add(pageNr)
+                        drawSizes.add(Triple(pageNr, pageWidth, pageHeight))
+                    }
+                })
+                .onDrawAll(object : OnDrawListener {
+                    override fun onLayerDrawn(
+                        canvas: Canvas,
+                        pageWidth: Float,
+                        pageHeight: Float,
+                        pageNr: Int
+                    ) {
+                        drawAllPages.add(pageNr)
+                    }
+                })
+                .load()
+        }
+        assertTrue("load timed out: ${error.get()}", loaded.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        instrumentation.runOnMainSync { layout(view) }
+        assertTrue("render timed out: ${error.get()}", rendered.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+
+        instrumentation.runOnMainSync {
+            // The detached view has no window-driven draw pass.
+            val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            try {
+                view.draw(canvas)
+            } finally {
+                bitmap.recycle()
+            }
+        }
+        assertTrue("onDraw not called: $drawPages", drawPages.contains(0))
+        assertTrue("onDrawAll not called: $drawAllPages", drawAllPages.contains(0))
+        // sample.pdf page 0 is 595x842 pt and max width is 612 pt, so at
+        // fitEachPage=false it is drawn at 1050x1485 px.
+        val page0 = drawSizes.first { it.first == 0 }
+        assertEquals(1050f, page0.second, 2f)
+        assertEquals(1485f, page0.third, 2f)
+
+        instrumentation.runOnMainSync {
+            // sample.pdf fit-width heights: 1485, 1397, 2117 -> 4999 px document
+            // in a 1920 px viewport, max scroll 3079 px. Offset 770 px at
+            // progress 0.25 puts the viewport centre (1730 px) in page 1.
+            assertEquals(0f, view.getPositionOffset(), 0.001f)
+            assertEquals(0, view.getCurrentPage())
+            view.setPositionOffset(0.25f, false)
+            assertEquals(0.25f, view.getPositionOffset(), 0.01f)
+            assertEquals(1, view.getCurrentPage())
+            view.setPositionOffset(1f, false)
+            assertEquals(1f, view.getPositionOffset(), 0.01f)
+            assertEquals(2, view.getCurrentPage())
+            assertEquals(2, view.getPageAtPositionOffset(1f))
+            assertEquals(0, view.getPageAtPositionOffset(0f))
+            view.setPositionOffset(0f, false)
+            assertEquals(0f, view.getPositionOffset(), 0.01f)
+            assertEquals(0, view.getCurrentPage())
+            view.recycle()
+            assertTrue(view.isRecycled())
+        }
+    }
+
+    @Test
+    fun linkCoordinatesScaleWithZoomAndScroll() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val loaded = CountDownLatch(1)
+        val rendered = CountDownLatch(1)
+        val zoomReady = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        val events = LinkedBlockingQueue<LinkTapEvent>()
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            view.fromAsset("link-test.pdf")
+                .linkHandler(object : LinkHandler {
+                    override fun handleLinkEvent(event: LinkTapEvent) {
+                        events.add(event)
+                    }
+                })
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        loaded.countDown()
+                        rendered.countDown()
+                        zoomReady.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        loaded.countDown()
+                    }
+                })
+                .onRender(object : OnRenderListener {
+                    override fun onInitiallyRendered(nbPages: Int) {
+                        rendered.countDown()
+                    }
+                })
+                .load()
+        }
+        assertTrue("link load timed out: ${error.get()}", loaded.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        instrumentation.runOnMainSync { layout(view) }
+        assertTrue("link render timed out: ${error.get()}", rendered.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+
+        instrumentation.runOnMainSync {
+            layout(view)
+            view.zoomTo(2f)
+            view.inner.onPageReady = { page -> if (page == 0) zoomReady.countDown() }
+            layout(view)
+        }
+        assertTrue("zoom render timed out: ${error.get()}", zoomReady.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        instrumentation.waitForIdleSync()
+
+        var tapX = 0f
+        var tapY = 0f
+        instrumentation.runOnMainSync {
+            // Re-layout after the metrics pass; locate the drawn page frame
+            // because a zoomed page can be panned horizontally.
+            layout(view)
+            val scroll = view.inner.getChildAt(0) as android.widget.HorizontalScrollView
+            val container = scroll.getChildAt(0) as ViewGroup
+            val frame = container.getChildAt(0) as ViewGroup
+            val pageLeft = scroll.left + container.left + frame.left - scroll.scrollX
+            val pageTop = scroll.top + container.top + frame.top - scroll.scrollY
+            // Link bounds are (50,122)-(150,142) on a 595x842 pt page; tap the
+            // link centre. At zoom 2 that page frame is 2100x2970 px.
+            assertEquals(2100f, frame.width.toFloat(), 1f)
+            assertEquals(2970f, frame.height.toFloat(), 1f)
+            tapX = pageLeft + (100f / 595f) * frame.width
+            tapY = pageTop + (132f / 842f) * frame.height
+            tap(view, tapX, tapY)
+        }
+        val first = events.poll(5, TimeUnit.SECONDS)
+        assertNotNull("zoom link tap not dispatched", first)
+        assertEquals(tapX, first!!.originalX, 1f)
+        assertEquals(tapY, first.originalY, 1f)
+        val firstRect = RectF(first.mappedLinkRect)
+        // In document space the link is 100/595*2100 = 352.94 by
+        // 20/842*2970 = 70.55 px and starts at origin (30, 0).
+        assertEquals(352.94f, firstRect.width(), 1.5f)
+        assertEquals(70.55f, firstRect.height(), 1.5f)
+        assertEquals(30f + (50f / 595f) * 2100f, firstRect.left, 1.5f)
+        assertEquals(0f + (122f / 842f) * 2970f, firstRect.top, 1.5f)
+        assertEquals(firstRect.centerX(), first.documentX, 1.5f)
+        assertEquals(firstRect.centerY(), first.documentY, 1.5f)
+
+        // After scrolling 100 px down, the same view-space tap moves with the
+        // content, while document coordinates and the mapped rect stay put.
+        instrumentation.runOnMainSync { view.moveTo(0f, -100f) }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            assertEquals(-100f, view.getCurrentYOffset(), 2f)
+            tap(view, tapX, tapY - 100f)
+        }
+        val second = events.poll(5, TimeUnit.SECONDS)
+        assertNotNull("scrolled link tap not dispatched", second)
+        assertEquals(tapX, second!!.originalX, 1f)
+        assertEquals(tapY - 100f, second.originalY, 1f)
+        assertEquals(first.documentX, second.documentX, 1.5f)
+        assertEquals(first.documentY, second.documentY, 1.5f)
+        assertEquals(first.mappedLinkRect.left, second.mappedLinkRect.left, 1f)
+        assertEquals(first.mappedLinkRect.top, second.mappedLinkRect.top, 1f)
+        assertEquals(first.mappedLinkRect.right, second.mappedLinkRect.right, 1f)
+        assertEquals(first.mappedLinkRect.bottom, second.mappedLinkRect.bottom, 1f)
+
+        instrumentation.runOnMainSync {
             view.recycle()
             assertTrue(view.isRecycled())
         }

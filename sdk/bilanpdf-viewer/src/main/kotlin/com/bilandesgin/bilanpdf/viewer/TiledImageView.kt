@@ -7,6 +7,7 @@ import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
 
@@ -32,6 +33,22 @@ internal class TiledImageView(context: Context) : ImageView(context) {
     private val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val virtual = VirtualDrawable()
     private val tiles = ArrayList<TilePlacement>()
+
+    @Volatile
+    private var antialiasingEnabled = true
+
+    /**
+     * Mirrors `PDFView.enableAntialiasing`: when false bitmap filtering is
+     * disabled both for tiled pages and for ordinary BitmapDrawables.
+     */
+    fun setAntialiasing(enabled: Boolean) {
+        antialiasingEnabled = enabled
+        tilePaint.isFilterBitmap = enabled
+        (drawable as? BitmapDrawable)?.setFilterBitmap(enabled)
+        invalidate()
+    }
+
+    internal fun isAntialiasingEnabledForTest(): Boolean = antialiasingEnabled
 
     /** Shows a whole-page bitmap and leaves tiled mode. */
     fun showBitmap(bitmap: Bitmap?) {

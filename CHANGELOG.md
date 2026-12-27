@@ -20,15 +20,23 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   bridged through the public `PdfiumCore` API (with legacy password errors
   mapped to `DocumentPasswordException`). `minZoom`/`maxZoom` now bound the
   viewer (defaults `1.0..3.0`), pivot-anchored zoom keeps content under the
-  focus point, and `jumpTo(page, true)` scrolls smoothly. Layout/coordinate
-  APIs and some display options remain documented approximations, and internal
-  AndroidPdfViewer classes are not reimplemented. Verified by 7 instrumented
-  tests in `PDFViewCompatTest`, including custom-source bridging,
-  encrypted-password handling (correct, wrong and missing passwords) and a
-  link fixture with link-tap dispatch; `bilanpdf-viewer` gained page ordering,
-  fit-both mode, draw/link/long-press hooks, annotation-rendering/spacing/
-  swipe/double-tap controls, configurable zoom bounds and anchored zoom
-  (9 device tests passing). Totals: 96 JVM, 143 device, 15 Rust tests.
+  focus point, and `jumpTo(page, true)` scrolls smoothly.
+- **Remaining in-scope AndroidPdfViewer backlog:** the viewer gained legacy
+  `fitEachPage=false` largest-page scaling and `autoSpacing` gaps/margins
+  (`PageLayoutCalculator`), RTL layout in horizontal mode, independent
+  `pageSnap`/`pageFling`, `useBestQuality` pixel-budget doubling,
+  `enableRenderDuringScale`, `enableAntialiasing` and `midZoom` double-tap
+  cycling (1x → mid → max → min), continuous
+  `getPositionOffset`/`setPositionOffset`/`moveTo`, page-local
+  `onDraw`/`onDrawAll` (including horizontal letterbox translation) and
+  document-space link-tap coordinates that scale with zoom and stay stable
+  under vertical scroll. Horizontal-mode zoom display, bounded horizontal
+  page fling, horizontal page origin, and per-page cross-axis pan remain
+  documented approximations; internal AndroidPdfViewer classes are not
+  reimplemented. Verified by 10 instrumented tests in `PDFViewCompatTest`
+  and 15 device + 32 JVM tests in `bilanpdf-viewer`, including custom-source
+  bridging, encrypted-password handling, link zoom/scroll coordinates and
+  the legacy layout options. Totals: 105 JVM, 152 device, 15 Rust tests.
 
 ## [0.2.0] - 2026-12-25
 

@@ -114,7 +114,8 @@ internal object PageBitmapSize {
             fallbackAspect
         }
 
-    private fun scaleToBudget(size: Pair<Int, Int>, pixelBudget: Long): Pair<Int, Int> {
+    /** Scales an explicit bitmap size down to [pixelBudget] pixels when needed. */
+    fun scaleToBudget(size: Pair<Int, Int>, pixelBudget: Long): Pair<Int, Int> {
         val (width, height) = size
         val pixels = width.toLong() * height.toLong()
         if (pixelBudget <= 0 || pixels <= pixelBudget) return width to height

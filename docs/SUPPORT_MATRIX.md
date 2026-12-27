@@ -28,14 +28,14 @@ Counts are test methods, not assertions.
 | `bilanpdf-tools` | — | 35 | ✅ 25 operations (secure + surgical redaction) |
 | `bilanpdf-signatures` | 15 | 2 | ✅ visible/invisible, timestamp, DSS |
 | `bilanpdf-ocr` | 8 | 8 | ✅ Arabic/English, searchable PDF |
-| `bilanpdf-viewer` | 23 | 9 | ✅ tiles, marker, rotation, zoom bounds and anchored zoom |
+| `bilanpdf-viewer` | 32 | 15 | ✅ tiles, marker, rotation, zoom bounds and anchored zoom, legacy `fitEachPage`/`autoSpacing`/RTL layout, independent snap/fling, mid-zoom double-tap, best-quality/render-during-scale/antialiasing flags, continuous position offset and horizontal `onDraw` translation |
 | `bilanpdf-compose` | — | 13 | ✅ viewer, lifecycle ViewModel/Host, tools/forms/redaction, search/library/reading/backup, OCR, signing, export |
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
 | `bilanpdf-native` (Rust) | 15 (Rust) | 3 | ✅ parity + ~11x benchmark |
-| `bilanpdf-compat-androidpdfviewer` | — | 7 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; layout/coordinate APIs and some options are approximations; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
+| `bilanpdf-compat-androidpdfviewer` | — | 10 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; layout/RTL/snap/fling/quality/mid-zoom/onDraw options now applied in the viewer, with documented approximations for horizontal zoom, bounded horizontal fling, cross-axis pan and `getCurrentXOffset`/`getCurrentYOffset`; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
 
-**Totals (SDK):** 96 JVM tests, 143 device tests, 15 Rust tests. All passing.
+**Totals (SDK):** 105 JVM tests, 152 device tests, 15 Rust tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64) and
 on the Android test APK that packages it.
 
@@ -68,10 +68,13 @@ on the Android test APK that packages it.
   complete Web SDK or Web signatures.
 - `bilanpdf-compat-androidpdfviewer` covers a subset of the legacy
   AndroidPdfViewer API only. The API expansion on `main` (including custom
-  `DocumentSource` bridging and viewer zoom bounds) is not yet published in
-  `0.2.0`; layout and coordinate queries are approximations, several display
-  options are stored without visual effect, and internal AndroidPdfViewer
-  classes are not reimplemented. See
+  `DocumentSource` bridging, viewer zoom bounds, legacy `fitEachPage`/
+  `autoSpacing` layout, RTL, independent snap/fling, quality flags, mid-zoom
+  double-tap and document-space link coordinates) is not yet published in
+  `0.2.0`; horizontal-mode zoom display, bounded horizontal page fling,
+  horizontal page origin and cross-axis pan remain documented
+  approximations, and internal AndroidPdfViewer classes are not
+  reimplemented. See
   [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md). It also requires
   `compileSdk 37.1` and `minSdk 23`.
 
