@@ -137,6 +137,27 @@ jobs:
           flutter pub get
           flutter build apk --debug
 
+  external-validation-prep:
+    name: External validation harness
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Prepare and verify not-run manifest
+        shell: pwsh
+        run: |
+          $out = 'build/validation-prep'
+          ./tools/validation/prepare-validation.ps1 -OutputDir $out -Commit '${{ github.sha }}'
+          ./tools/validation/check-manifest.ps1 -Manifest "$out/manifest.json"
+
+      - name: Upload validation manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: external-validation-manifest
+          path: build/validation-prep/manifest.json
+          if-no-files-found: error
+
   sbom:
     name: CycloneDX SBOM
     runs-on: ubuntu-latest

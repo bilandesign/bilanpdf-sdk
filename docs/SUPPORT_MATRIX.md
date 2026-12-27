@@ -88,6 +88,11 @@ closed if the shared `PdfiumCore.lock` cannot be resolved.
   not yet wired into search, selection or highlighting, which continue to use
   the PDFBox word extractor. Arabic text order still relies on the documented
   visual-to-logical heuristic.
+- External-validation preparation is available under
+  `tools/validation/` (`prepare-validation.ps1`, `add-artifact.ps1`,
+  `check-manifest.ps1`, schema and checklist). It hashes reports/artifacts and
+  keeps external claims in `not-run` until a real validator is executed. It is
+  preparation only, not a claim that Adobe/veraPDF/DSS executed successfully.
 - Both redaction modes scrub document-level data structurally (Info/XMP,
   AcroForm/widgets, embedded files/JavaScript, OpenAction/AA, outlines,
   structure tree/mark info, page/resource metadata, and JavaScript actions on

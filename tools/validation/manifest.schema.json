@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BilanPDF external validation manifest",
+  "type": "object",
+  "required": ["generatedAt", "sdkCommit", "artifacts", "claims"],
+  "properties": {
+    "generatedAt": { "type": "string" },
+    "sdkCommit": { "type": "string" },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256", "kind", "status"],
+        "properties": {
+          "path": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" },
+          "kind": { "enum": ["redaction-secure", "redaction-surgical", "dss-ltv", "lta", "signatures", "other"] },
+          "status": { "enum": ["generated", "not-run", "passed", "failed"] },
+          "validator": { "type": ["string", "null"] },
+          "note": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "claims": {
+      "type": "object",
+      "required": ["externalRedaction", "externalLtv", "externalLta"],
+      "properties": {
+        "externalRedaction": { "enum": ["not-run", "passed", "failed"] },
+        "externalLtv": { "enum": ["not-run", "passed", "failed"] },
+        "externalLta": { "enum": ["not-run", "passed", "failed"] }
+      }
+    }
+  }
+}

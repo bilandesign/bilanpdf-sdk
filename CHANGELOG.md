@@ -91,6 +91,16 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   unreleased tree by the sanitization pass listed under Security; it remains a
   structural scrub, not a guarantee against every hidden construct.
 
+### Added
+
+- **External-validation preparation (source on `main`, not published):**
+  Added `tools/validation/` with a JSON schema, manifest preparation/hash
+  scripts and an explicit checklist for `SECURE`/`SURGICAL` redaction and
+  PAdES DSS/VRI/LTA evidence. The default report keeps all external claims
+  `not-run`; `passed` claims require a recorded passed artifact and SHA-256
+  verification. This does not execute Adobe/veraPDF/DSS and makes no external
+  validation claim.
+
 ### Changed
 
 - **Web/WASM tests in CI and updated GitHub Actions (source on `main`, not
