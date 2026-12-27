@@ -3,9 +3,10 @@ name: Publish packages
 # Manual only: a final version that reaches Maven Central cannot be changed or
 # deleted. Publishing to GitHub Packages is optional and requires an explicit
 # workflow run after the release has been reviewed. The `verify` job runs the
-# JVM tests first, and the Gradle publishing plugin refuses a non-SNAPSHOT
-# version unless `confirm_release` is checked (or `-PreleaseApproved=true` is
-# passed). Pushing a version tag does not trigger publishing.
+# JVM tests with the native build required first, and the Gradle publishing
+# plugin refuses a non-SNAPSHOT version unless `confirm_release` is checked (or
+# `-PreleaseApproved=true` is passed). Pushing a version tag does not trigger
+# publishing.
 on:
   workflow_dispatch:
     inputs:
@@ -42,10 +43,25 @@ jobs:
           packages: platform-tools
 
       - name: Install SDK packages
-        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "ndk;28.2.13676358"
 
-      - name: JVM tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, x86_64-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Point Gradle at the installed NDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: JVM tests (native required)
+        run: ./gradlew testDebugUnitTest -PbilanpdfRequireNative=true --stacktrace
 
   github-packages:
     name: Publish SDK modules to GitHub Packages
@@ -71,13 +87,28 @@ jobs:
           packages: platform-tools
 
       - name: Install SDK packages
-        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "ndk;28.2.13676358"
 
-      - name: Publish (final versions need confirm_release)
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, x86_64-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Point Gradle at the installed NDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Publish (final versions need confirm_release, native required)
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -PreleaseApproved=${{ inputs.confirm_release }}
+        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -PbilanpdfRequireNative=true -PreleaseApproved=${{ inputs.confirm_release }}
 
       - name: Generate SBOM
         run: ./gradlew cyclonedxBom

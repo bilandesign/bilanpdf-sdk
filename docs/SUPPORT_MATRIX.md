@@ -42,7 +42,12 @@ Android test APK.
 
 CI builds the Rust/PDFium native library mandatorily (`-PbilanpdfRequireNative=true`)
 for `arm64-v8a` and `x86_64`, runs the native device tests without skipping them,
-and runs the 16 KB checks on the Rust and `pdfium-android` AARs. PDFium's global
+runs `verifyReleasePoms` over all 15 generated POMs (public SCM/URL, Apache
+license, `kotlin-stdlib:2.2.0`, matching versions, no SNAPSHOT), and runs the
+16 KB checks on the Rust and `pdfium-android` AARs. The Central bundle script
+(`tools/publish/bundle-central.ps1`) also requires the native build, verifies the
+bundle POMs and runs 16 KB checks on the release native/engine AARs and
+`pdfium-android` before creating the zip. PDFium's global
 init/destroy lifecycle is owned by `pdfium-android` (kept alive by a `PdfiumCore`
 document during redaction); Rust calls neither `FPDF_InitLibrary` nor
 `FPDF_DestroyLibrary`. Redaction fails closed if the shared `PdfiumCore.lock`

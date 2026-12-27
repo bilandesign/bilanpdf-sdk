@@ -6,7 +6,7 @@ Pod::Spec.new do |s|
 Flutter platform view for BilanPDF. The iOS implementation uses PDFKit and
 is experimental: it was written without a macOS/Xcode environment to build it.
                        DESC
-  s.homepage         = 'https://github.com/bilandesign/bilanpdf'
+  s.homepage         = 'https://github.com/bilandesign/bilanpdf-sdk'
   s.license          = { :file => '../LICENSE' }
   s.author           = { 'BilanDesgin' => 'https://github.com/bilandesign' }
   s.source           = { :path => '.' }

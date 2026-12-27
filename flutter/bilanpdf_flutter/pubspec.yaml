@@ -1,7 +1,7 @@
 name: bilanpdf_flutter
 description: Flutter platform view for the BilanPDF Android SDK.
 version: 0.1.0
-homepage: https://github.com/bilandesign/bilanpdf
+homepage: https://github.com/bilandesign/bilanpdf-sdk
 
 environment:
   sdk: ^3.14.3

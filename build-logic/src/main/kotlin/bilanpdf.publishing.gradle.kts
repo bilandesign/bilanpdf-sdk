@@ -76,7 +76,7 @@ afterEvaluate {
             if (gprUser != null && gprKey != null) {
                 maven {
                     name = "GitHubPackages"
-                    url = uri("https://maven.pkg.github.com/bilandesign/bilanpdf")
+                    url = uri("https://maven.pkg.github.com/bilandesign/bilanpdf-sdk")
                     credentials {
                         username = gprUser
                         password = gprKey
@@ -98,7 +98,7 @@ afterEvaluate {
                 pom {
                     name.set("BilanPDF ${project.name}")
                     description.set("BilanPDF SDK module: ${project.name}")
-                    url.set("https://github.com/bilandesign/bilanpdf")
+                    url.set("https://github.com/bilandesign/bilanpdf-sdk")
                     licenses {
                         license {
                             name.set("The Apache License, Version 2.0")
@@ -112,9 +112,9 @@ afterEvaluate {
                         }
                     }
                     scm {
-                        connection.set("scm:git:https://github.com/bilandesign/bilanpdf.git")
-                        developerConnection.set("scm:git:ssh://git@github.com/bilandesign/bilanpdf.git")
-                        url.set("https://github.com/bilandesign/bilanpdf")
+                        connection.set("scm:git:https://github.com/bilandesign/bilanpdf-sdk.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/bilandesign/bilanpdf-sdk.git")
+                        url.set("https://github.com/bilandesign/bilanpdf-sdk")
                     }
                 }
             }

@@ -3,7 +3,7 @@
 ## Getting help
 
 - **Bugs and feature requests:** open an issue at
-  <https://github.com/bilandesign/bilanpdf/issues> using the templates.
+  <https://github.com/bilandesign/bilanpdf-sdk/issues> using the templates.
 - **Questions about usage:** open an issue with the `question` label or start a
   discussion if Discussions are enabled.
 - **Security problems:** follow [SECURITY.md](SECURITY.md); do not open a
@@ -12,7 +12,7 @@
 ## Supported versions
 
 The SDK follows Semantic Versioning. Only the latest release (currently
-`0.1.x`) receives fixes; pre-releases are best effort. Android support starts
+`0.2.x`) receives fixes; pre-releases are best effort. Android support starts
 at API 23.
 
 ## What we support

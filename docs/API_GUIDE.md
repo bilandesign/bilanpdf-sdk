@@ -786,7 +786,10 @@ plugins {
 
 - `groupId = io.github.bilandesign`، `artifactId = project.name`.
 - `.\gradlew.bat publishToMavenLocal` ينشر وحدات SDK الـ15 (كل وحدات `sdk/` تطبق `bilanpdf.publishing`).
-- نُشر `0.2.0` (15 وحدة) على Maven Central، والإصدار `0.1.0` (14 وحدة) متاح أيضاً.
+- POM يحمل `url`/`scm` إلى المستودع العام `https://github.com/bilandesign/bilanpdf-sdk`، وكذلك وجهة GitHub Packages اليدوية.
+- `.\gradlew.bat verifyReleasePoms -PbilanpdfVersion=0.0.0-pomcheck -PreleaseApproved=true` (أو بإصدار الإصدار الفعلي) يولّد POMs الـ15 ويتحقق آلياً من: SCM/URL العام، ورخصة Apache، و`kotlin-stdlib:2.2.0`، وتطابق إصدارات الوحدات والاعتماديات الداخلية، وغياب SNAPSHOT؛ ويُشغّل في CI. هذا الفحص البنيوي لا ينشر ولا يعتمد إصداراً حقيقياً.
+- `tools\publish\bundle-central.ps1` يفرض `-PbilanpdfRequireNative=true` على الاختبارات والنشر، ويتحقق من POMs الحزمة، ويشغّل فحص 16 KB لـAAR الأصلية والمحرك و`pdfium-android` قبل إنشاء ZIP؛ الرفع ما زال يدوياً من Central Portal.
+- نُشر `0.2.0` (15 وحدة) على Maven Central، والإصدار `0.1.0` (14 وحدة) متاح أيضاً؛ `0.3.0` غير منشور بقرار المستخدم حتى اكتمال العمل وإعادة بناء الحزمة.
 - Maven Central يحتاج توقيع GPG وDokka javadoc وإصدار غير SNAPSHOT.
 
 ---

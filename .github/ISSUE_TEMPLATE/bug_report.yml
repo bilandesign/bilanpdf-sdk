@@ -5,12 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        For security problems use [SECURITY.md](https://github.com/bilandesign/bilanpdf/blob/main/SECURITY.md) instead of a public issue.
+        For security problems use [SECURITY.md](https://github.com/bilandesign/bilanpdf-sdk/blob/main/SECURITY.md) instead of a public issue.
   - type: input
     id: version
     attributes:
       label: BilanPDF version or commit
-      placeholder: 0.1.0 / 1a2b3c4
+      placeholder: 0.2.0 / 1a2b3c4
     validations:
       required: true
   - type: dropdown

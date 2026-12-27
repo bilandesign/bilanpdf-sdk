@@ -46,6 +46,20 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   `x86_64` with `-PbilanpdfRequireNative=true`, runs the native device tests
   without skipping them, and runs 16 KB checks on the Rust AAR (requiring both
   `.so` files) and on the `pdfium-android` AAR.
+- **Release metadata and POM verification (source on `main`, not published):**
+  POM `url`/`scm` and the GitHub Packages repository now point to the public
+  `bilandesign/bilanpdf-sdk` repository instead of the private repository;
+  public issue templates, `SUPPORT.md`, the changelog release link and the
+  Flutter package metadata were corrected likewise. The new
+  `verifyReleasePoms` Gradle task (run in CI) checks all 15 POMs for public
+  SCM/URL, Apache license, `kotlin-stdlib:2.2.0`, matching module/internal
+  versions and absence of SNAPSHOT. `bundle-central.ps1` now runs tests and
+  publishing with `-PbilanpdfRequireNative=true`, validates the bundle POMs
+  and runs 16 KB checks on the release native/engine AARs and the
+  `pdfium-android` AAR before creating the zip. The manual GitHub Packages
+  publish workflow also installs the native toolchain and requires it, and the
+  instrumented CI job uploads test reports when a run fails. `0.3.0` remains
+  unpublished.
 
 ### Documentation
 
@@ -225,4 +239,4 @@ First public release of the BilanPDF SDK (14 Maven modules published under
 - Real-device ARM64, memory and performance tests are pending.
 - DOCX conversion is text-oriented and does not preserve the original layout.
 
-[0.1.0]: https://github.com/bilandesign/bilanpdf/releases/tag/v0.1.0
+[0.1.0]: https://github.com/bilandesign/bilanpdf-sdk/releases/tag/v0.1.0

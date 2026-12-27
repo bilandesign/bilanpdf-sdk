@@ -56,6 +56,11 @@ jobs:
       - name: Build and run unit tests (native required)
         run: ./gradlew assembleDebug testDebugUnitTest -PbilanpdfRequireNative=true --stacktrace
 
+      - name: Verify release POM metadata
+        # Structural checks only (public SCM/URL, stdlib 2.2.0, no SNAPSHOT).
+        # This does not publish or approve any real release version.
+        run: ./gradlew verifyReleasePoms -PbilanpdfVersion=0.0.0-pomcheck -PreleaseApproved=true --stacktrace
+
       - name: 16 KB check for the Rust native AAR
         shell: pwsh
         run: ./tools/native-check/check-16kb.ps1 -Aar sdk/bilanpdf-native/build/outputs/aar/bilanpdf-native-debug.aar -RequireLib jni/arm64-v8a/libbilanpdf_text.so,jni/x86_64/libbilanpdf_text.so
@@ -230,3 +235,13 @@ jobs:
           emulator-boot-timeout: 1200
           disable-animations: true
           script: ./gradlew connectedDebugAndroidTest -PbilanpdfRequireNative=true --stacktrace
+
+      - name: Upload instrumented test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-test-reports
+          path: |
+            sdk/*/build/outputs/androidTest-results/connected/debug/*.xml
+            sdk/*/build/reports/androidTests/connected/debug/**
+          if-no-files-found: ignore
