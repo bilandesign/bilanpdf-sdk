@@ -725,7 +725,7 @@ Using a shared core can help maintain consistent text processing results across 
 
 This matters when search and indexing rely on normalization rules that should be similar across platforms.
 
-Project documentation describes parity tests between the two implementations, plus performance measurements for some core operations, with **15 passing Rust tests**.
+Project documentation describes parity tests between the two implementations, plus performance measurements for some core operations, with **17 passing Rust tests**.
 
 Performance results should be read within their test conditions, since their impact in the full application depends on document type, data size and the device used.
 
@@ -841,7 +841,7 @@ The BilanPDF project documents JVM test results and Android tests that require a
 
 Documented test areas include opening documents and rendering pages, lifecycle management, database migrations, search, editing operations, OCR, and the different APIs.
 
-The reviewed support matrix lists **112 JVM tests, 166 device tests, 15 Rust tests and 25 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
+The reviewed support matrix lists **115 JVM tests, 168 device tests, 17 Rust tests and 25 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
 
 These numbers reflect a documented project state at a point in time and may change as modules and tests are updated.
 

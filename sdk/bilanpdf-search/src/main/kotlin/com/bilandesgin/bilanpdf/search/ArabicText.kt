@@ -6,12 +6,28 @@ import java.text.Normalizer
  * Best-effort conversion of Arabic text extracted in visual order to logical
  * order.
  *
- * PDFBox yields glyphs left-to-right, which reverses Arabic runs. This applies
- * a simplified bidi pass: strong runs are reversed in order, RTL runs are also
- * reversed internally, and LTR runs (Latin, numbers) keep their order. Neutral
- * characters stick to the following run so spaces land correctly.
+ * This is a heuristic, not the Unicode Bidirectional Algorithm (UAX #9) and
+ * not its inverse. It removes tatweel, the Arabic diacritics handled by
+ * [TextNormalizer], and invisible bidi controls/zero-width marks, applies
+ * NFKC, then splits the remaining text into strong directional runs:
  *
- * It is a heuristic, not a full Unicode bidi implementation.
+ * - Arabic/Hebrew letters are RTL; Latin/CJK letters and all digits (including
+ *   Arabic-Indic digits and decimal/thousands separators) are LTR.
+ * - If any strong RTL character is present, strong runs are reversed in order,
+ *   RTL runs are reversed internally, and LTR/numeric runs keep their internal
+ *   order. Neutral whitespace between runs of different direction stays between
+ *   them, so mixed Arabic/Latin/number text keeps its spaces.
+ *
+ * Known limitations:
+ * - It does not resolve paragraph base direction: any RTL character makes the
+ *   whole input reorder as if it were RTL-based, so an LTR-based paragraph with
+ *   an embedded Arabic word can have its Latin runs reordered.
+ * - It does not implement UAX #9 weak/neutral resolution, bracket mirroring, or
+ *   explicit embeddings/isolates (control characters are removed, not
+ *   interpreted). Punctuation inside a same-direction RTL run can therefore
+ *   land in the wrong place or be mirrored incorrectly.
+ * - It does not apply search normalization (alef/ya/ta-marbuta unification or
+ *   Latin folding); use [TextNormalizer] for matching.
  */
 object ArabicText {
 
@@ -34,6 +50,12 @@ object ArabicText {
                     ch == '\u0640' -> Unit
                     ch in '\u064B'..'\u065F' -> Unit
                     ch == '\u0670' -> Unit
+                    ch == '\u061C' -> Unit
+                    ch == '\u200B' || ch == '\u200C' || ch == '\u200D' -> Unit
+                    ch == '\u200E' || ch == '\u200F' -> Unit
+                    ch == '\uFEFF' -> Unit
+                    ch in '\u202A'..'\u202E' -> Unit
+                    ch in '\u2066'..'\u2069' -> Unit
                     else -> append(ch)
                 }
             }
@@ -48,11 +70,13 @@ object ArabicText {
         val current = StringBuilder()
         val neutral = StringBuilder()
         var currentRtl = false
+        var hasCurrent = false
 
         fun flush() {
-            if (current.isNotEmpty()) {
+            if (hasCurrent) {
                 result.add(Run(current.toString(), currentRtl))
                 current.clear()
+                hasCurrent = false
             }
         }
 
@@ -63,26 +87,32 @@ object ArabicText {
                 continue
             }
 
-            if (current.isEmpty()) {
+            if (!hasCurrent) {
                 current.append(neutral)
                 neutral.clear()
                 currentRtl = dir
                 current.append(ch)
+                hasCurrent = true
             } else if (dir == currentRtl) {
                 current.append(neutral)
                 neutral.clear()
                 current.append(ch)
             } else {
                 flush()
-                current.append(neutral)
-                neutral.clear()
-                currentRtl = dir
+                if (neutral.isNotEmpty()) {
+                    // Keep boundary whitespace/neutrals outside both runs so
+                    // reversing the run order does not drop or move the spaces.
+                    result.add(Run(neutral.toString(), rtl = false))
+                    neutral.clear()
+                }
                 current.append(ch)
+                currentRtl = dir
+                hasCurrent = true
             }
         }
 
         if (neutral.isNotEmpty()) {
-            if (current.isNotEmpty()) {
+            if (hasCurrent) {
                 current.append(neutral)
             } else {
                 result.add(Run(neutral.toString(), rtl = false))
@@ -93,13 +123,20 @@ object ArabicText {
         return result
     }
 
-    /** true = RTL, false = LTR, null = neutral/weak. */
-    private fun direction(ch: Char): Boolean? =
-        when (Character.getDirectionality(ch)) {
+    /** true = RTL, false = LTR/number, null = neutral/weak. */
+    private fun direction(ch: Char): Boolean? {
+        val dir = Character.getDirectionality(ch)
+        if (Character.isDigit(ch) ||
+            dir == Character.DIRECTIONALITY_ARABIC_NUMBER ||
+            dir == Character.DIRECTIONALITY_EUROPEAN_NUMBER
+        ) {
+            return false
+        }
+        return when (dir) {
             Character.DIRECTIONALITY_RIGHT_TO_LEFT,
             Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> true
-            Character.DIRECTIONALITY_LEFT_TO_RIGHT,
-            Character.DIRECTIONALITY_EUROPEAN_NUMBER -> false
+            Character.DIRECTIONALITY_LEFT_TO_RIGHT -> false
             else -> null
         }
+    }
 }

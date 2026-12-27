@@ -9,11 +9,34 @@ assert.strictEqual(normalize('العَرَبِيَّة'), 'العربيه');
 assert.strictEqual(normalize('أحمد على مدرسة'), 'احمد علي مدرسه');
 assert.strictEqual(normalize(''), '');
 
-assert.strictEqual(toLogical('ةيبرعلا'), 'العربية');
-assert.strictEqual(toLogical('BilanPDF رابتخا'), 'اختبار BilanPDF');
-assert.strictEqual(toLogical('123 ةيبرعلا'), 'العربية 123');
+const bidiCorpus = [
+  ['ةيبرعلا', 'العربية'],
+  ['ةيبرعلا ةغللا', 'اللغة العربية'],
+  ['ةَيبرعلا', 'العربية'],
+  ['ﺔﻴﺑﺮﻌﻟﺍ', 'العربية'],
+  ['BilanPDF', 'BilanPDF'],
+  ['BilanPDF رابتخا', 'اختبار BilanPDF'],
+  ['رابتخا BilanPDF', 'BilanPDF اختبار'],
+  ['ةيبرعلا BilanPDF', 'BilanPDF العربية'],
+  ['hello world ةيبرعلا', 'العربية hello world'],
+  ['ةيبرعلا hello world', 'hello world العربية'],
+  ['123 ةيبرعلا', 'العربية 123'],
+  ['ةيبرعلا 123', '123 العربية'],
+  ['١٢٣ ةيبرعلا', 'العربية ١٢٣'],
+  ['ةيبرعلا ١٢٣', '١٢٣ العربية'],
+  ['ةيبرعلا 12.34', '12.34 العربية'],
+  ['١٢٣٫٤٥', '١٢٣٫٤٥'],
+  ['\u202Bةيبرعلا\u202C', 'العربية'],
+  ['(ةيبرعلا)', ')العربية('],
+  ['hello ابحرم world', 'world مرحبا hello'],
+  ['', ''],
+];
+for (const [input, expected] of bidiCorpus) {
+  assert.strictEqual(toLogical(input), expected, `toLogical(${JSON.stringify(input)})`);
+}
 assert.strictEqual(isRtl('مرحبا'), true);
 assert.strictEqual(isRtl('hello'), false);
+assert.strictEqual(isRtl('123'), false);
 
 assert.strictEqual(joinFragments([' a ', '', ' b']), 'a b');
 

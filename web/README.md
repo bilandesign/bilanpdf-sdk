@@ -70,6 +70,13 @@ isRtl('مرحبا');            // true
 joinFragments(['a', '', ' b']); // 'a b'
 ```
 
+`toLogical` is a heuristic, not the Unicode Bidirectional Algorithm (UAX #9)
+and not its inverse: it assumes an RTL base when any RTL character is present,
+does not resolve weak/neutral types or mirror brackets, and drops bidi control
+characters. It covers mixed Arabic/Latin/digit basics; see
+[`../docs/LANGUAGE_SUPPORT.md`](../docs/LANGUAGE_SUPPORT.md) for the documented
+limits.
+
 In the browser, import `web/pkg-web/bilanpdf_text.js` (the generated ES module)
 after serving the `.wasm` file next to it.
 

@@ -23,7 +23,7 @@ Counts are test methods, not assertions.
 | `bilanpdf-engine-pdfium` | — | 9 | ✅ region rendering, 16 KB verified, corrupt-input rejection before PDFium, HTTP(S) `RemoteUrl` download/open |
 | `bilanpdf-storage` | — | 34 | ✅ migrations 1→9, SAF, backup/restore |
 | `bilanpdf-duplicates` | — | 10 | ✅ byte-verified groups |
-| `bilanpdf-search` | 28 | 2 | ✅ BM25, Latin/Arabic normalization |
+| `bilanpdf-search` | 31 | 2 | ✅ BM25, Latin/Arabic normalization, shared visual-to-logical heuristic corpus with documented limits |
 | `bilanpdf-annotations` | — | 5 | ✅ |
 | `bilanpdf-tools` | — | 39 | ✅ 25 operations; secure + experimental surgical redaction with document-level sanitization; 4-test redaction security corpus (Arabic/English, image, Form XObject, widgets, attachments, Info/XMP, JS/actions, outlines, structure tree, rotation/CropBox, encryption, annotations) |
 | `bilanpdf-signatures` | 15 | 2 | ✅ visible/invisible, timestamp, DSS |
@@ -32,10 +32,10 @@ Counts are test methods, not assertions.
 | `bilanpdf-compose` | — | 13 | ✅ viewer, lifecycle ViewModel/Host, tools/forms/redaction, search/library/reading/backup, OCR, signing, export |
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
-| `bilanpdf-native` (Rust) | 15 (Rust) | 8 | ✅ normalization parity + benchmark, redaction lifecycle after PdfiumCore refcount reaches zero, shared `PdfiumCore.lock` (fail-closed), concurrent redaction/open-close, malformed input and encrypted-password error codes |
+| `bilanpdf-native` (Rust) | 17 (Rust) | 10 | ✅ normalization + bidi heuristic/JNI parity, redaction lifecycle after PdfiumCore refcount reaches zero, shared `PdfiumCore.lock` (fail-closed), concurrent redaction/open-close, malformed input and encrypted-password error codes |
 | `bilanpdf-compat-androidpdfviewer` | — | 11 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; layout/RTL/snap/fling/quality/mid-zoom/onDraw options now applied in the viewer, with documented approximations for horizontal zoom, bounded horizontal fling, cross-axis pan and `getCurrentXOffset`/`getCurrentYOffset`; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
 
-**Totals (SDK):** 112 JVM tests, 166 device tests, 15 Rust tests. All passing.
+**Totals (SDK):** 115 JVM tests, 168 device tests, 17 Rust tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64), on the
 `bilanpdf-native` AAR that packages it, on the `pdfium-android` AAR, and on the
 Android test APK.
@@ -74,6 +74,13 @@ cannot be resolved.
 - Long-term signature validation is complete at the DSS/VRI/revocation level,
   but the result has not been checked by an external validator (Adobe/veraPDF).
 - DOCX conversion preserves text, RTL and page breaks, not the original layout.
+- Arabic visual-to-logical conversion (`ArabicText.toLogical` / Rust
+  `to_logical`) is a documented heuristic, not UAX #9: it assumes an RTL base
+  when any RTL character is present, does not resolve weak/neutral types or
+  mirror brackets, and discards bidi control characters instead of
+  interpreting them. The shared Arabic/Latin/digit corpus and known-limitation
+  cases are tested in JVM, Rust, device parity and Node/WASM, but this is not a
+  full Unicode Bidi implementation.
 - Both redaction modes scrub document-level data structurally (Info/XMP,
   AcroForm/widgets, embedded files/JavaScript, OpenAction/AA, outlines,
   structure tree/mark info, page/resource metadata, and JavaScript actions on

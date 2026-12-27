@@ -722,7 +722,7 @@ L'utilisation d'un noyau partagé peut aider à maintenir la cohérence des rés
 
 Ce point est important lorsque la recherche et l'indexation reposent sur des règles de normalisation qui doivent être proches d'une plateforme à l'autre.
 
-La documentation du projet décrit des tests de parité entre les deux implémentations, ainsi que des mesures de performance pour certaines opérations du noyau, avec **15 tests Rust réussis**.
+La documentation du projet décrit des tests de parité entre les deux implémentations, ainsi que des mesures de performance pour certaines opérations du noyau, avec **17 tests Rust réussis**.
 
 Les résultats de performance doivent être lus dans le cadre de leurs conditions de test, car leur impact dans l'application complète dépend du type de documents, du volume de données et de l'appareil utilisé.
 
@@ -838,7 +838,7 @@ Le projet BilanPDF documente les résultats des tests JVM et des tests Android n
 
 Les domaines de test documentés comprennent l'ouverture des documents et le rendu des pages, la gestion du cycle de vie, les migrations de base de données, la recherche, les opérations d'édition, l'OCR et les différentes interfaces.
 
-La matrice de prise en charge examinée mentionne **112 tests JVM, 166 tests sur appareil, 15 tests Rust et 25 tests Dart**, en plus du test d'intégration Flutter sur appareil, tous réussis lors de la dernière exécution documentée.
+La matrice de prise en charge examinée mentionne **115 tests JVM, 168 tests sur appareil, 17 tests Rust et 25 tests Dart**, en plus du test d'intégration Flutter sur appareil, tous réussis lors de la dernière exécution documentée.
 
 Ces chiffres reflètent un état documenté du projet à une date donnée et peuvent évoluer avec la mise à jour des modules et des tests.
 

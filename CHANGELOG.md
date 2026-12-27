@@ -27,10 +27,24 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   text, images, Form XObjects, AcroForm widgets, embedded files, Info/XMP/page
   and resource metadata, JavaScript/OpenAction/AA, outlines, structure tree,
   annotations, rotation/CropBox, encryption and multi-page documents in both
-  modes. Totals: 112 JVM, 166 device, 15 Rust tests.
+  modes. Totals: 115 JVM, 168 device, 17 Rust tests.
 
 ### Fixed
 
+- **Arabic visual-to-logical heuristic hardening and documented limits
+  (source on `main`, not published):** `ArabicText.toLogical` and the matching
+  Rust/WASM `to_logical` now keep Arabic-Indic digits, decimal/thousands
+  separators and percentage tokens in order, preserve boundary spaces for both
+  mixed RTL/LTR orders and strip invisible bidi controls/zero-width marks
+  instead of moving or reversing them. The JNI `NativeText` bridge exposes
+  `toLogicalOrNull`/`isRtlOrNull` for device parity tests. A shared corpus
+  covers JVM, Rust, device parity and Node/WASM. This remains a documented
+  heuristic, not UAX #9: paragraph base direction is assumed RTL whenever any
+  RTL character exists, neutral punctuation and bracket mirroring are not
+  resolved, and explicit bidi controls are discarded rather than interpreted.
+  Limits are documented in `docs/LANGUAGE_SUPPORT.md`,
+  `docs/SEARCH_DESIGN.md` and `web/README.md`, with regression tests asserting
+  the known limitation cases.
 - **Native PDFium lifecycle and FFI safety (source on `main`, not published):**
   the Rust core no longer calls `FPDF_InitLibrary` directly. A redaction call
   keeps a `PdfiumCore` document open under the shared `PdfiumCore.lock`
@@ -119,8 +133,8 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   is tracked by `tools/upstream/check-pdfium-upstream.ps1` (pinned vs
   latest `pdfium-android`, bundled libpng/zlib banners); PDFium native
   defects, missing-font rendering and bundled-library CVEs remain
-  upstream and are not claimed fixed. Totals: 112 JVM, 166 device,
-  15 Rust tests.
+  upstream and are not claimed fixed. Totals: 115 JVM, 168 device,
+  17 Rust tests.
 
 ## [0.2.0] - 2026-12-25
 

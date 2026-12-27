@@ -2,6 +2,7 @@ package com.bilandesgin.bilanpdf.nativebridge
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.bilandesgin.bilanpdf.search.ArabicText
 import com.bilandesgin.bilanpdf.search.TextNormalizer
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -28,6 +29,37 @@ class NativeTextParityTest {
         "",
         "   ",
         "اااااا"
+    )
+
+    private val bidiCorpus = listOf(
+        "ةيبرعلا" to "العربية",
+        "ةيبرعلا ةغللا" to "اللغة العربية",
+        "ةَيبرعلا" to "العربية",
+        "بـــاتك" to "كتاب",
+        "ﺔﻴﺑﺮﻌﻟﺍ" to "العربية",
+        "ابحرم" to "مرحبا",
+        "BilanPDF" to "BilanPDF",
+        "  BilanPDF  " to "  BilanPDF  ",
+        "BilanPDF رابتخا" to "اختبار BilanPDF",
+        "رابتخا BilanPDF" to "BilanPDF اختبار",
+        "ةيبرعلا BilanPDF" to "BilanPDF العربية",
+        "hello world ةيبرعلا" to "العربية hello world",
+        "ةيبرعلا hello world" to "hello world العربية",
+        "123 ةيبرعلا" to "العربية 123",
+        "ةيبرعلا 123" to "123 العربية",
+        "١٢٣ ةيبرعلا" to "العربية ١٢٣",
+        "ةيبرعلا ١٢٣" to "١٢٣ العربية",
+        "۱۲۳ ةيبرعلا" to "العربية ۱۲۳",
+        "ةيبرعلا 12.34" to "12.34 العربية",
+        "١٢٣٫٤٥" to "١٢٣٫٤٥",
+        "ةيبرعلا 50%" to "50% العربية",
+        "\u202Bةيبرعلا\u202C" to "العربية",
+        "\t ةيبرعلا \n" to "العربية",
+        "" to "",
+        "   " to "   ",
+        "abc 123 xyz" to "abc 123 xyz",
+        "(ةيبرعلا)" to ")العربية(",
+        "hello ابحرم world" to "world مرحبا hello"
     )
 
     /**
@@ -72,6 +104,32 @@ class NativeTextParityTest {
             assertEquals(kotlin, NativeText.normalizeOrNull(text))
         }
         assertEquals(kotlin, rust)
+    }
+
+    @Test
+    fun rustMatchesKotlinBidiCorpusIncludingKnownLimitations() {
+        requireNativeOrSkip()
+        for ((input, expected) in bidiCorpus) {
+            assertEquals("kotlin input='$input'", expected, ArabicText.toLogical(input))
+            assertEquals("rust input='$input'", expected, NativeText.toLogicalOrNull(input))
+        }
+    }
+
+    @Test
+    fun rustIsRtlMatchesCorpus() {
+        requireNativeOrSkip()
+        val rtlCorpus = listOf(
+            "مرحبا" to true,
+            "العربية" to true,
+            "hello ةيبرعلا" to true,
+            "hello 123" to false,
+            "123" to false,
+            "١٢٣" to false,
+            "" to false
+        )
+        for ((input, expected) in rtlCorpus) {
+            assertEquals("input='$input'", expected, NativeText.isRtlOrNull(input))
+        }
     }
 
     /**

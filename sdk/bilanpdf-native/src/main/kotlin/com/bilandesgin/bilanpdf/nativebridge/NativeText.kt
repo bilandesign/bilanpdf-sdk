@@ -37,6 +37,32 @@ object NativeText {
         }
     }
 
+    /** Rust visual-to-logical heuristic, or null when the library is unavailable. */
+    fun toLogicalOrNull(input: String): String? {
+        if (!isAvailable()) return null
+        return try {
+            toLogical(input)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** Rust strong-RTL detector, or null when the native library is unavailable. */
+    fun isRtlOrNull(input: String): Boolean? {
+        if (!isAvailable()) return null
+        return try {
+            isRtl(input)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     @JvmStatic
     private external fun normalize(input: String): String
+
+    @JvmStatic
+    private external fun toLogical(input: String): String
+
+    @JvmStatic
+    private external fun isRtl(input: String): Boolean
 }

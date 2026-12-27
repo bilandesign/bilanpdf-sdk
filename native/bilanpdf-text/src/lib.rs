@@ -116,6 +116,48 @@ pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeText_nor
     }
 }
 
+/// JNI entry point for `com.bilandesgin.bilanpdf.nativebridge.NativeText.toLogical`.
+#[no_mangle]
+pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeText_toLogical(
+    mut env: JNIEnv,
+    _class: JClass,
+    input: JString,
+) -> jstring {
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Option<jstring> {
+        let value: String = env.get_string(&input).ok()?.into();
+        let logical = to_logical(&value);
+        env.new_string(logical).ok().map(|text| text.into_raw())
+    }));
+
+    match outcome {
+        Ok(Some(raw)) => raw,
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// JNI entry point for `com.bilandesgin.bilanpdf.nativebridge.NativeText.isRtl`.
+#[no_mangle]
+pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeText_isRtl(
+    mut env: JNIEnv,
+    _class: JClass,
+    input: JString,
+) -> jni::sys::jboolean {
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {
+        match env.get_string(&input) {
+            Ok(value) => {
+                let text: String = value.into();
+                is_rtl(&text)
+            }
+            Err(_) => false,
+        }
+    }));
+
+    match outcome {
+        Ok(true) => jni::sys::JNI_TRUE,
+        _ => jni::sys::JNI_FALSE,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::normalize;
@@ -180,19 +222,87 @@ struct Run {
 fn bidi_normalize(input: &str) -> String {
     let stripped: String = input
         .chars()
-        .filter(|c| !matches!(*c, '\u{0640}' | '\u{064B}'..='\u{065F}' | '\u{0670}'))
+        .filter(|c| {
+            !matches!(
+                *c,
+                '\u{0640}'
+                    | '\u{064B}'..='\u{065F}'
+                    | '\u{0670}'
+                    | '\u{061C}'
+                    | '\u{200B}'..='\u{200D}'
+                    | '\u{200E}' | '\u{200F}'
+                    | '\u{FEFF}'
+                    | '\u{202A}'..='\u{202E}'
+                    | '\u{2066}'..='\u{2069}'
+            )
+        })
         .collect();
     stripped.nfkc().collect()
 }
 
-/// true = RTL, false = LTR, None = neutral.
-fn direction(c: char) -> Option<bool> {
-    match c {
-        '\u{0660}'..='\u{0669}' | '\u{06F0}'..='\u{06F9}' => None, // Arabic-Indic digits
-        '\u{0590}'..='\u{08FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}' => Some(true),
-        _ if c.is_alphabetic() || c.is_numeric() => Some(false),
-        _ => None,
+/// true = RTL, false = LTR/number, None = neutral/weak.
+fn is_rtl_strong(c: char) -> bool {
+    let code = c as u32;
+    if c.is_alphabetic()
+        && matches!(
+            code,
+            0x0590..=0x08FF
+                | 0xFB1D..=0xFDFF
+                | 0xFE70..=0xFEFF
+                | 0x10800..=0x10FFF
+                | 0x1E800..=0x1EFFF
+        )
+    {
+        return true;
     }
+    matches!(
+        code,
+        0x05BE
+            | 0x05C0
+            | 0x05C3
+            | 0x05C6
+            | 0x05F3
+            | 0x05F4
+            | 0x0608
+            | 0x060B
+            | 0x060D
+            | 0x061B
+            | 0x061C
+            | 0x061F
+            | 0x066D
+            | 0x06D4
+            | 0x06FD
+            | 0x06FE
+            | 0x0700..=0x070D
+            | 0x07F4..=0x07F5
+            | 0x07FA
+            | 0x07FE..=0x07FF
+            | 0x081A
+            | 0x0824
+            | 0x0828
+            | 0x0830..=0x083E
+            | 0x085E
+    )
+}
+
+fn direction(c: char) -> Option<bool> {
+    // Digits, Arabic-Indic digits and Arabic number separators/signs keep
+    // their internal order (LTR run) instead of being reversed with Arabic.
+    if c.is_numeric()
+        || matches!(
+            c as u32,
+            0x0600..=0x0605 | 0x066B | 0x066C | 0x06DD | 0x0890 | 0x0891 | 0x08E2
+        )
+    {
+        return Some(false);
+    }
+    if is_rtl_strong(c) {
+        return Some(true);
+    }
+    if c.is_alphabetic() {
+        return Some(false);
+    }
+    None
 }
 
 fn split_runs(text: &str) -> Vec<Run> {
@@ -200,46 +310,64 @@ fn split_runs(text: &str) -> Vec<Run> {
     let mut current = String::new();
     let mut neutral = String::new();
     let mut current_rtl = false;
+    let mut has_current = false;
 
     for ch in text.chars() {
         match direction(ch) {
             None => neutral.push(ch),
             Some(dir) => {
-                if current.is_empty() {
+                if !has_current {
                     current.push_str(&neutral);
                     neutral.clear();
                     current_rtl = dir;
                     current.push(ch);
+                    has_current = true;
                 } else if dir == current_rtl {
                     current.push_str(&neutral);
                     neutral.clear();
                     current.push(ch);
                 } else {
                     runs.push(Run { text: std::mem::take(&mut current), rtl: current_rtl });
-                    current.push_str(&neutral);
-                    neutral.clear();
-                    current_rtl = dir;
+                    if !neutral.is_empty() {
+                        // Keep boundary whitespace/neutrals outside both runs
+                        // so reversing run order preserves spaces.
+                        runs.push(Run {
+                            text: std::mem::take(&mut neutral),
+                            rtl: false,
+                        });
+                    }
                     current.push(ch);
+                    current_rtl = dir;
+                    has_current = true;
                 }
             }
         }
     }
 
     if !neutral.is_empty() {
-        if current.is_empty() {
-            runs.push(Run { text: neutral, rtl: false });
-        } else {
+        if has_current {
             current.push_str(&neutral);
+        } else {
+            runs.push(Run { text: neutral, rtl: false });
         }
     }
-    if !current.is_empty() {
+    if has_current {
         runs.push(Run { text: current, rtl: current_rtl });
     }
     runs
 }
 
-/// Best-effort conversion of Arabic text extracted in visual order to logical
-/// order (same heuristic as the Kotlin `ArabicText.toLogical`).
+/// Best-effort conversion of text extracted in visual order to logical order
+/// (same heuristic as the Kotlin `ArabicText.toLogical`).
+///
+/// This is not the Unicode Bidirectional Algorithm (UAX #9) and not its
+/// inverse. It drops Arabic diacritics/tatweel and invisible bidi controls,
+/// applies NFKC, reverses strong run order and RTL runs when any strong RTL
+/// character is present, and keeps numbers/Latin runs in their internal order.
+/// It does not resolve paragraph base direction, weak/neutral types, bracket
+/// mirroring or explicit embeddings/isolates; an LTR-base line containing an
+/// Arabic word can have its Latin runs reordered, and punctuation can move or
+/// mirror incorrectly. Search normalization is separate (`normalize`).
 pub fn to_logical(input: &str) -> String {
     if input.is_empty() {
         return String::new();
@@ -307,6 +435,55 @@ pub fn is_rtl_js(input: &str) -> bool {
     fn detects_rtl() {
         assert!(is_rtl("مرحبا"));
         assert!(!is_rtl("hello 123"));
+    }
+
+    #[test]
+    fn bidi_corpus_matches_documented_cases() {
+        let corpus = [
+            ("ةيبرعلا", "العربية"),
+            ("ةيبرعلا ةغللا", "اللغة العربية"),
+            ("ةغللا ةيبرعلا", "العربية اللغة"),
+            ("ةَيبرعلا", "العربية"),
+            ("بـــاتك", "كتاب"),
+            ("ﺔﻴﺑﺮﻌﻟﺍ", "العربية"),
+            ("ابحرم", "مرحبا"),
+            ("BilanPDF", "BilanPDF"),
+            ("  BilanPDF  ", "  BilanPDF  "),
+            ("BilanPDF رابتخا", "اختبار BilanPDF"),
+            ("رابتخا BilanPDF", "BilanPDF اختبار"),
+            ("ةيبرعلا BilanPDF", "BilanPDF العربية"),
+            ("BilanPDF ةيبرعلا", "العربية BilanPDF"),
+            ("hello world ةيبرعلا", "العربية hello world"),
+            ("ةيبرعلا hello world", "hello world العربية"),
+            ("123 ةيبرعلا", "العربية 123"),
+            ("ةيبرعلا 123", "123 العربية"),
+            ("١٢٣ ةيبرعلا", "العربية ١٢٣"),
+            ("ةيبرعلا ١٢٣", "١٢٣ العربية"),
+            ("۱۲۳ ةيبرعلا", "العربية ۱۲۳"),
+            ("ةيبرعلا 12.34", "12.34 العربية"),
+            ("١٢٣٫٤٥", "١٢٣٫٤٥"),
+            ("ةيبرعلا 50%", "50% العربية"),
+            ("\u{202B}ةيبرعلا\u{202C}", "العربية"),
+            ("\u{200F}ةيبرعلا\u{200F}", "العربية"),
+            ("\t ةيبرعلا \n", "العربية"),
+            ("", ""),
+            ("   ", "   "),
+            ("abc 123 xyz", "abc 123 xyz"),
+        ];
+        for (input, expected) in corpus {
+            assert_eq!(expected, to_logical(input), "input={input:?}");
+        }
+    }
+
+    #[test]
+    fn bidi_known_limitations_are_documented() {
+        // Neutral punctuation is not mirrored/resolved (UAX #9 would do this).
+        assert_eq!(")العربية(", to_logical("(ةيبرعلا)"));
+        // Any RTL character makes the heuristic treat the line as RTL-based.
+        assert_eq!(
+            "world مرحبا hello",
+            to_logical("hello ابحرم world")
+        );
     }
 
 /// Joins selected fragments in reading order, dropping blanks.
