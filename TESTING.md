@@ -43,16 +43,20 @@ backup, OCR, signing and export), and form/signature flows.
 cargo test
 ```
 
-With a device and the Android targets installed, the JNI parity test runs as
-part of `:sdk:bilanpdf-native:connectedDebugAndroidTest`:
+With a device and the Android targets installed, the JNI parity,
+surgical-redaction lifecycle and native PDFium text-layer (`NativePdfText`)
+tests run as part of `:sdk:bilanpdf-native:connectedDebugAndroidTest`:
 
 ```powershell
 $env:ANDROID_NDK_HOME = "$env:LOCALAPPDATA\Android\Sdk\ndk\28.2.13676358"
-.\gradlew.bat :sdk:bilanpdf-native:connectedDebugAndroidTest
+.\gradlew.bat :sdk:bilanpdf-native:connectedDebugAndroidTest "-PbilanpdfRequireNative=true"
 ```
 
-Without Rust/cargo-ndk the Gradle task is skipped and the parity test reports
-as skipped (`Assume`), never as failed.
+Passing `-PbilanpdfRequireNative=true` (add `-PndkPath=...` if
+`ANDROID_NDK_HOME` is unset) makes the build and the device tests fail instead
+of skipping when the Rust library is missing. Without Rust/cargo-ndk the native
+build is skipped and tests that need it report as skipped (`Assume`) when not
+required.
 
 ## Flutter plugin
 

@@ -9,7 +9,9 @@ use jni::sys::jstring;
 use jni::JNIEnv;
 use unicode_normalization::UnicodeNormalization;
 
+mod pdfium;
 mod redaction;
+mod text;
 
 /// Normalizes Arabic and Latin text for matching.
 ///

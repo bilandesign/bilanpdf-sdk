@@ -13,27 +13,15 @@
 //! This keeps the rest of the page as vector/text content, unlike the secure
 //! rasterizing mode in `PdfTools`.
 
-use std::cell::Cell;
-
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JString};
 use jni::sys::{jbyteArray, jint};
 use jni::JNIEnv;
 
-const ERR_UNAVAILABLE: i32 = -1;
-const ERR_PANIC: i32 = -2;
-const ERR_INVALID_ARGS: i32 = -3;
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-const ERR_PAGE_RANGE: i32 = -4;
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-const ERR_FAILED: i32 = -5;
-
-thread_local! {
-    static LAST_ERROR: Cell<i32> = const { Cell::new(0) };
-}
-
-fn set_last_error(code: i32) {
-    LAST_ERROR.with(|cell| cell.set(code));
-}
+use crate::pdfium::{last_error, set_last_error, ERR_INVALID_ARGS, ERR_PANIC};
+#[cfg(target_os = "android")]
+use crate::pdfium::{ERR_FAILED, ERR_PAGE_RANGE};
+#[cfg(not(target_os = "android"))]
+use crate::pdfium::ERR_UNAVAILABLE;
 
 /// One redaction rectangle from Java, normalized 0..1 with a top-left origin
 /// relative to the displayed page (matching the public `PdfTools.redact` API).
@@ -150,7 +138,7 @@ pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeRedactio
     _env: JNIEnv,
     _class: JClass,
 ) -> jint {
-    LAST_ERROR.with(|cell| cell.get())
+    last_error()
 }
 
 struct Arguments {
@@ -220,212 +208,12 @@ fn collect_arguments(
 #[cfg(target_os = "android")]
 mod platform {
     use super::*;
+    use crate::pdfium::{
+        api, write_block, Api, FpdfFileWrite, FsRectF, VecWriter, DEVICE_SCALE,
+        FPDF_NO_INCREMENTAL, FPDF_REMOVE_SECURITY,
+    };
     use std::collections::BTreeMap;
-    use std::ffi::{c_char, c_double, c_int, c_ulong, c_void, CString};
-    use std::mem::transmute;
-    use std::sync::OnceLock;
-
-    const RTLD_NOW: c_int = 2;
-    const FPDF_NO_INCREMENTAL: c_ulong = 2;
-    const FPDF_REMOVE_SECURITY: c_ulong = 3;
-    const DEVICE_SCALE: c_int = 1_000_000;
-
-    #[link(name = "dl")]
-    extern "C" {
-        fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
-        fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
-    }
-
-    #[repr(C)]
-    struct FsRectF {
-        left: f32,
-        top: f32,
-        right: f32,
-        bottom: f32,
-    }
-
-    #[repr(C)]
-    struct FpdfFileWrite {
-        version: c_int,
-        write_block:
-            Option<unsafe extern "C" fn(*mut FpdfFileWrite, *const c_void, c_ulong) -> c_int>,
-    }
-
-    #[repr(C)]
-    struct VecWriter {
-        base: FpdfFileWrite,
-        data: Vec<u8>,
-    }
-
-    unsafe extern "C" fn write_block(
-        this: *mut FpdfFileWrite,
-        data: *const c_void,
-        size: c_ulong,
-    ) -> c_int {
-        if this.is_null() || (data.is_null() && size > 0) {
-            return 0;
-        }
-        let writer = &mut *(this as *mut VecWriter);
-        if size > 0 {
-            let bytes = std::slice::from_raw_parts(data as *const u8, size as usize);
-            writer.data.extend_from_slice(bytes);
-        }
-        1
-    }
-
-    type FnGetLastError = unsafe extern "C" fn() -> c_ulong;
-    type FnLoadMemDocument =
-        unsafe extern "C" fn(*const c_void, c_int, *const c_char) -> *mut c_void;
-    type FnCloseDocument = unsafe extern "C" fn(*mut c_void);
-    type FnGetPageCount = unsafe extern "C" fn(*mut c_void) -> c_int;
-    type FnLoadPage = unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void;
-    type FnClosePage = unsafe extern "C" fn(*mut c_void);
-    type FnDeviceToPage = unsafe extern "C" fn(
-        *mut c_void,
-        c_int,
-        c_int,
-        c_int,
-        c_int,
-        c_int,
-        c_int,
-        c_int,
-        *mut c_double,
-        *mut c_double,
-    ) -> c_int;
-    type FnPageCountObjects = unsafe extern "C" fn(*mut c_void) -> c_int;
-    type FnPageGetObject = unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void;
-    type FnPageObjGetBounds =
-        unsafe extern "C" fn(*mut c_void, *mut f32, *mut f32, *mut f32, *mut f32) -> c_int;
-    type FnPageRemoveObject = unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_int;
-    type FnPageObjDestroy = unsafe extern "C" fn(*mut c_void);
-    type FnPageGenerateContent = unsafe extern "C" fn(*mut c_void) -> c_int;
-    type FnPageObjCreateNewRect = unsafe extern "C" fn(f32, f32, f32, f32) -> *mut c_void;
-    type FnPageInsertObject = unsafe extern "C" fn(*mut c_void, *mut c_void);
-    type FnPageObjSetFillColor =
-        unsafe extern "C" fn(*mut c_void, u32, u32, u32, u32) -> c_int;
-    type FnPathSetDrawMode = unsafe extern "C" fn(*mut c_void, c_int, c_int) -> c_int;
-    type FnPageGetAnnotCount = unsafe extern "C" fn(*mut c_void) -> c_int;
-    type FnPageGetAnnot = unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void;
-    type FnAnnotGetRect = unsafe extern "C" fn(*mut c_void, *mut FsRectF) -> c_int;
-    type FnPageCloseAnnot = unsafe extern "C" fn(*mut c_void);
-    type FnPageRemoveAnnot = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
-    type FnSaveAsCopy =
-        unsafe extern "C" fn(*mut c_void, *mut FpdfFileWrite, c_ulong) -> c_int;
-    type FnGetSecurityHandlerRevision = unsafe extern "C" fn(*mut c_void) -> c_int;
-
-    struct Api {
-        // Keep the dlopen handle alive for the lifetime of the process. The
-        // handle is resolved once in `api()` and never closed while PDFium
-        // function pointers may still be called.
-        _handle: *mut c_void,
-        get_last_error: FnGetLastError,
-        load_mem_document: FnLoadMemDocument,
-        close_document: FnCloseDocument,
-        get_page_count: FnGetPageCount,
-        load_page: FnLoadPage,
-        close_page: FnClosePage,
-        device_to_page: FnDeviceToPage,
-        page_count_objects: FnPageCountObjects,
-        page_get_object: FnPageGetObject,
-        page_obj_get_bounds: FnPageObjGetBounds,
-        page_remove_object: FnPageRemoveObject,
-        page_obj_destroy: FnPageObjDestroy,
-        page_generate_content: FnPageGenerateContent,
-        page_obj_create_new_rect: FnPageObjCreateNewRect,
-        page_insert_object: FnPageInsertObject,
-        page_obj_set_fill_color: FnPageObjSetFillColor,
-        path_set_draw_mode: FnPathSetDrawMode,
-        page_get_annot_count: FnPageGetAnnotCount,
-        page_get_annot: FnPageGetAnnot,
-        annot_get_rect: FnAnnotGetRect,
-        page_close_annot: FnPageCloseAnnot,
-        page_remove_annot: FnPageRemoveAnnot,
-        save_as_copy: FnSaveAsCopy,
-        get_security_handler_revision: FnGetSecurityHandlerRevision,
-    }
-
-    impl Api {
-        fn load() -> Result<Api, i32> {
-            let name = b"libmodpdfium.so\0";
-            let handle = unsafe { dlopen(name.as_ptr() as *const c_char, RTLD_NOW) };
-            if handle.is_null() {
-                return Err(ERR_UNAVAILABLE);
-            }
-
-            macro_rules! symbol {
-                ($name:literal, $ty:ty) => {{
-                    let raw = unsafe {
-                        dlsym(handle, concat!($name, "\0").as_ptr() as *const c_char)
-                    };
-                    if raw.is_null() {
-                        return Err(ERR_UNAVAILABLE);
-                    }
-                    unsafe { transmute::<*mut c_void, $ty>(raw) }
-                }};
-            }
-
-            Ok(Api {
-                _handle: handle,
-                get_last_error: symbol!("FPDF_GetLastError", FnGetLastError),
-                load_mem_document: symbol!("FPDF_LoadMemDocument", FnLoadMemDocument),
-                close_document: symbol!("FPDF_CloseDocument", FnCloseDocument),
-                get_page_count: symbol!("FPDF_GetPageCount", FnGetPageCount),
-                load_page: symbol!("FPDF_LoadPage", FnLoadPage),
-                close_page: symbol!("FPDF_ClosePage", FnClosePage),
-                device_to_page: symbol!("FPDF_DeviceToPage", FnDeviceToPage),
-                page_count_objects: symbol!("FPDFPage_CountObjects", FnPageCountObjects),
-                page_get_object: symbol!("FPDFPage_GetObject", FnPageGetObject),
-                page_obj_get_bounds: symbol!("FPDFPageObj_GetBounds", FnPageObjGetBounds),
-                page_remove_object: symbol!("FPDFPage_RemoveObject", FnPageRemoveObject),
-                page_obj_destroy: symbol!("FPDFPageObj_Destroy", FnPageObjDestroy),
-                page_generate_content: symbol!("FPDFPage_GenerateContent", FnPageGenerateContent),
-                page_obj_create_new_rect: symbol!(
-                    "FPDFPageObj_CreateNewRect",
-                    FnPageObjCreateNewRect
-                ),
-                page_insert_object: symbol!("FPDFPage_InsertObject", FnPageInsertObject),
-                page_obj_set_fill_color: symbol!(
-                    "FPDFPageObj_SetFillColor",
-                    FnPageObjSetFillColor
-                ),
-                path_set_draw_mode: symbol!("FPDFPath_SetDrawMode", FnPathSetDrawMode),
-                page_get_annot_count: symbol!("FPDFPage_GetAnnotCount", FnPageGetAnnotCount),
-                page_get_annot: symbol!("FPDFPage_GetAnnot", FnPageGetAnnot),
-                annot_get_rect: symbol!("FPDFAnnot_GetRect", FnAnnotGetRect),
-                page_close_annot: symbol!("FPDFPage_CloseAnnot", FnPageCloseAnnot),
-                page_remove_annot: symbol!("FPDFPage_RemoveAnnot", FnPageRemoveAnnot),
-                save_as_copy: symbol!("FPDF_SaveAsCopy", FnSaveAsCopy),
-                get_security_handler_revision: symbol!(
-                    "FPDF_GetSecurityHandlerRevision",
-                    FnGetSecurityHandlerRevision
-                ),
-            })
-        }
-
-        fn last_error(&self) -> i32 {
-            let code = unsafe { (self.get_last_error)() } as i32;
-            if code == 0 {
-                1
-            } else {
-                code
-            }
-        }
-    }
-
-    // The API table only holds function pointers resolved from a library that
-    // stays loaded for the process lifetime, so sharing it across threads is
-    // sound (calls themselves are serialized by the Java PdfiumCore lock).
-    unsafe impl Send for Api {}
-    unsafe impl Sync for Api {}
-
-    static API: OnceLock<Result<Api, i32>> = OnceLock::new();
-
-    fn api() -> Result<&'static Api, i32> {
-        match API.get_or_init(Api::load) {
-            Ok(api) => Ok(api),
-            Err(code) => Err(*code),
-        }
-    }
+    use std::ffi::{c_int, c_void, CString};
 
     pub(super) fn redact_pdf(
         input: &[u8],

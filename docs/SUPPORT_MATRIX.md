@@ -32,10 +32,10 @@ Counts are test methods, not assertions.
 | `bilanpdf-compose` | — | 13 | ✅ viewer, lifecycle ViewModel/Host, tools/forms/redaction, search/library/reading/backup, OCR, signing, export |
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
-| `bilanpdf-native` (Rust) | 17 (Rust) | 10 | ✅ normalization + bidi heuristic/JNI parity, redaction lifecycle after PdfiumCore refcount reaches zero, shared `PdfiumCore.lock` (fail-closed), concurrent redaction/open-close, malformed input and encrypted-password error codes |
+| `bilanpdf-native` (Rust) | 20 (Rust) | 19 | ✅ normalization + bidi heuristic/JNI parity; `NativePdfText` (`FPDFText_*`) char boxes normalized to the displayed page (Latin, rotated page, shared Arabic fixture, encrypted/password, malformed/out-of-range), shared `PdfiumCore.lock` (fail-closed), concurrent extraction + `PdfiumCore` open/close, lifecycle after PdfiumCore refcount reaches zero, Rust/PDFium vs PDFBox timing log; redaction lifecycle/concurrency/error codes |
 | `bilanpdf-compat-androidpdfviewer` | — | 11 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; layout/RTL/snap/fling/quality/mid-zoom/onDraw options now applied in the viewer, with documented approximations for horizontal zoom, bounded horizontal fling, cross-axis pan and `getCurrentXOffset`/`getCurrentYOffset`; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
 
-**Totals (SDK):** 115 JVM tests, 168 device tests, 17 Rust tests. All passing.
+**Totals (SDK):** 115 JVM tests, 177 device tests, 20 Rust tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64), on the
 `bilanpdf-native` AAR that packages it, on the `pdfium-android` AAR, and on the
 Android test APK.
@@ -49,9 +49,9 @@ license, `kotlin-stdlib:2.2.0`, matching versions, no SNAPSHOT), and runs the
 bundle POMs and runs 16 KB checks on the release native/engine AARs and
 `pdfium-android` before creating the zip. PDFium's global
 init/destroy lifecycle is owned by `pdfium-android` (kept alive by a `PdfiumCore`
-document during redaction); Rust calls neither `FPDF_InitLibrary` nor
-`FPDF_DestroyLibrary`. Redaction fails closed if the shared `PdfiumCore.lock`
-cannot be resolved.
+document during redaction and text extraction); Rust calls neither
+`FPDF_InitLibrary` nor `FPDF_DestroyLibrary`. Redaction and text extraction fail
+closed if the shared `PdfiumCore.lock` cannot be resolved.
 
 ## Other platforms
 
@@ -81,6 +81,11 @@ cannot be resolved.
   interpreting them. The shared Arabic/Latin/digit corpus and known-limitation
   cases are tested in JVM, Rust, device parity and Node/WASM, but this is not a
   full Unicode Bidi implementation.
+- The native PDFium text layer (`NativePdfText`) is a low-level char/box
+  extractor: it returns PDFium extraction order without bidi resolution and is
+  not yet wired into search, selection or highlighting, which continue to use
+  the PDFBox word extractor. Arabic text order still relies on the documented
+  visual-to-logical heuristic.
 - Both redaction modes scrub document-level data structurally (Info/XMP,
   AcroForm/widgets, embedded files/JavaScript, OpenAction/AA, outlines,
   structure tree/mark info, page/resource metadata, and JavaScript actions on

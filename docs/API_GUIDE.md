@@ -25,7 +25,7 @@
 | `bilanpdf-signatures` | `...signatures` | توقيع PDF رقمي PAdES والتحقق وLTV/DSS |
 | `bilanpdf-ocr` | `...ocr` | OCR اختياري عبر Tesseract (عربي/إنجليزي) |
 | `bilanpdf-export` | `...export` | تصدير النص/Markdown/صور الصفحات/التعليقات/DOCX |
-| `bilanpdf-native` | `...nativebridge` | نواة Rust اختيارية عبر JNI (تطبيع النص + Redaction جراحي) مع مسار Kotlin احتياطي |
+| `bilanpdf-native` | `...nativebridge` | نواة Rust اختيارية عبر JNI (تطبيع النص + طبقة نص PDFium أصلية + Redaction جراحي) مع مسار Kotlin احتياطي |
 | `bilanpdf-java` | `...java` | واجهات Java حاجزة |
 | `bilanpdf-compat-androidpdfviewer` | `com.github.barteksc.pdfviewer` | مجموعة فرعية متوافقة من AndroidPdfViewer (Java/Kotlin وAndroid Views فقط) |
 
@@ -287,6 +287,17 @@ val layer: PageTextLayer = PdfBoxTextPositionExtractor(context)
 ```
 
 `PageTextRun` يحتوي النص ومستطيلاً مطبّعاً. النص العربي المستخرج قد يكون بصرياً/بصيغ عرض، لكن المستطيلات صالحة للتحديد.
+
+يتوفر أيضاً مستخرج أحرف منخفض المستوى عبر PDFium في `bilanpdf-native` (اختياري ويتطلب `libbilanpdf_text.so`):
+
+```kotlin
+val result = NativePdfText.extractPage(context, pdfBytes, pageIndex, password)
+if (result.isSuccess) {
+    val page = result.page!! // widthPoints, heightPoints, chars: List<CharBox>
+}
+```
+
+يعيد `NativePdfText` محارف Unicode مع مربعات مطبّعة للصفحة المعروضة (`0..1`، أصل أعلى-يسار، مع تطبيق `/Rotate` و`CropBox` عبر مصفوفة صفحة PDFium) وترتيب استخراج PDFium الخام من دون حل bidi؛ لا يُعد بديلاً كاملاً عن `PdfBoxTextPositionExtractor` (البحث والتحديد ما زالا يستخدمانه)، وتحويل العربية البصرية يبقى heuristic `ArabicText.toLogical` الموثق وليس UAX #9. عند غياب المكتبة الأصلية أو القفل المشترك أو تعذر فتح المستند يعيد أخطاء `ERROR_*` بدل الاستثناء.
 
 ---
 

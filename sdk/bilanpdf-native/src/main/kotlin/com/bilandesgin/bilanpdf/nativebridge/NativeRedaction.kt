@@ -1,9 +1,6 @@
 package com.bilandesgin.bilanpdf.nativebridge
 
 import android.content.Context
-import com.shockwave.pdfium.PdfPasswordException
-import com.shockwave.pdfium.PdfiumCore
-import java.lang.reflect.Modifier
 
 /**
  * JNI bridge to the Rust PDFium surgical-redaction entry points.
@@ -21,44 +18,16 @@ import java.lang.reflect.Modifier
  */
 object NativeRedaction {
 
-    const val ERROR_UNAVAILABLE = -1
-    const val ERROR_PANIC = -2
-    const val ERROR_INVALID_ARGS = -3
-    const val ERROR_PAGE_RANGE = -4
-    const val ERROR_FAILED = -5
-    const val ERROR_PASSWORD = 4
-    const val ERROR_OPEN = -6
-
-    @Volatile
-    private var appContext: Context? = null
-
-    /**
-     * PDFium is not thread-safe, and `pdfium-android` serializes every call on
-     * its private static `PdfiumCore.lock` monitor. We resolve that exact
-     * monitor once (kept by the consumer ProGuard rule) so redaction cannot race
-     * a document open, render, close or redaction in another thread. A missing
-     * field makes redaction unavailable rather than silently using a different
-     * monitor.
-     */
-    private val pdfiumLock: Any? by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        resolvePdfiumLock()
-    }
-
-    private fun resolvePdfiumLock(): Any? = try {
-        val core = Class.forName("com.shockwave.pdfium.PdfiumCore")
-        val field = core.getDeclaredField("lock")
-        if (!Modifier.isStatic(field.modifiers)) {
-            null
-        } else {
-            field.isAccessible = true
-            field.get(null)
-        }
-    } catch (_: Throwable) {
-        null
-    }
+    const val ERROR_UNAVAILABLE = PdfiumSession.UNAVAILABLE
+    const val ERROR_PANIC = PdfiumSession.PANIC
+    const val ERROR_INVALID_ARGS = PdfiumSession.INVALID_ARGS
+    const val ERROR_PAGE_RANGE = PdfiumSession.PAGE_RANGE
+    const val ERROR_FAILED = PdfiumSession.FAILED
+    const val ERROR_PASSWORD = PdfiumSession.PASSWORD
+    const val ERROR_OPEN = PdfiumSession.OPEN
 
     /** Visible for tests: whether the shared `PdfiumCore.lock` was resolved. */
-    internal fun isSharedPdfiumLockAvailable(): Boolean = pdfiumLock != null
+    internal fun isSharedPdfiumLockAvailable(): Boolean = PdfiumSession.isLockAvailable()
 
     class Result internal constructor(
         val bytes: ByteArray?,
@@ -105,7 +74,7 @@ object NativeRedaction {
         bounds: FloatArray,
         password: String?
     ): Result {
-        appContext = context.applicationContext ?: context
+        PdfiumSession.rememberContext(context)
         return redactInternal(input, pageIndices, bounds, password)
     }
 
@@ -124,45 +93,12 @@ object NativeRedaction {
         if (!isAvailable()) {
             return Result(null, ERROR_UNAVAILABLE)
         }
-        val lock = pdfiumLock ?: return Result(null, ERROR_UNAVAILABLE)
-        val context = appContext ?: return Result(null, ERROR_UNAVAILABLE)
 
-        var failure: Int? = null
-        val bytes = try {
-            synchronized(lock) {
-                val core = PdfiumCore(context)
-                val keepAlive = try {
-                    core.newDocument(input, password)
-                } catch (_: PdfPasswordException) {
-                    failure = ERROR_PASSWORD
-                    null
-                } catch (_: Throwable) {
-                    failure = ERROR_OPEN
-                    null
-                }
-                if (keepAlive == null) {
-                    null
-                } else {
-                    try {
-                        redactNative(input, pageIndices, bounds, password)
-                    } catch (_: Throwable) {
-                        failure = ERROR_FAILED
-                        null
-                    } finally {
-                        try {
-                            core.closeDocument(keepAlive)
-                        } catch (_: Throwable) {
-                            // The native call already finished; a close failure
-                            // must not mask its result or crash the caller.
-                        }
-                    }
-                }
-            }
-        } catch (_: Throwable) {
-            if (failure == null) failure = ERROR_UNAVAILABLE
-            null
+        val outcome = PdfiumSession.run(input, password) {
+            redactNative(input, pageIndices, bounds, password)
         }
-        failure?.let { return Result(null, it) }
+        if (outcome.errorCode != 0) return Result(null, outcome.errorCode)
+        val bytes = outcome.value
         if (bytes != null) {
             return Result(bytes, 0)
         }

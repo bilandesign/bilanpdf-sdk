@@ -34,6 +34,10 @@ android {
     }
 
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("rustLibs").get().asFile)
+    // Reuse the existing Arabic PDF fixture instead of duplicating the binary.
+    sourceSets["androidTest"].assets.srcDir(
+        rootProject.file("sdk/bilanpdf-search/src/androidTest/assets")
+    )
 }
 
 kotlin {

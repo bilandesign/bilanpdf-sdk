@@ -590,7 +590,7 @@ Developers can use one module or a set of modules according to the application's
 | `bilanpdf-signatures` | Digital signatures and related verification functions |
 | `bilanpdf-ocr` | Optical recognition and text layer creation for scanned documents |
 | `bilanpdf-export` | Export of text, images, annotations and DOCX |
-| `bilanpdf-native` | Integration with the Rust text processing core |
+| `bilanpdf-native` | Integration with the Rust text core, native PDFium text layer and surgical redaction |
 | `bilanpdf-java` | Java-friendly interfaces |
 | `bilanpdf-compat-androidpdfviewer` | Compatibility subset of the AndroidPdfViewer API (Java/Kotlin Android Views only) |
 
@@ -715,7 +715,7 @@ Verifying actual application behavior and testing the functions it relies on rem
 
 The project contains a shared core written in Rust.
 
-This core implements some text processing operations, such as normalization and functions related to writing direction and text ordering, in addition to **surgical redaction** through PDFium.
+This core implements some text processing operations, such as normalization and functions related to writing direction and text ordering, in addition to the **native PDFium text layer** (`NativePdfText` via `FPDFText_*`) and **surgical redaction** through PDFium.
 
 A mechanism connects the core to Android through JNI, with a Kotlin fallback implementation for text processing in the documented architecture.
 
@@ -725,7 +725,7 @@ Using a shared core can help maintain consistent text processing results across 
 
 This matters when search and indexing rely on normalization rules that should be similar across platforms.
 
-Project documentation describes parity tests between the two implementations, plus performance measurements for some core operations, with **17 passing Rust tests**.
+Project documentation describes parity tests between the two implementations, plus performance measurements for some core operations, with **20 passing Rust tests**.
 
 Performance results should be read within their test conditions, since their impact in the full application depends on document type, data size and the device used.
 
@@ -841,7 +841,7 @@ The BilanPDF project documents JVM test results and Android tests that require a
 
 Documented test areas include opening documents and rendering pages, lifecycle management, database migrations, search, editing operations, OCR, and the different APIs.
 
-The reviewed support matrix lists **115 JVM tests, 168 device tests, 17 Rust tests and 25 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
+The reviewed support matrix lists **115 JVM tests, 177 device tests, 20 Rust tests and 25 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
 
 These numbers reflect a documented project state at a point in time and may change as modules and tests are updated.
 
@@ -1086,7 +1086,7 @@ All modules:
 | `bilanpdf-signatures` | PAdES/LTA signatures, verification, timestamps, DSS/VRI and revocation fetching |
 | `bilanpdf-ocr` | Optional Tesseract OCR and searchable-PDF creation |
 | `bilanpdf-export` | Text/Markdown/page images/annotations/DOCX export |
-| `bilanpdf-native` | Optional Rust text core and surgical redaction over JNI (with a Kotlin fallback) |
+| `bilanpdf-native` | Optional Rust text core, native PDFium text layer (`NativePdfText`) and surgical redaction over JNI (with a Kotlin fallback) |
 | `bilanpdf-java` | Blocking Java-friendly facades |
 | `bilanpdf-compat-androidpdfviewer` | Compatibility subset of `com.github.barteksc.pdfviewer` over BilanPDF (Java/Kotlin Android Views only; not Compose/Flutter; see [scope](docs/ANDROIDPDFVIEWER_COMPAT.md)) |
 

@@ -190,7 +190,7 @@ dependencies {
 | `bilanpdf-signatures` | `io.github.bilandesign:bilanpdf-signatures:0.2.0` | توقيعات PAdES/LTA والتحقق والطوابع الزمنية وDSS/VRI | توقيع المستندات والتحقق منها | — (يعتمد داخلياً على `core` وPDFBox وBouncyCastle) |
 | `bilanpdf-ocr` | `io.github.bilandesign:bilanpdf-ocr:0.2.0` | OCR اختياري بـ Tesseract وإنشاء PDF قابل للبحث | التعرف على النصوص في الصفحات الممسوحة | `tesseract4android` |
 | `bilanpdf-export` | `io.github.bilandesign:bilanpdf-export:0.2.0` | تصدير النص/Markdown/صور الصفحات/التعليقات/DOCX | تصدير محتوى المستند | `bilanpdf-core` |
-| `bilanpdf-native` | `io.github.bilandesign:bilanpdf-native:0.2.0` | نواة Rust الاختيارية عبر JNI (تطبيع النص + الحجب الجراحي) | عند استخدام النواة الأصلية مباشرة (يجلبها `tools` تلقائياً) | — |
+| `bilanpdf-native` | `io.github.bilandesign:bilanpdf-native:0.2.0` | نواة Rust الاختيارية عبر JNI (تطبيع النص + طبقة نص PDFium أصلية `NativePdfText` + الحجب الجراحي) — التوسعة على `main` غير منشورة بعد في `0.2.0` | عند استخدام النواة الأصلية مباشرة (يجلبها `tools` تلقائياً) | — |
 | `bilanpdf-java` | `io.github.bilandesign:bilanpdf-java:0.2.0` | واجهات Java حاجزة ملائمة | مشاريع Java التي تريد استدعاءات متزامنة مبسطة | `core`، `tools`، `signatures`، `export`، `annotations`، `storage`، `viewer` |
 | `bilanpdf-compat-androidpdfviewer` | `io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0` | إعادة توفير حزمة `com.github.barteksc.pdfviewer` لمجموعة فرعية من واجهة AndroidPdfViewer (التوسعة على `main` غير منشورة بعد في `0.2.0`) | فقط عند استبدال AndroidPdfViewer في تطبيق Views قائم | `core`، `viewer`، `engine-pdfium`، `pdfium-android` |
 

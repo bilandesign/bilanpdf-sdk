@@ -93,6 +93,27 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Native PDFium text layer (`FPDFText_*`, source on `main`, not
+  published):** `bilanpdf-native` now exposes `NativePdfText.extractPage`, a
+  JNI bridge to `FPDFText_LoadPage` / `FPDFText_CountChars` /
+  `FPDFText_GetUnicode` / `FPDFText_GetCharBox` / `FPDFText_ClosePage` in the
+  Rust core. It returns Unicode code points with bounding boxes normalized to
+  the displayed page (`0..1`, top-left origin) using PDFium's page matrix, so
+  `/Rotate` and the crop box match the rendered orientation, plus the displayed
+  page size in points. The Rust PDFium loader (`dlopen`/`dlsym` cached once in
+  `OnceLock`) and the Kotlin `PdfiumSession` keep-alive/shared-lock logic are
+  now shared with surgical redaction; calls fail closed with error codes for a
+  missing native library/lock, malformed input, out-of-range pages and
+  encrypted documents (password errors). Extracted characters stay in PDFium
+  extraction order: the layer does not perform bidi resolution, and Arabic
+  conversion remains the documented `ArabicText.toLogical` heuristic, not
+  UAX #9. The layer is char-level and not yet wired into search or selection,
+  which keep using `PdfBoxTextPositionExtractor`. Nine new device tests cover
+  Latin and Arabic fixtures, normalized boxes, rotated pages, passwords,
+  malformed/out-of-range inputs, shared-lock resolution, concurrent extraction
+  with `PdfiumCore` open/close, lifecycle after the PDFium reference count
+  reaches zero, and a logged Rust/PDFium vs PDFBox timing comparison without a
+  hardware-dependent threshold. Totals: 115 JVM, 177 device, 20 Rust tests.
 - **AndroidPdfViewer compatibility expansion (source on `main`, not in
   published `0.2.0`):** `bilanpdf-compat-androidpdfviewer` now maps
   `fromStream`/`fromSource`, `pages(int...)`, `password`, `pageFitPolicy`,
