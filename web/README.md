@@ -56,7 +56,8 @@ node web/test/browser.test.mjs
 
 The browser test serves `web/` locally and verifies the browser WASM build,
 the demo end to end (pdf.js renders a PDF, WASM search returns hits),
-tesseract.js OCR of the first page, and the IndexedDB library.
+tesseract.js OCR of the first page, and the IndexedDB library. Both the Node
+and browser suites run in the `Web/WASM tests` CI job.
 
 ## Usage (text core)
 

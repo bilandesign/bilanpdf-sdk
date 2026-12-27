@@ -83,7 +83,8 @@ redaction, DOCX export, OCR, form filling, library/backup and reading data.
 
 ## iOS and Web
 
-Web tests run in Node and in headless Chrome/Edge:
+Web tests run in Node and in headless Chrome/Edge (also in the `Web/WASM tests`
+CI job):
 
 ```powershell
 # from the repository root, after web/build.ps1 generates the WASM packages

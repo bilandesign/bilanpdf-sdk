@@ -44,7 +44,9 @@ CI builds the Rust/PDFium native library mandatorily (`-PbilanpdfRequireNative=t
 for `arm64-v8a` and `x86_64`, runs the native device tests without skipping them,
 runs `verifyReleasePoms` over all 15 generated POMs (public SCM/URL, Apache
 license, `kotlin-stdlib:2.2.0`, matching versions, no SNAPSHOT), and runs the
-16 KB checks on the Rust and `pdfium-android` AARs. The Central bundle script
+16 KB checks on the Rust and `pdfium-android` AARs. A separate `Web/WASM tests`
+job builds the text core for `wasm32-unknown-unknown` and runs the Node and
+headless Chrome tests under `web/test/`. The Central bundle script
 (`tools/publish/bundle-central.ps1`) also requires the native build, verifies the
 bundle POMs and runs 16 KB checks on the release native/engine AARs and
 `pdfium-android` before creating the zip. PDFium's global
@@ -95,8 +97,8 @@ closed if the shared `PdfiumCore.lock` cannot be resolved.
   boundaries, is not checked by an external validator, and secure redaction
   remains the default.
 - iOS has no automated tests. Web has Node tests and a headless Chrome test
-  in `web/test/` (run locally; not yet wired into the CI workflow), but no
-  complete Web SDK or Web signatures.
+  in `web/test/` that run in the `Web/WASM tests` CI job, but no complete Web
+  SDK or Web signatures.
 - `bilanpdf-compat-androidpdfviewer` covers a subset of the legacy
   AndroidPdfViewer API only. The API expansion on `main` (including custom
   `DocumentSource` bridging, viewer zoom bounds, legacy `fitEachPage`/

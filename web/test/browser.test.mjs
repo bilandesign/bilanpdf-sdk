@@ -61,6 +61,7 @@ function findBrowser() {
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     '/usr/bin/google-chrome',
     '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   ];
   return candidates.find(existsSync);
@@ -69,7 +70,11 @@ function findBrowser() {
 const executablePath = findBrowser();
 assert.ok(executablePath, 'no Chrome/Edge found; set CHROME_PATH');
 
-const browser = await puppeteer.launch({ executablePath, headless: true });
+// GitHub-hosted Linux runners need a wider sandbox and /dev/shm setup for headless Chrome.
+const launchArgs = process.env.CI
+  ? ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
+  : [];
+const browser = await puppeteer.launch({ executablePath, headless: true, args: launchArgs });
 try {
   const page = await browser.newPage();
   const errors = [];

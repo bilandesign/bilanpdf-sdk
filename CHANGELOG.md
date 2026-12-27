@@ -91,6 +91,23 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   unreleased tree by the sanitization pass listed under Security; it remains a
   structural scrub, not a guarantee against every hidden construct.
 
+### Changed
+
+- **Web/WASM tests in CI and updated GitHub Actions (source on `main`, not
+  published):** a new `Web/WASM tests` job builds the Rust text core for
+  `wasm32-unknown-unknown` with `wasm-bindgen-cli 0.2.130`, runs
+  `web/build.ps1` (Node text-core tests), `web/test/search.test.mjs`, installs
+  the `web` npm dependencies with `npm ci` and runs the headless Chrome test
+  (`browser.test.mjs`: browser WASM, pdf.js demo, tesseract.js OCR and the
+  IndexedDB library). `web/build.ps1` now locates `wasm-bindgen` through
+  `CARGO_HOME`/`HOME` on non-Windows runners, and the browser test adds
+  Chromium sandbox flags on CI. Workflows were moved to current major action
+  versions: `actions/checkout@v7`, `actions/setup-java@v6`,
+  `gradle/actions/setup-gradle@v6`, `actions/upload-artifact@v7`,
+  `android-actions/setup-android@v4`, `actions/setup-node@v7`,
+  `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5` and
+  `actions/deploy-pages@v5`. `0.3.0` remains unpublished.
+
 ### Added
 
 - **Native PDFium text layer (`FPDFText_*`, source on `main`, not

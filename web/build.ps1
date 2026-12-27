@@ -11,7 +11,18 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path (Join-Path $PSScriptRoot "..")
-$wasmBindgen = Join-Path $env:USERPROFILE ".cargo\bin\wasm-bindgen.exe"
+$cargoHome = if ($env:CARGO_HOME) {
+    $env:CARGO_HOME
+} elseif ($env:USERPROFILE) {
+    Join-Path $env:USERPROFILE ".cargo"
+} else {
+    Join-Path $env:HOME ".cargo"
+}
+$bindgenExe = if ($env:OS -eq "Windows_NT") { "wasm-bindgen.exe" } else { "wasm-bindgen" }
+$wasmBindgen = Join-Path (Join-Path $cargoHome "bin") $bindgenExe
+if (-not (Test-Path $wasmBindgen)) {
+    throw "wasm-bindgen not found at $wasmBindgen; install it with: cargo install wasm-bindgen-cli --version 0.2.130"
+}
 
 Push-Location $root
 try {
