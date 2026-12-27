@@ -1022,6 +1022,7 @@ class PdfTools(context: Context) {
             input
         } else {
             val result = NativeRedaction.redact(
+                context = appContext,
                 input = input,
                 pageIndices = pageIndices.copyOf(count),
                 bounds = bounds.copyOf(count * 4),
@@ -1038,6 +1039,9 @@ class PdfTools(context: Context) {
                         throw BilanPdfException("Page index out of range")
                     NativeRedaction.ERROR_UNAVAILABLE -> throw BilanPdfException(
                         "PDFium native redaction is unavailable"
+                    )
+                    NativeRedaction.ERROR_OPEN -> throw BilanPdfException(
+                        "Surgical redaction could not open the document in PDFium"
                     )
                     NativeRedaction.ERROR_FAILED -> throw BilanPdfException(
                         "Surgical redaction could not modify the page content"

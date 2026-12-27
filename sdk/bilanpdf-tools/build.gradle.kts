@@ -15,6 +15,8 @@ android {
     defaultConfig {
         minSdk = 23
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["bilanpdfRequireNative"] =
+            providers.gradleProperty("bilanpdfRequireNative").getOrElse("false")
         consumerProguardFiles("consumer-rules.pro")
     }
 

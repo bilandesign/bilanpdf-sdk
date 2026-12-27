@@ -83,6 +83,24 @@ class PdfToolsTest {
             }.getText(document)
         }
 
+    /**
+     * When the instrumentation is run with `bilanpdfRequireNative=true` (CI and
+     * release verification), a missing Rust library fails the test instead of
+     * silently skipping it.
+     */
+    private fun requireNativeOrSkip() {
+        val required = InstrumentationRegistry.getArguments()
+            .getString("bilanpdfRequireNative") == "true"
+        if (required) {
+            assertTrue(
+                "Rust native library is required but unavailable",
+                NativeRedaction.isAvailable()
+            )
+        } else {
+            assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        }
+    }
+
     @Test
     fun mergeConcatenatesPages() = runBlocking {
         val destination = output("merged.pdf")
@@ -761,7 +779,7 @@ class PdfToolsTest {
 
     @Test
     fun surgicalRedactionRemovesOnlyIntersectingObjectsAndPaintsBlack() = runBlocking {
-        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        requireNativeOrSkip()
         val source = File(outputDir, "surgical-source.pdf")
         createPdfWithLines(source, "SECRET" to 700f, "KEEP" to 500f)
 
@@ -807,7 +825,7 @@ class PdfToolsTest {
 
     @Test
     fun surgicalRedactionKeepsOtherPagesAndSupportsPassword() = runBlocking {
-        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        requireNativeOrSkip()
         val source = File(outputDir, "surgical-multi-source.pdf")
         createSimplePdf(source, "SECRET", "SECOND PAGE")
         val protected = output("surgical-multi-protected.pdf")
@@ -829,7 +847,7 @@ class PdfToolsTest {
 
     @Test
     fun surgicalRedactionRejectsWrongPasswordAndBadPage() = runBlocking {
-        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        requireNativeOrSkip()
         val source = File(outputDir, "surgical-protected-source.pdf")
         createSimplePdf(source, "SECRET")
         val protected = output("surgical-protected.pdf")
@@ -863,7 +881,7 @@ class PdfToolsTest {
 
     @Test
     fun surgicalRedactionSupportsMultipleRegionsOnOnePage() = runBlocking {
-        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        requireNativeOrSkip()
         val source = File(outputDir, "surgical-regions-source.pdf")
         createPdfWithLayout(
             source,
@@ -918,7 +936,7 @@ class PdfToolsTest {
 
     @Test
     fun surgicalRedactionMapsCoordinatesOnRotatedPages() = runBlocking {
-        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        requireNativeOrSkip()
         val source = File(outputDir, "surgical-rotated-source.pdf")
         createPdfWithLayout(
             source,
@@ -969,7 +987,7 @@ class PdfToolsTest {
 
     @Test
     fun surgicalRedactionRespectsTheCropBox() = runBlocking {
-        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        requireNativeOrSkip()
         val source = File(outputDir, "surgical-crop-source.pdf")
         createPdfWithLayout(
             source,
@@ -1000,7 +1018,7 @@ class PdfToolsTest {
 
     @Test
     fun surgicalRedactionRemovesIntersectingAnnotationsAndKeepsOthers() = runBlocking {
-        assumeTrue("Rust native library not built", NativeRedaction.isAvailable())
+        requireNativeOrSkip()
         val source = File(outputDir, "surgical-annotations-source.pdf")
         createPdfWithLayout(
             source,

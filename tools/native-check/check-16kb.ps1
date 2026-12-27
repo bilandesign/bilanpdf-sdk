@@ -2,6 +2,7 @@
 # الاستخدام:
 #   .\check-16kb.ps1 -Apk app-debug.apk
 #   .\check-16kb.ps1 -Aar pdfium-android.aar
+#   .\check-16kb.ps1 -Aar bilanpdf-native-debug.aar -RequireLib jni/arm64-v8a/libbilanpdf_text.so,jni/x86_64/libbilanpdf_text.so
 #   .\check-16kb.ps1 -So libpdfium.so
 #
 # المتطلبات:
@@ -14,6 +15,10 @@ param(
     [string]$Apk,
     [string]$Aar,
     [string]$So,
+    # Relative paths inside the AAR that must exist (and then be alignment
+    # checked). Used by CI to fail when the native library is missing instead of
+    # silently treating an empty AAR as a warning.
+    [string[]]$RequireLib = @(),
     [string]$WorkDir = (Join-Path ([System.IO.Path]::GetTempPath()) "bilanpdf-16kb-check")
 )
 
@@ -197,6 +202,18 @@ function Expand-AarAndCheck {
 
     [System.IO.Compression.ZipFile]::ExtractToDirectory($Path, $destination)
 
+    foreach ($relative in $RequireLib) {
+        $expected = Join-Path $destination (
+            $relative -replace '/', [System.IO.Path]::DirectorySeparatorChar
+        )
+        if (Test-Path -LiteralPath $expected -PathType Leaf) {
+            Write-Host "  required library present: $relative" -ForegroundColor Green
+        } else {
+            Write-Host "  required library missing: $relative" -ForegroundColor Red
+            $script:Failures++
+        }
+    }
+
     $libs = @(Get-ChildItem $destination -Recurse -Filter *.so)
     if ($libs.Count -eq 0) {
         Write-Warning "no .so files inside AAR"
@@ -215,6 +232,7 @@ if (-not $Apk -and -not $Aar -and -not $So) {
     Write-Host "Usage:"
     Write-Host "  .\check-16kb.ps1 -Apk app-debug.apk"
     Write-Host "  .\check-16kb.ps1 -Aar pdfium-android.aar"
+    Write-Host "  .\check-16kb.ps1 -Aar native.aar -RequireLib jni/arm64-v8a/libbilanpdf_text.so,jni/x86_64/libbilanpdf_text.so"
     Write-Host "  .\check-16kb.ps1 -So libpdfium.so"
     exit 2
 }

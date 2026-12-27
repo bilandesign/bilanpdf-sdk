@@ -112,16 +112,17 @@ pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeRedactio
 ) -> jbyteArray {
     set_last_error(ERR_PANIC);
 
-    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        collect_arguments(&mut env, &input, &page_indices, &bounds, &password)
+    // Catch panics across the whole boundary, including argument decoding,
+    // PDFium work and result handling. Unwinding across FFI is undefined
+    // behaviour, so every path must return a code instead.
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<Vec<u8>, i32> {
+        let args = collect_arguments(&mut env, &input, &page_indices, &bounds, &password)?;
+        let password = args.password.as_deref();
+        redact_pdf(&args.input, &args.regions, password)
     }));
 
     let result = match outcome {
-        Ok(Ok(args)) => {
-            let password = args.password.as_deref();
-            redact_pdf(&args.input, &args.regions, password)
-        }
-        Ok(Err(code)) => Err(code),
+        Ok(result) => result,
         Err(_) => Err(ERR_PANIC),
     };
 
@@ -222,6 +223,7 @@ mod platform {
     use std::collections::BTreeMap;
     use std::ffi::{c_char, c_double, c_int, c_ulong, c_void, CString};
     use std::mem::transmute;
+    use std::sync::OnceLock;
 
     const RTLD_NOW: c_int = 2;
     const FPDF_NO_INCREMENTAL: c_ulong = 2;
@@ -271,7 +273,6 @@ mod platform {
         1
     }
 
-    type FnInitLibrary = unsafe extern "C" fn();
     type FnGetLastError = unsafe extern "C" fn() -> c_ulong;
     type FnLoadMemDocument =
         unsafe extern "C" fn(*const c_void, c_int, *const c_char) -> *mut c_void;
@@ -313,8 +314,10 @@ mod platform {
     type FnGetSecurityHandlerRevision = unsafe extern "C" fn(*mut c_void) -> c_int;
 
     struct Api {
+        // Keep the dlopen handle alive for the lifetime of the process. The
+        // handle is resolved once in `api()` and never closed while PDFium
+        // function pointers may still be called.
         _handle: *mut c_void,
-        init_library: FnInitLibrary,
         get_last_error: FnGetLastError,
         load_mem_document: FnLoadMemDocument,
         close_document: FnCloseDocument,
@@ -363,7 +366,6 @@ mod platform {
 
             Ok(Api {
                 _handle: handle,
-                init_library: symbol!("FPDF_InitLibrary", FnInitLibrary),
                 get_last_error: symbol!("FPDF_GetLastError", FnGetLastError),
                 load_mem_document: symbol!("FPDF_LoadMemDocument", FnLoadMemDocument),
                 close_document: symbol!("FPDF_CloseDocument", FnCloseDocument),
@@ -410,6 +412,21 @@ mod platform {
         }
     }
 
+    // The API table only holds function pointers resolved from a library that
+    // stays loaded for the process lifetime, so sharing it across threads is
+    // sound (calls themselves are serialized by the Java PdfiumCore lock).
+    unsafe impl Send for Api {}
+    unsafe impl Sync for Api {}
+
+    static API: OnceLock<Result<Api, i32>> = OnceLock::new();
+
+    fn api() -> Result<&'static Api, i32> {
+        match API.get_or_init(Api::load) {
+            Ok(api) => Ok(api),
+            Err(code) => Err(*code),
+        }
+    }
+
     pub(super) fn redact_pdf(
         input: &[u8],
         regions: &[PageRegion],
@@ -419,8 +436,12 @@ mod platform {
             return Err(ERR_INVALID_ARGS);
         }
 
-        let api = Api::load()?;
-        unsafe { (api.init_library)() };
+        // `pdfium-android` owns FPDF_InitLibrary/FPDF_DestroyLibrary through
+        // its own per-document reference count. The Kotlin bridge keeps a
+        // PdfiumCore document open (and holds PdfiumCore.lock) for the whole
+        // call, so PDFium is initialized here without calling the global
+        // init/destroy functions directly.
+        let api = api()?;
 
         let password_c = match password {
             Some(value) => Some(CString::new(value).map_err(|_| ERR_INVALID_ARGS)?),
@@ -442,7 +463,7 @@ mod platform {
             return Err(api.last_error());
         }
 
-        let result = redact_document(&api, document, regions);
+        let result = redact_document(api, document, regions);
         unsafe { (api.close_document)(document) };
         result
     }

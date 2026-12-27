@@ -6,6 +6,24 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Native PDFium lifecycle and FFI safety (source on `main`, not published):**
+  the Rust core no longer calls `FPDF_InitLibrary` directly. A redaction call
+  keeps a `PdfiumCore` document open under the shared `PdfiumCore.lock`
+  monitor (kept by the consumer ProGuard rule) so `pdfium-android` owns the
+  reference-counted PDFium init/destroy lifecycle. A missing shared lock or
+  context now fails closed instead of using an unshared lock. The Rust core
+  caches its `dlopen` handle once, and the whole JNI redaction boundary is
+  wrapped in `catch_unwind`. `NativeRedaction.redact` gained a `Context`
+  overload (the context-less overload is deprecated); the `PdfTools.redact`
+  API is unchanged.
+- **Mandatory native CI verification (source on `main`, not published):**
+  CI installs Rust, `cargo-ndk` and NDK 28.2, builds `arm64-v8a` and
+  `x86_64` with `-PbilanpdfRequireNative=true`, runs the native device tests
+  without skipping them, and runs 16 KB checks on the Rust AAR (requiring both
+  `.so` files) and on the `pdfium-android` AAR.
+
 ### Documentation
 
 - Clarified redaction security scope truthfully for both modes: `SECURE`
@@ -56,7 +74,7 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   is tracked by `tools/upstream/check-pdfium-upstream.ps1` (pinned vs
   latest `pdfium-android`, bundled libpng/zlib banners); PDFium native
   defects, missing-font rendering and bundled-library CVEs remain
-  upstream and are not claimed fixed. Totals: 112 JVM, 157 device,
+  upstream and are not claimed fixed. Totals: 112 JVM, 162 device,
   15 Rust tests.
 
 ## [0.2.0] - 2026-12-25

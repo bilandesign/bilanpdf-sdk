@@ -30,12 +30,28 @@ class NativeTextParityTest {
         "اااااا"
     )
 
+    /**
+     * When the instrumentation is run with `bilanpdfRequireNative=true` (CI and
+     * release verification), a missing Rust library fails the test instead of
+     * silently skipping it.
+     */
+    private fun requireNativeOrSkip() {
+        val required = InstrumentationRegistry.getArguments()
+            .getString("bilanpdfRequireNative") == "true"
+        if (required) {
+            assertEquals(
+                "Rust native library is required but unavailable",
+                true,
+                NativeText.isAvailable()
+            )
+        } else {
+            assumeTrue("Rust library not built", NativeText.isAvailable())
+        }
+    }
+
     @Test
     fun rustMatchesKotlinNormalization() {
-        assumeTrue(
-            "Rust library not built",
-            NativeText.isAvailable()
-        )
+        requireNativeOrSkip()
         for (input in corpus) {
             assertEquals(
                 "input='$input'",
@@ -47,10 +63,7 @@ class NativeTextParityTest {
 
     @Test
     fun normalizationIsConsistentUnderRepetition() {
-        assumeTrue(
-            "Rust library not built",
-            NativeText.isAvailable()
-        )
+        requireNativeOrSkip()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val text = "العَرَبِيَّة Hello 123"
         val rust = NativeText.normalizeOrNull(text)!!
@@ -67,10 +80,7 @@ class NativeTextParityTest {
      */
     @Test
     fun benchmarkKotlinAgainstRust() {
-        assumeTrue(
-            "Rust library not built",
-            NativeText.isAvailable()
-        )
+        requireNativeOrSkip()
         val text = "العَرَبِيَّة Hello 123 ".repeat(20)
         val iterations = 5_000
 

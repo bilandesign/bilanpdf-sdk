@@ -104,19 +104,15 @@ pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeText_nor
     _class: JClass,
     input: JString,
 ) -> jstring {
-    let value: String = match env.get_string(&input) {
-        Ok(text) => text.into(),
-        Err(_) => return std::ptr::null_mut(),
-    };
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Option<jstring> {
+        let value: String = env.get_string(&input).ok()?.into();
+        let normalized = normalize(&value);
+        env.new_string(normalized).ok().map(|text| text.into_raw())
+    }));
 
-    let normalized = match std::panic::catch_unwind(|| normalize(&value)) {
-        Ok(text) => text,
-        Err(_) => return std::ptr::null_mut(),
-    };
-
-    match env.new_string(normalized) {
-        Ok(text) => text.into_raw(),
-        Err(_) => std::ptr::null_mut(),
+    match outcome {
+        Ok(Some(raw)) => raw,
+        _ => std::ptr::null_mut(),
     }
 }
 

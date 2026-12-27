@@ -1,6 +1,6 @@
 # Support matrix: what is tested and what is not
 
-**Last updated:** 26 December 2026
+**Last updated:** 27 December 2026
 **Version:** 0.2.0 (published) + unreleased compatibility expansion on `main`
 
 Legend:
@@ -32,12 +32,21 @@ Counts are test methods, not assertions.
 | `bilanpdf-compose` | — | 13 | ✅ viewer, lifecycle ViewModel/Host, tools/forms/redaction, search/library/reading/backup, OCR, signing, export |
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
-| `bilanpdf-native` (Rust) | 15 (Rust) | 3 | ✅ parity + ~11x benchmark |
+| `bilanpdf-native` (Rust) | 15 (Rust) | 8 | ✅ normalization parity + benchmark, redaction lifecycle after PdfiumCore refcount reaches zero, shared `PdfiumCore.lock` (fail-closed), concurrent redaction/open-close, malformed input and encrypted-password error codes |
 | `bilanpdf-compat-androidpdfviewer` | — | 11 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; layout/RTL/snap/fling/quality/mid-zoom/onDraw options now applied in the viewer, with documented approximations for horizontal zoom, bounded horizontal fling, cross-axis pan and `getCurrentXOffset`/`getCurrentYOffset`; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
 
-**Totals (SDK):** 112 JVM tests, 157 device tests, 15 Rust tests. All passing.
-The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64) and
-on the Android test APK that packages it.
+**Totals (SDK):** 112 JVM tests, 162 device tests, 15 Rust tests. All passing.
+The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64), on the
+`bilanpdf-native` AAR that packages it, on the `pdfium-android` AAR, and on the
+Android test APK.
+
+CI builds the Rust/PDFium native library mandatorily (`-PbilanpdfRequireNative=true`)
+for `arm64-v8a` and `x86_64`, runs the native device tests without skipping them,
+and runs the 16 KB checks on the Rust and `pdfium-android` AARs. PDFium's global
+init/destroy lifecycle is owned by `pdfium-android` (kept alive by a `PdfiumCore`
+document during redaction); Rust calls neither `FPDF_InitLibrary` nor
+`FPDF_DestroyLibrary`. Redaction fails closed if the shared `PdfiumCore.lock`
+cannot be resolved.
 
 ## Other platforms
 
