@@ -4,6 +4,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import android.graphics.Bitmap
 import com.bilandesgin.bilanpdf.BilanPDF
+import com.bilandesgin.bilanpdf.BilanPdfException
+import com.bilandesgin.bilanpdf.CorruptPdfException
 import com.bilandesgin.bilanpdf.DocumentClosedException
 import com.bilandesgin.bilanpdf.engine.BitmapRenderResult
 import com.bilandesgin.bilanpdf.engine.RenderOptions
@@ -172,6 +174,85 @@ class PdfiumEngineTest {
 
         val growth = android.os.Debug.getNativeHeapAllocatedSize() - before
         assertTrue("native heap grew by $growth bytes", growth < 64L * 1024 * 1024)
+    }
+
+    @Test
+    fun corruptBytesAreRejectedBeforeTheEngine() {
+        val engine = PdfiumEngine(context)
+        assertThrows(CorruptPdfException::class.java) {
+            BilanPDF.open(engine, DocumentSource.Bytes("definitely not a pdf".toByteArray()))
+        }
+        assertThrows(CorruptPdfException::class.java) {
+            BilanPDF.open(engine, DocumentSource.Bytes(ByteArray(0)))
+        }
+    }
+
+    @Test
+    fun corruptFileIsRejectedBeforeTheEngine() {
+        val engine = PdfiumEngine(context)
+        val file = File(context.filesDir, "corrupt-local.pdf")
+        file.writeBytes("definitely not a pdf".toByteArray())
+        assertThrows(CorruptPdfException::class.java) {
+            BilanPDF.open(engine, DocumentSource.LocalFile(file))
+        }
+    }
+
+    @Test
+    fun remoteUrlDownloadsAndOpensLocalFixture() {
+        val engine = PdfiumEngine(context)
+        val bytes = sampleBytes()
+        java.net.ServerSocket(0).use { server ->
+            val thread = Thread {
+                try {
+                    server.accept().use { socket ->
+                        // Drain the request headers, then reply with the fixture.
+                        val input = socket.getInputStream()
+                        val buffer = ByteArray(4096)
+                        var request = ""
+                        while (!request.contains("\r\n\r\n")) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            request += String(buffer, 0, read, Charsets.ISO_8859_1)
+                        }
+                        val output = socket.getOutputStream()
+                        val headers = "HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n" +
+                            "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                        output.write(headers.toByteArray(Charsets.ISO_8859_1))
+                        output.write(bytes)
+                        output.flush()
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            thread.start()
+            val url = "http://127.0.0.1:${server.localPort}/sample.pdf"
+            val document = BilanPDF.open(engine, DocumentSource.RemoteUrl(url))
+            try {
+                thread.join(10_000)
+                assertEquals(3, document.pageCount)
+            } finally {
+                document.close()
+            }
+        }
+    }
+
+    @Test
+    fun remoteUrlRejectsNonHttpAndHttpErrors() {
+        val engine = PdfiumEngine(context)
+        assertThrows(IllegalArgumentException::class.java) {
+            DocumentSource.RemoteUrl("file:///data/sample.pdf")
+        }
+        // Nothing listens on this port: a connect failure, clearly reported.
+        assertThrows(BilanPdfException::class.java) {
+            BilanPDF.open(
+                engine,
+                DocumentSource.RemoteUrl(
+                    "http://127.0.0.1:1/sample.pdf",
+                    connectTimeoutMs = 2_000,
+                    readTimeoutMs = 2_000
+                )
+            )
+        }
     }
 
     @Test

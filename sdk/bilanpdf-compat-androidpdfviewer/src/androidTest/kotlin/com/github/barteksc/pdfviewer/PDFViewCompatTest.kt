@@ -1158,4 +1158,39 @@ class PDFViewCompatTest {
             assertTrue(view.isRecycled())
         }
     }
+
+    @Test
+    fun urlSourceReportsDownloadErrors() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val failed = CountDownLatch(1)
+        val loaded = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            view.fromUrl("http://127.0.0.1:1/sample.pdf")
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        failed.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        loaded.countDown()
+                    }
+                })
+                .load()
+        }
+        assertTrue("url error timed out: ${error.get()}", failed.await(20, TimeUnit.SECONDS))
+        assertTrue("a failed download must not deliver pages", loaded.count == 1L)
+        val failure = error.get()
+        assertTrue(
+            "expected a download BilanPdfException, got $failure",
+            failure is com.bilandesgin.bilanpdf.BilanPdfException &&
+                (failure.message ?: "").contains("download")
+        )
+        instrumentation.runOnMainSync { view.recycle() }
+    }
 }

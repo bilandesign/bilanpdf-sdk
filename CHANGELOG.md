@@ -36,7 +36,20 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   reimplemented. Verified by 10 instrumented tests in `PDFViewCompatTest`
   and 15 device + 32 JVM tests in `bilanpdf-viewer`, including custom-source
   bridging, encrypted-password handling, link zoom/scroll coordinates and
-  the legacy layout options. Totals: 105 JVM, 152 device, 15 Rust tests.
+  the legacy layout options.
+- **Upstream-surface hardening (source on `main`, not published):** a
+  structural PDF pre-flight (`PdfStructureValidator` in `bilanpdf-core`)
+  now rejects empty/non-PDF input with `CorruptPdfException` before
+  PDFium parses it (missing `%%EOF` stays a non-blocking warning), and
+  every engine open path is guarded. New additive
+  `DocumentSource.RemoteUrl` (and compat `PDFView.fromUrl` /
+  legacy `UrlSource`) downloads with timeouts, redirect following, a
+  size limit and optional caller-managed cache file. Upstream exposure
+  is tracked by `tools/upstream/check-pdfium-upstream.ps1` (pinned vs
+  latest `pdfium-android`, bundled libpng/zlib banners); PDFium native
+  defects, missing-font rendering and bundled-library CVEs remain
+  upstream and are not claimed fixed. Totals: 112 JVM, 157 device,
+  15 Rust tests.
 
 ## [0.2.0] - 2026-12-25
 

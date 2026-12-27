@@ -357,6 +357,15 @@ class PDFView @JvmOverloads constructor(
         Configurator(this) { BilanSource.Bytes(stream.use { it.readBytes() }) }
 
     /**
+     * Additive (non-legacy) entry point: downloads the PDF from [url]
+     * on a worker thread (timeouts and a size limit apply; see
+     * [BilanSource.RemoteUrl]) and opens it. Legacy AndroidPdfViewer
+     * offered no URL loading.
+     */
+    fun fromUrl(url: String): Configurator =
+        Configurator(this) { BilanSource.RemoteUrl(url) }
+
+    /**
      * Accepts both the built-in legacy sources ([com.github.barteksc.pdfviewer.source.AssetSource],
      * `FileSource`, `UriSource`, `ByteArraySource`, `InputStreamSource`) and custom
      * implementations. Built-ins map directly to BilanPDF sources; custom sources

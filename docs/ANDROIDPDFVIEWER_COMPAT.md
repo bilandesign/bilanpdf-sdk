@@ -89,7 +89,9 @@ must update their build configuration before adding this module.
 - Sources: `fromAsset(String)`, `fromFile(File)`, `fromUri(Uri)`,
   `fromBytes(byte[])`, `fromStream(InputStream)` (reads the stream once on a
   worker thread and closes it), and `fromSource(DocumentSource)` (built-in and
-  custom sources; see below).
+  custom sources; see below). Additive, non-legacy: `fromUrl(String)`
+  downloads an http(s) PDF on a worker thread (timeouts/size limit; see
+  `DocumentSource.RemoteUrl` in bilanpdf-core).
 - Lifecycle: `recycle()`, `isRecycled()`, `loadPages()`; `recycle()` is
   idempotent and reusable, and a later `load()` opens a fresh document and
   view. `onDetachedFromWindow()` recycles the view.
@@ -177,7 +179,7 @@ Helper types:
 - `model.LinkTapEvent`; `PdfDocument.Meta`, `PdfDocument.Bookmark`,
   `PdfDocument.Link` and `SizeF` from the provided `pdfium-android`.
 - `source.DocumentSource` plus built-in `AssetSource`, `FileSource`,
-  `UriSource`, `ByteArraySource` and `InputStreamSource`. The built-in sources
+  `UriSource`, `ByteArraySource`, `InputStreamSource` and additive `UrlSource`. The built-in sources
   map directly to BilanPDF when passed to `fromSource`. Custom
   `DocumentSource` implementations are also supported: `fromSource` calls
   `createDocument(Context, PdfiumCore, String)` and renders the returned
@@ -244,7 +246,16 @@ Helper types:
 - **Rendering and interaction are BilanPDF behavior.** PDFium remains a
   third-party dependency; document loading/rendering issues in PDFium or
   `pdfium-android` may require upstream changes, workarounds or a fork. The
-  module owns its compatibility code only.
+  module owns its compatibility code only. Two mitigations are built into
+  our layer: inputs that are not PDFs at all are rejected before PDFium
+  sees them (`CorruptPdfException`), and the pinned/upstream
+  `pdfium-android` version plus bundled libpng/zlib banners can be
+  audited with `tools/upstream/check-pdfium-upstream.ps1`. Neither fixes
+  native PDFium crashes, missing-font rendering, or upstream CVEs.
+- **URL loading is additive, not legacy.** AndroidPdfViewer never had a
+  URL API; `fromUrl`/`UrlSource` are BilanPDF additions (download to a
+  bounded temp/cache file on a worker thread). Apps that target strict
+  legacy parity should keep using file/URI/stream sources.
 
 For APIs outside this subset, either migrate the affected call sites to
 `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose), or report the missing

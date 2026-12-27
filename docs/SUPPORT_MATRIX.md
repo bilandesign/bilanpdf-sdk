@@ -19,8 +19,8 @@ Counts are test methods, not assertions.
 
 | Module | JVM tests | Device tests | Status |
 |---|---:|---:|---|
-| `bilanpdf-core` | 16 | — | ✅ |
-| `bilanpdf-engine-pdfium` | — | 5 | ✅ region rendering, 16 KB verified |
+| `bilanpdf-core` | 23 | — | ✅ PDF structure validator (7 tests), corruption guard types |
+| `bilanpdf-engine-pdfium` | — | 9 | ✅ region rendering, 16 KB verified, corrupt-input rejection before PDFium, HTTP(S) `RemoteUrl` download/open |
 | `bilanpdf-storage` | — | 34 | ✅ migrations 1→9, SAF, backup/restore |
 | `bilanpdf-duplicates` | — | 10 | ✅ byte-verified groups |
 | `bilanpdf-search` | 28 | 2 | ✅ BM25, Latin/Arabic normalization |
@@ -33,9 +33,9 @@ Counts are test methods, not assertions.
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
 | `bilanpdf-native` (Rust) | 15 (Rust) | 3 | ✅ parity + ~11x benchmark |
-| `bilanpdf-compat-androidpdfviewer` | — | 10 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; layout/RTL/snap/fling/quality/mid-zoom/onDraw options now applied in the viewer, with documented approximations for horizontal zoom, bounded horizontal fling, cross-axis pan and `getCurrentXOffset`/`getCurrentYOffset`; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
+| `bilanpdf-compat-androidpdfviewer` | — | 11 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; layout/RTL/snap/fling/quality/mid-zoom/onDraw options now applied in the viewer, with documented approximations for horizontal zoom, bounded horizontal fling, cross-axis pan and `getCurrentXOffset`/`getCurrentYOffset`; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
 
-**Totals (SDK):** 105 JVM tests, 152 device tests, 15 Rust tests. All passing.
+**Totals (SDK):** 112 JVM tests, 157 device tests, 15 Rust tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64) and
 on the Android test APK that packages it.
 

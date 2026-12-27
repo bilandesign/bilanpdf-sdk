@@ -31,6 +31,17 @@ class UnsupportedDocumentSourceException(
 ) : BilanPdfException(message)
 
 /**
+ * Thrown when the input is not a readable PDF at all (empty, truncated
+ * without a PDF header, or otherwise structurally invalid), detected
+ * before the native engine is invoked. This is deliberately distinct
+ * from engine failures in PDFium itself, which remain upstream.
+ */
+class CorruptPdfException @JvmOverloads constructor(
+    message: String = "The input is not a valid PDF document",
+    cause: Throwable? = null
+) : BilanPdfException(message, cause)
+
+/**
  * Thrown when a document is encrypted and the supplied password is missing or wrong.
  */
 class DocumentPasswordException @JvmOverloads constructor(
