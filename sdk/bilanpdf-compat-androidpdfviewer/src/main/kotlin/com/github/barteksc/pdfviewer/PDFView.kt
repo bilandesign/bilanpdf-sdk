@@ -827,8 +827,15 @@ class PDFView @JvmOverloads constructor(
             handle.setPageNum(1)
         }
 
-        loadListener?.loadComplete(inner.pageCount)
-        inner.goToPage(configurator.defaultPageNumber)
+        // Fire onLoadComplete only after all page sizes are known, so the
+        // listener sees the final largest-page layout rather than placeholder
+        // per-page geometry (matches AndroidPdfViewer's load order).
+        inner.awaitPageMetrics {
+            if (ownedDocument === opened && !isRecycledFlag) {
+                loadListener?.loadComplete(inner.pageCount)
+                inner.goToPage(configurator.defaultPageNumber)
+            }
+        }
     }
 
     private fun dispatchLegacyLinkTap(tap: PageLinkTap) {

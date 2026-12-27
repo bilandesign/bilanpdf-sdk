@@ -271,6 +271,15 @@ class BilanPdfPageView @JvmOverloads constructor(
     @Volatile
     private var metricsToken = 0
 
+    /**
+     * True once every displayed page's point size has been read (or the page
+     * metrics load was skipped because there are no pages). Main-thread only.
+     */
+    private var metricsLoaded = false
+
+    /** Main-thread callbacks waiting for the current page metrics pass. */
+    private val metricsWaiters = ArrayList<() -> Unit>()
+
     private var fitMode = PageFitMode.WIDTH
     private var displayMode = PageDisplayMode.VERTICAL
     private var doublePage = false
@@ -367,6 +376,8 @@ class BilanPdfPageView @JvmOverloads constructor(
         pendingFocus = null
         this.document = document
         metricsToken++
+        metricsLoaded = false
+        metricsWaiters.clear()
         pageMetrics.clear()
         pageAspects.clear()
         invalidateRenders()
@@ -376,6 +387,17 @@ class BilanPdfPageView @JvmOverloads constructor(
         if (document != null) {
             scrollToPosition(0)
         }
+    }
+
+    /**
+     * Library hook (not intended for app code): runs [callback] on the main
+     * thread once the current page metrics pass is complete. Used by
+     * `bilanpdf-compat-androidpdfviewer` so `onLoadComplete` does not fire
+     * before largest-page/fit-each-page geometry is available.
+     */
+    @JvmSynthetic
+    fun awaitPageMetrics(callback: () -> Unit) {
+        if (metricsLoaded) callback() else metricsWaiters.add(callback)
     }
 
     /**
@@ -392,6 +414,7 @@ class BilanPdfPageView @JvmOverloads constructor(
             else -> pages.filter { it in 0 until doc.pageCount }
         }
         metricsToken++
+        metricsLoaded = false
         pageMetrics.clear()
         pageAspects.clear()
         invalidateRenders()
@@ -407,9 +430,13 @@ class BilanPdfPageView @JvmOverloads constructor(
      * all page geometry before pages are laid out.
      */
     private fun startPageMetricsLoad() {
-        val doc = document ?: return
+        val doc = document
         val count = pageCount
-        if (count <= 0) return
+        if (doc == null || count <= 0) {
+            metricsLoaded = true
+            flushMetricsWaiters()
+            return
+        }
         val token = ++metricsToken
         val order = pageOrder?.toList()
         try {
@@ -433,18 +460,27 @@ class BilanPdfPageView @JvmOverloads constructor(
                         // A broken page keeps the per-page fallback size.
                     }
                 }
-                if (changed) {
-                    mainHandler.post {
-                        if (!released && token == metricsToken) {
+                mainHandler.post {
+                    if (!released && token == metricsToken) {
+                        metricsLoaded = true
+                        if (changed) {
                             // Rebind so pages previously laid out with
                             // placeholder sizes pick up the final geometry.
                             pageAdapter.notifyDataSetChanged()
                         }
+                        flushMetricsWaiters()
                     }
                 }
             }
         } catch (_: RejectedExecutionException) {
         }
+    }
+
+    private fun flushMetricsWaiters() {
+        if (metricsWaiters.isEmpty()) return
+        val waiters = metricsWaiters.toList()
+        metricsWaiters.clear()
+        waiters.forEach { it() }
     }
 
     /** Document page index displayed at [displayPosition]. */
@@ -1507,6 +1543,7 @@ class BilanPdfPageView @JvmOverloads constructor(
         annotations.clear()
         textRuns.clear()
         links.clear()
+        metricsWaiters.clear()
         selectionMode = SelectionMode.OFF
         markerHistory.clear()
         pendingFocus = null

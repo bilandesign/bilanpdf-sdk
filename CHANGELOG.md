@@ -60,6 +60,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   publish workflow also installs the native toolchain and requires it, and the
   instrumented CI job uploads test reports when a run fails. `0.3.0` remains
   unpublished.
+- **Deterministic AndroidPdfViewer initial load/draw geometry (source on
+  `main`, not published):** `BilanPdfPageView` now notifies library callers
+  once the page point-size pass completes, and compat `PDFView` fires
+  `onLoadComplete` only after that pass (then applies `defaultPage`). Previously
+  a first render/draw could race ahead with placeholder per-page geometry
+  (1080 px instead of the 1050 px largest-page width with `fitEachPage=false`),
+  which made `drawCallbacksAndContinuousPositionOffset` intermittent on CI.
+  Verified by all 11 `PDFViewCompatTest` device tests.
 
 ### Documentation
 
@@ -96,7 +104,7 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   under vertical scroll. Horizontal-mode zoom display, bounded horizontal
   page fling, horizontal page origin, and per-page cross-axis pan remain
   documented approximations; internal AndroidPdfViewer classes are not
-  reimplemented. Verified by 10 instrumented tests in `PDFViewCompatTest`
+  reimplemented. Verified by 11 instrumented tests in `PDFViewCompatTest`
   and 15 device + 32 JVM tests in `bilanpdf-viewer`, including custom-source
   bridging, encrypted-password handling, link zoom/scroll coordinates and
   the legacy layout options.
