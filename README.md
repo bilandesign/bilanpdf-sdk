@@ -316,7 +316,7 @@ The tools module provides two redaction operations for sensitive areas in a docu
 - **`RedactionMode.SECURE` (default):** re-renders affected pages at a specified `DPI`, replacing their content with an image after drawing the rectangles in black, so text and images under the redacted areas cannot be recovered, while other pages remain textual.
 - **`RedactionMode.SURGICAL`:** removes PDFium objects and annotations intersecting the rectangles and draws black rectangles over them, keeping the rest of the text and vector graphics. It requires the native Rust/PDFium library (`libbilanpdf_text.so`).
 
-Surgical mode does not scrub metadata, form field values, attachments or invisible content outside the areas, and has not yet been validated by an external auditor; therefore `SECURE` remains the default and safer mode.
+Neither mode currently scrubs document-level sensitive data (Info/XMP metadata, form field values/AcroForm, embedded attachments, outlines or structure tree), and surgical mode is experimental and has not been validated by an external auditor; `SECURE` remains the default and safer mode for page content, and hardening of document-level sanitization is tracked for the next release work.
 
 ---
 
@@ -939,7 +939,7 @@ Android is the primary platform where tests are most extensively documented.
 
 The iOS implementation needs build and runtime verification, while the Web path remains partial.
 
-Some long-term signature functions (LTV) and surgical redaction need additional external validation, and surgical redaction requires the native Rust library and does not scrub metadata, form values or attachments.
+Some long-term signature functions (LTV) and surgical redaction need additional external validation; surgical redaction is experimental, requires the native Rust library, and neither redaction mode currently scrubs document-level metadata, form values or attachments (tracked for hardening).
 
 DOCX conversion focuses on text and does not guarantee restoring the original visual layout of the document.
 

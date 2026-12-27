@@ -67,9 +67,10 @@ search + editing + signatures in one stack).
 - iOS is not verified, and Web is partial.
 - The LTV result has not been checked by an external validator
   (Adobe/veraPDF).
-- Surgical redaction is locally tested, but it has not been checked by an
-  external validator and does not scrub hidden metadata, form values or
-  attachments; `SECURE` redaction remains the default.
+- Surgical redaction is experimental: locally tested, but not checked by an
+  external validator. Neither redaction mode currently scrubs document-level
+  metadata, form values or embedded attachments (tracked for hardening);
+  `SECURE` redaction remains the default.
 - No commercial support or SLA.
 - Tests run on emulators, not on a real ARM64 device.
 - DOCX conversion is textual and approximate, not layout-faithful.

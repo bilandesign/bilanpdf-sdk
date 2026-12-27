@@ -60,9 +60,11 @@ on the Android test APK that packages it.
 - Long-term signature validation is complete at the DSS/VRI/revocation level,
   but the result has not been checked by an external validator (Adobe/veraPDF).
 - DOCX conversion preserves text, RTL and page breaks, not the original layout.
-- Surgical redaction has not been checked by an external validator and does not
-  scrub hidden metadata, form values or attachments; secure redaction remains the
-  default.
+- Neither redaction mode currently scrubs document-level sensitive data
+  (Info/XMP metadata, form values/AcroForm, embedded attachments, outlines or
+  structure tree); this applies to `SECURE` as well as `SURGICAL` and is tracked
+  for hardening. Surgical redaction is experimental, is not checked by an
+  external validator, and secure redaction remains the default.
 - iOS has no automated tests. Web has Node tests and a headless Chrome test
   in `web/test/` (run locally; not yet wired into the CI workflow), but no
   complete Web SDK or Web signatures.

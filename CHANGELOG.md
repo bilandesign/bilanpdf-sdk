@@ -6,6 +6,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ## [Unreleased]
 
+### Documentation
+
+- Clarified redaction security scope truthfully for both modes: `SECURE`
+  rasterizes affected pages and `SURGICAL` (experimental) removes intersecting
+  objects/annotations, but neither currently scrubs document-level sensitive
+  data (Info/XMP metadata, form values/AcroForm, embedded attachments, outlines
+  or structure tree). Hardening is tracked for the next release work.
+
 ### Added
 
 - **AndroidPdfViewer compatibility expansion (source on `main`, not in

@@ -313,7 +313,7 @@ Le module d'outils propose deux opérations de caviardage (Redaction) pour les z
 - **`RedactionMode.SECURE` (par défaut) :** redessine les pages concernées à un `DPI` défini et remplace leur contenu par une image après avoir tracé les rectangles en noir ; le texte et les images sous les zones caviardées ne peuvent plus être récupérés, tandis que les autres pages restent textuelles.
 - **`RedactionMode.SURGICAL` :** supprime les objets PDFium et les annotations qui croisent les rectangles et trace des rectangles noirs par-dessus, tout en conservant le reste du texte et des éléments vectoriels. Il nécessite la bibliothèque native Rust/PDFium (`libbilanpdf_text.so`).
 
-Le mode chirurgical ne supprime pas les métadonnées, les valeurs des champs de formulaire, les pièces jointes ni le contenu invisible situé hors des zones, et n'a pas encore été validé par un auditeur externe ; `SECURE` reste donc le mode par défaut et le plus sûr.
+Aucun des deux modes ne nettoie actuellement les données sensibles au niveau du document (métadonnées Info/XMP, valeurs des formulaires/AcroForm, pièces jointes intégrées, signets ou arbre de structure), et le mode chirurgical est expérimental et n'a pas été validé par un auditeur externe ; `SECURE` reste le mode par défaut et le plus sûr pour le contenu des pages, et le durcissement de l'assainissement au niveau du document est suivi pour les prochains travaux.
 
 ---
 
@@ -936,7 +936,7 @@ Android est la plateforme principale où les tests sont documentés le plus larg
 
 L'implémentation iOS nécessite une vérification par compilation et exécution, tandis que le chemin Web reste partiel.
 
-Certaines fonctions de signature à long terme (LTV) et le caviardage chirurgical nécessitent une validation externe supplémentaire ; le caviardage chirurgical requiert la bibliothèque native Rust et ne supprime ni les métadonnées, ni les valeurs des formulaires, ni les pièces jointes.
+Certaines fonctions de signature à long terme (LTV) et le caviardage chirurgical nécessitent une validation externe supplémentaire ; le caviardage chirurgical est expérimental, requiert la bibliothèque native Rust, et aucun des deux modes de caviardage ne nettoie actuellement les métadonnées au niveau du document, les valeurs des formulaires ou les pièces jointes (durcissement suivi).
 
 La conversion DOCX se concentre sur le texte et ne garantit pas la restauration de la mise en page visuelle d'origine du document.
 
