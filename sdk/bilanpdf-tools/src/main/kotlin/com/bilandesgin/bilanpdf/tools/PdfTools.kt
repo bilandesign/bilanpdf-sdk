@@ -21,13 +21,19 @@ import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDDocumentNameDictionary
+import com.tom_roush.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification
+import com.tom_roush.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
+import com.tom_roush.pdfbox.pdmodel.font.PDFont
+import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
@@ -290,7 +296,10 @@ class PdfTools(context: Context) {
     /**
      * Draws rotated gray [text] over every page.
      *
-     * Uses the standard Helvetica font, so the text must be Latin/digits.
+     * Latin-1 text uses the standard Helvetica font. Other scripts (Arabic in
+     * particular) embed the bundled Amiri TrueType font as a subset, shape the
+     * Arabic letters into presentation forms and place them in visual order.
+     * Characters the embedded font does not contain are rejected.
      */
     suspend fun addWatermark(
         source: Uri,
@@ -299,12 +308,12 @@ class PdfTools(context: Context) {
         fontSize: Float = 48f
     ) = operation {
         require(text.isNotBlank()) { "text must not be blank" }
-        require(text.all { it.code <= 0xFF }) {
-            "Watermark text must fit the built-in Helvetica font (Latin-1); Arabic needs an embedded TTF"
-        }
         require(fontSize > 0f) { "fontSize must be positive" }
 
+        val builtIn = text.all { it.code <= 0xFF }
         load(source).use { document ->
+            val embeddedFont = if (builtIn) null else loadWatermarkFont(document)
+            val rendered = if (embeddedFont == null) text else ArabicWatermark.visual(text)
             for (index in 0 until document.numberOfPages) {
                 val page = document.pages[index]
                 val box = page.cropBox ?: page.mediaBox
@@ -315,7 +324,8 @@ class PdfTools(context: Context) {
                     stream.saveGraphicsState()
                     stream.setNonStrokingColor(0.72f, 0.72f, 0.72f)
                     stream.beginText()
-                    stream.setFont(PDType1Font.HELVETICA_BOLD, fontSize)
+                    val font: PDFont = embeddedFont ?: PDType1Font.HELVETICA_BOLD
+                    stream.setFont(font, fontSize)
                     stream.setTextMatrix(
                         Matrix.getRotateInstance(
                             Math.toRadians(45.0),
@@ -323,12 +333,94 @@ class PdfTools(context: Context) {
                             box.height / 3f
                         )
                     )
-                    stream.showText(text)
+                    stream.showText(rendered)
                     stream.endText()
                     stream.restoreGraphicsState()
                 }
             }
             write(document, destination)
+        }
+    }
+
+    /**
+     * Lists the files embedded as PDF attachments (the `/Names /EmbeddedFiles`
+     * name tree).
+     */
+    suspend fun listAttachments(
+        source: Uri,
+        password: String? = null
+    ): List<PdfAttachment> = operation {
+        load(source, password).use { document ->
+            attachmentEntries(document).map { (name, spec) ->
+                val embedded = spec.embeddedFile
+                PdfAttachment(
+                    name = name,
+                    sizeBytes = embedded?.size ?: 0,
+                    description = spec.fileDescription,
+                    mimeType = embedded?.subtype
+                )
+            }.sortedBy { it.name }
+        }
+    }
+
+    /**
+     * Copies [source] to [destination] with [attachments] embedded in the
+     * document-level name tree. Names must be unique and non-blank.
+     */
+    suspend fun addAttachments(
+        source: Uri,
+        destination: Uri,
+        attachments: List<PdfAttachmentInput>,
+        password: String? = null
+    ) = operation {
+        require(attachments.isNotEmpty()) { "attachments must not be empty" }
+        require(attachments.all { it.name.isNotBlank() }) { "attachment names must not be blank" }
+        require(attachments.map { it.name }.distinct().size == attachments.size) {
+            "attachment names must be unique"
+        }
+
+        load(source, password).use { document ->
+            val catalog = document.documentCatalog
+            val nameDictionary = catalog.names
+                ?: PDDocumentNameDictionary(catalog).also { catalog.names = it }
+            val nameTree = nameDictionary.embeddedFiles
+                ?: PDEmbeddedFilesNameTreeNode().also { nameDictionary.embeddedFiles = it }
+            val entries = LinkedHashMap(nameTree.names ?: emptyMap())
+            for (input in attachments) {
+                val bytes = contentResolver.openInputStream(input.content)?.use { it.readBytes() }
+                    ?: throw BilanPdfException("Cannot open attachment ${input.content}")
+                val embedded = ByteArrayInputStream(bytes).use { PDEmbeddedFile(document, it) }
+                embedded.subtype = contentResolver.getType(input.content) ?: "application/octet-stream"
+                embedded.size = bytes.size
+                val spec = PDComplexFileSpecification()
+                spec.file = input.name
+                spec.fileUnicode = input.name
+                spec.setEmbeddedFile(embedded)
+                spec.setEmbeddedFileUnicode(embedded)
+                if (input.description != null) spec.fileDescription = input.description
+                entries[input.name] = spec
+            }
+            nameTree.names = entries
+            write(document, destination)
+        }
+    }
+
+    /** Writes one embedded attachment's bytes to [destination]. */
+    suspend fun extractAttachment(
+        source: Uri,
+        name: String,
+        destination: Uri,
+        password: String? = null
+    ) = operation {
+        require(name.isNotBlank()) { "attachment name must not be blank" }
+        load(source, password).use { document ->
+            val spec = attachmentEntries(document)[name]
+                ?: throw BilanPdfException("Attachment not found: $name")
+            val embedded = spec.embeddedFile
+                ?: throw BilanPdfException("Attachment has no embedded data: $name")
+            val output = contentResolver.openOutputStream(destination, "w")
+                ?: throw BilanPdfException("Cannot open output $destination")
+            embedded.createInputStream().use { input -> output.use { input.copyTo(it) } }
         }
     }
 
@@ -1430,6 +1522,30 @@ class PdfTools(context: Context) {
         } ?: throw BilanPdfException("Cannot decode image: $uri")
     }
 
+    private fun attachmentEntries(
+        document: PDDocument
+    ): Map<String, PDComplexFileSpecification> {
+        val names = document.documentCatalog.names ?: return emptyMap()
+        val embeddedFiles = names.embeddedFiles ?: return emptyMap()
+        return embeddedFiles.names ?: emptyMap()
+    }
+
+    private fun loadWatermarkFont(document: PDDocument): PDType0Font {
+        val stream = try {
+            appContext.assets.open(WATERMARK_FONT_ASSET)
+        } catch (e: Exception) {
+            throw BilanPdfException(
+                "Bundled watermark font $WATERMARK_FONT_ASSET is missing from the app assets",
+                e
+            )
+        }
+        return try {
+            stream.use { PDType0Font.load(document, it, true) }
+        } catch (e: Exception) {
+            throw BilanPdfException("Cannot load the embedded watermark font", e)
+        }
+    }
+
     private fun load(uri: Uri, password: String? = null): PDDocument {
         val input = contentResolver.openInputStream(uri)
             ?: throw BilanPdfException("Cannot open $uri")
@@ -1459,5 +1575,6 @@ class PdfTools(context: Context) {
         const val MAX_MAIN_MEMORY = 32L * 1024 * 1024
         const val MAX_IMAGE_DIMENSION = 2048
         const val JPEG_QUALITY = 90
+        const val WATERMARK_FONT_ASSET = "fonts/Amiri-Regular.ttf"
     }
 }

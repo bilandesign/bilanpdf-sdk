@@ -22,6 +22,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
@@ -188,6 +189,62 @@ class PdfToolsTest {
                     text.contains("BILANPDF") || text.contains("42494C414E504446")
                 )
             }
+        }
+    }
+
+    @Test
+    fun arabicWatermarkEmbedsFontAndKeepsText() = runBlocking {
+        val destination = output("arabic-watermarked.pdf")
+        val text = "علامة مائية"
+        tools.addWatermark(Uri.fromFile(source), destination, text)
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val page = document.pages[0]
+            val fonts = page.resources.fontNames.map { page.resources.getFont(it) }
+            assertTrue(
+                "expected an embedded Type0 Arabic font, got $fonts",
+                fonts.any { it is PDType0Font && it.isEmbedded }
+            )
+            val extracted = PDFTextStripper().getText(document)
+            val normalized = java.text.Normalizer.normalize(extracted, java.text.Normalizer.Form.NFKC)
+            val extractedLetters = normalized.filter { !it.isWhitespace() }.toSet()
+            val expectedLetters = text.filter { !it.isWhitespace() }.toSet()
+            assertTrue(
+                "Arabic watermark missing from extracted text: $normalized",
+                extractedLetters.containsAll(expectedLetters)
+            )
+        }
+    }
+
+    @Test
+    fun addsListsAndExtractsAttachments() = runBlocking {
+        val payload = File(outputDir, "notes.txt").apply { writeText("attachment payload") }
+        val destination = output("with-attachments.pdf")
+        tools.addAttachments(
+            Uri.fromFile(source),
+            destination,
+            listOf(
+                PdfAttachmentInput("notes.txt", Uri.fromFile(payload), "Reading notes"),
+                PdfAttachmentInput("second.bin", Uri.fromFile(payload))
+            )
+        )
+
+        val listed = tools.listAttachments(destination)
+        assertEquals(listOf("notes.txt", "second.bin"), listed.map { it.name })
+        val notes = listed.first { it.name == "notes.txt" }
+        assertEquals("Reading notes", notes.description)
+        assertEquals(payload.length().toInt(), notes.sizeBytes)
+
+        val extracted = File(outputDir, "extracted.txt")
+        tools.extractAttachment(destination, "notes.txt", Uri.fromFile(extracted))
+        assertEquals("attachment payload", extracted.readText())
+
+        val missing = File(outputDir, "missing.txt")
+        try {
+            tools.extractAttachment(destination, "missing.txt", Uri.fromFile(missing))
+            fail("expected missing attachment to fail")
+        } catch (e: BilanPdfException) {
+            assertTrue(e.message.orEmpty().contains("not found"))
         }
     }
 

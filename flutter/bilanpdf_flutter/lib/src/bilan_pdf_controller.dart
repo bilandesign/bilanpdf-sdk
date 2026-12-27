@@ -397,6 +397,40 @@ class BilanPdfController {
         'fontSize': fontSize,
       });
 
+  /// Lists embedded file attachments; each item contains name, size and metadata.
+  Future<List<Map<String, dynamic>>> listAttachments({String? password}) async {
+    final value = await _invoke<List<Object?>>('listAttachments', {
+      'viewId': viewId,
+      'password': password,
+    });
+    return (value ?? const <Object?>[]).map((item) {
+      final map = Map<String, dynamic>.from(item as Map);
+      return map;
+    }).toList(growable: false);
+  }
+
+  /// Adds one or more attachment files and returns the new document path.
+  Future<String?> addAttachments(
+    List<Map<String, dynamic>> attachments,
+    {String? password}
+  ) => _invoke<String>('addAttachments', {
+    'viewId': viewId,
+    'attachments': attachments,
+    'password': password,
+  });
+
+  /// Extracts an embedded attachment by name and returns the destination path.
+  Future<String?> extractAttachment(
+    String name,
+    String destination,
+    {String? password}
+  ) => _invoke<String>('extractAttachment', {
+    'viewId': viewId,
+    'name': name,
+    'destination': destination,
+    'password': password,
+  });
+
   /// Writes a password-protected copy and returns its path.
   Future<String?> protectWithPassword(String password) =>
       _invoke<String>('protectWithPassword', {

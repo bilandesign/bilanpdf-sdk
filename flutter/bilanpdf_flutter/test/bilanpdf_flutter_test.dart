@@ -39,6 +39,19 @@ void main() {
         case 'protectWithPassword':
         case 'removePassword':
           return '/tmp/tool2.pdf';
+        case 'listAttachments':
+          return [
+            {
+              'name': 'notes.txt',
+              'sizeBytes': 18,
+              'description': 'Reading notes',
+              'mimeType': 'text/plain',
+            },
+          ];
+        case 'addAttachments':
+          return '/tmp/with-attachments.pdf';
+        case 'extractAttachment':
+          return '/tmp/notes.txt';
         case 'mergeWith':
         case 'insertPagesFrom':
         case 'imagesToPdf':
@@ -498,6 +511,46 @@ void main() {
     expect((calls[2].arguments as Map<dynamic, dynamic>)['startAt'], 3);
     expect((calls[3].arguments as Map<dynamic, dynamic>)['text'], 'Bilan');
     expect((calls[4].arguments as Map<dynamic, dynamic>)['password'], 'secret');
+  });
+
+  test('attachment operations reach the channel', () async {
+    final controller = BilanPdfController();
+
+    final listed = await controller.listAttachments(password: 'secret');
+    expect(listed.single['name'], 'notes.txt');
+
+    expect(
+      await controller.addAttachments([
+        {
+          'name': 'notes.txt',
+          'content': '/tmp/notes.txt',
+          'description': 'Reading notes',
+        },
+      ], password: 'secret'),
+      '/tmp/with-attachments.pdf',
+    );
+
+    expect(
+      await controller.extractAttachment(
+        'notes.txt',
+        '/tmp/extracted.txt',
+        password: 'secret',
+      ),
+      '/tmp/notes.txt',
+    );
+
+    expect(calls.map((call) => call.method), [
+      'listAttachments',
+      'addAttachments',
+      'extractAttachment',
+    ]);
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['attachments'], [
+      {
+        'name': 'notes.txt',
+        'content': '/tmp/notes.txt',
+        'description': 'Reading notes',
+      },
+    ]);
   });
 
   test('library management calls reach the channel', () async {

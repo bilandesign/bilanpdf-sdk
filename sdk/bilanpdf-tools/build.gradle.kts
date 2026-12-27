@@ -24,6 +24,21 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // Reuse the Arabic font already bundled with the OCR module for watermarks
+    // by copying just that file into generated assets (no repo duplicate).
+    sourceSets["main"].assets.srcDir(
+        layout.buildDirectory.dir("generated/watermarkAssets").get().asFile
+    )
+}
+
+val copyWatermarkFont = tasks.register<Copy>("copyWatermarkFont") {
+    from(rootProject.file("sdk/bilanpdf-ocr/src/main/assets/fonts/Amiri-Regular.ttf"))
+    into(layout.buildDirectory.dir("generated/watermarkAssets/fonts"))
+}
+
+tasks.named("preBuild") {
+    dependsOn(copyWatermarkFont)
 }
 
 kotlin {
@@ -42,6 +57,7 @@ dependencies {
     implementation(libs.pdfbox.android)
     implementation(libs.kotlinx.coroutines.android)
 
+    testImplementation(libs.junit)
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)

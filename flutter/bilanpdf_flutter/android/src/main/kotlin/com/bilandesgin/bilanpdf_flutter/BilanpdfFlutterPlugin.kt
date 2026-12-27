@@ -239,6 +239,18 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 call.argument<List<String>>("images") ?: emptyList(),
                 result
             )
+            "listAttachments" -> view.listAttachments(
+                call.argument("password"), result
+            )
+            "addAttachments" -> view.addAttachments(
+                call.argument<List<Map<String, Any?>>>("attachments") ?: emptyList(),
+                call.argument("password"), result
+            )
+            "extractAttachment" -> view.extractAttachment(
+                call.argument("name") ?: "",
+                call.argument("destination") ?: "",
+                call.argument("password"), result
+            )
             "extractImages" -> view.extractImages(result)
             "redact" -> view.redact(
                 regions = call.argument("regions") as? Map<*, *> ?: emptyMap<Any, Any>(),

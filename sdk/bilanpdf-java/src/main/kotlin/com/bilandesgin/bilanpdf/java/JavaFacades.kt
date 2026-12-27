@@ -33,6 +33,8 @@ import com.bilandesgin.bilanpdf.storage.repository.LibraryRepository
 import com.bilandesgin.bilanpdf.storage.repository.LibraryStatistics
 import com.bilandesgin.bilanpdf.storage.repository.ReadingRepository
 import com.bilandesgin.bilanpdf.storage.repository.ReadingStatistics
+import com.bilandesgin.bilanpdf.tools.PdfAttachment
+import com.bilandesgin.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesgin.bilanpdf.tools.PdfCheckBoxWidget
 import com.bilandesgin.bilanpdf.tools.PdfChoiceWidget
 import com.bilandesgin.bilanpdf.tools.PdfExtractedImage
@@ -82,6 +84,26 @@ class PdfToolsJava(context: Context) {
     @JvmOverloads
     fun addWatermark(source: Uri, destination: Uri, text: String, fontSize: Float = 48f) =
         blocking { tools.addWatermark(source, destination, text, fontSize) }
+
+    @JvmOverloads
+    fun listAttachments(source: Uri, password: String? = null): List<PdfAttachment> =
+        blocking { tools.listAttachments(source, password) }
+
+    @JvmOverloads
+    fun addAttachments(
+        source: Uri,
+        destination: Uri,
+        attachments: List<PdfAttachmentInput>,
+        password: String? = null
+    ) = blocking { tools.addAttachments(source, destination, attachments, password) }
+
+    @JvmOverloads
+    fun extractAttachment(
+        source: Uri,
+        name: String,
+        destination: Uri,
+        password: String? = null
+    ) = blocking { tools.extractAttachment(source, name, destination, password) }
 
     fun protectWithPassword(source: Uri, destination: Uri, password: String) =
         blocking { tools.protectWithPassword(source, destination, password) }

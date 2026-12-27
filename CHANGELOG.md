@@ -110,6 +110,19 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **PDF attachments and embedded Arabic watermark (source on `main`, not
+  published):** `bilanpdf-tools` now lists, adds and extracts embedded files
+  through PDFBox's `PDEmbeddedFilesNameTreeNode` / `PDEmbeddedFile` APIs,
+  exposes `PdfAttachment` and `PdfAttachmentInput`, and provides matching
+  Kotlin, Java, Compose and Flutter Android channel facades. Watermarks use
+  Helvetica for Latin-1 text and embed the existing Amiri Regular TTF from
+  `bilanpdf-ocr` for non-Latin text. Arabic letters are mapped to contextual
+  presentation forms and visually reordered with `java.text.Bidi`; this is a
+  pragmatic watermark implementation, not a full complex-text/OpenType shaper,
+  and marks/ligatures may have documented limitations. Two PDF-tools device tests
+  now cover Arabic embedding and attachment add/list/extract/missing-name cases;
+  three JVM tests verify Arabic shaping and visual ordering. Totals: 118 JVM,
+  179 device tests (41 in PDF-tools), 26 Dart tests, 20 Rust tests.
 - **Native PDFium text layer (`FPDFText_*`, source on `main`, not
   published):** `bilanpdf-native` now exposes `NativePdfText.extractPage`, a
   JNI bridge to `FPDFText_LoadPage` / `FPDFText_CountChars` /

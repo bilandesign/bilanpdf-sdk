@@ -3,6 +3,8 @@ package com.bilandesgin.bilanpdf.compose
 import android.content.Context
 import android.graphics.RectF
 import android.net.Uri
+import com.bilandesgin.bilanpdf.tools.PdfAttachment
+import com.bilandesgin.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesgin.bilanpdf.tools.PdfCheckBoxWidget
 import com.bilandesgin.bilanpdf.tools.PdfChoiceWidget
 import com.bilandesgin.bilanpdf.tools.PdfCropMargins
@@ -84,6 +86,23 @@ class BilanPdfComposeTools(context: Context) {
         text: String,
         fontSize: Float = 48f
     ) = tools.addWatermark(source, destination, text, fontSize)
+
+    suspend fun listAttachments(source: Uri, password: String? = null): List<PdfAttachment> =
+        tools.listAttachments(source, password)
+
+    suspend fun addAttachments(
+        source: Uri,
+        destination: Uri,
+        attachments: List<PdfAttachmentInput>,
+        password: String? = null
+    ) = tools.addAttachments(source, destination, attachments, password)
+
+    suspend fun extractAttachment(
+        source: Uri,
+        name: String,
+        destination: Uri,
+        password: String? = null
+    ) = tools.extractAttachment(source, name, destination, password)
 
     suspend fun protectWithPassword(source: Uri, destination: Uri, password: String) =
         tools.protectWithPassword(source, destination, password)

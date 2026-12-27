@@ -589,6 +589,68 @@ class BilanPdfPlatformView(
             pdfTools.addWatermark(source, destination, text, fontSize)
         }
 
+    fun listAttachments(password: String?, result: MethodChannel.Result) {
+        runOnWorker(result, "list_attachments_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            runBlocking {
+                pdfTools.listAttachments(source, password).map { attachment ->
+                    mapOf(
+                        "name" to attachment.name,
+                        "sizeBytes" to attachment.sizeBytes,
+                        "description" to attachment.description,
+                        "mimeType" to attachment.mimeType
+                    )
+                }
+            }
+        }
+    }
+
+    fun addAttachments(
+        attachments: List<Map<String, Any?>>,
+        password: String?,
+        result: MethodChannel.Result
+    ) {
+        runOnWorker(result, "add_attachments_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val inputs = attachments.map { map ->
+                com.bilandesgin.bilanpdf.tools.PdfAttachmentInput(
+                    name = map["name"] as? String ?: "",
+                    content = toUri(map["content"] as? String ?: ""),
+                    description = map["description"] as? String
+                )
+            }
+            val destinationFile = File(
+                appContext.filesDir,
+                "bilanpdf-attachments-${System.currentTimeMillis()}.pdf"
+            )
+            val destination = Uri.fromFile(destinationFile)
+            runBlocking { pdfTools.addAttachments(source, destination, inputs, password) }
+            destinationFile.absolutePath
+        }
+    }
+
+    fun extractAttachment(
+        name: String,
+        destinationPath: String,
+        password: String?,
+        result: MethodChannel.Result
+    ) {
+        runOnWorker(result, "extract_attachment_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val destination = if (destinationPath.isBlank()) {
+                val file = File(
+                    appContext.filesDir,
+                    "bilanpdf-attachment-${name.hashCode().toString(16)}"
+                )
+                Uri.fromFile(file)
+            } else {
+                toUri(destinationPath)
+            }
+            runBlocking { pdfTools.extractAttachment(source, name, destination, password) }
+            if (destination.scheme == null) destination.path else destination.toString()
+        }
+    }
+
     fun protectWithPassword(password: String, result: MethodChannel.Result) =
         runTool(result, "protect_failed") { source, destination ->
             pdfTools.protectWithPassword(source, destination, password)
