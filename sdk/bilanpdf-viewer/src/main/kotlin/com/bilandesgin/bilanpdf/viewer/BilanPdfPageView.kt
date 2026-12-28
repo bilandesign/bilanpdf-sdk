@@ -1735,9 +1735,11 @@ class BilanPdfPageView @JvmOverloads constructor(
         onLongPress = null
         onDrawPage = null
         forEachVisibleHolder { it.overlay.onDrawOverlay = null }
+        onPageRendered = null
         onPageScrolled = null
         onPageReady = null
         onPageError = null
+        onError = null
         pageOrder = null
         document = null
         // notifyDataSetChanged throws while RecyclerView is laying out or
@@ -1788,7 +1790,10 @@ class BilanPdfPageView @JvmOverloads constructor(
 
         override fun onViewRecycled(holder: PageHolder) {
             holder.tiles = null
+            holder.image.setImageBitmap(null)
             holder.image.clearTiles()
+            holder.overlay.onTextSelected = null
+            holder.overlay.onDrawOverlay = null
         }
 
         override fun onBindViewHolder(holder: PageHolder, position: Int) {

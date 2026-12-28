@@ -210,8 +210,8 @@ class PdfToolsTest {
         }
 
         val optimized = output("optimized.pdf")
-        val replaced = tools.optimizePdf(Uri.fromFile(source), optimized)
-        assertTrue(replaced >= 0)
+        tools.optimizePdf(Uri.fromFile(source), optimized)
+        assertTrue(File(optimized.path!!).length() > 0)
         PDDocument.load(File(optimized.path!!)).use { document ->
             assertEquals(3, document.numberOfPages)
         }
@@ -235,8 +235,11 @@ class PdfToolsTest {
         assertEquals(3, same.leftPageCount)
         assertEquals(3, same.rightPageCount)
 
-        val changed = tools.compareText(Uri.fromFile(source), Uri.fromFile(source))
-        assertTrue(changed.pages.all { it.pageIndex >= 0 })
+        val different = output("different.pdf")
+        tools.addWatermark(Uri.fromFile(source), different, "DIFFERENT", 24f)
+        val changed = tools.compareText(Uri.fromFile(source), different)
+        assertTrue(!changed.identicalText)
+        assertTrue(changed.pages.any { it.changed })
     }
 
     @Test

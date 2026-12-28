@@ -20,17 +20,17 @@ open class PagePart(
     @set:JvmName("cacheOrderSetValue")
     var cacheOrder: Int
 ) {
-    fun getCacheOrder(): Int = cacheOrder
+    open fun getCacheOrder(): Int = cacheOrder
 
-    fun getPage(): Int = page
+    open fun getPage(): Int = page
 
-    fun getRenderedBitmap(): Bitmap? = renderedBitmap
+    open fun getRenderedBitmap(): Bitmap? = renderedBitmap
 
-    fun getPageRelativeBounds(): RectF? = pageRelativeBounds
+    open fun getPageRelativeBounds(): RectF? = pageRelativeBounds
 
-    fun isThumbnail(): Boolean = isThumbnail
+    open fun isThumbnail(): Boolean = isThumbnail
 
-    fun setCacheOrder(cacheOrder: Int) {
+    open fun setCacheOrder(cacheOrder: Int) {
         this.cacheOrder = cacheOrder
     }
 

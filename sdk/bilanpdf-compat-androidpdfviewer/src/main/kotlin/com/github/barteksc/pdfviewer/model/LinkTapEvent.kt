@@ -19,10 +19,10 @@ open class LinkTapEvent(
     @get:JvmName("mappedLinkRectValue") val mappedLinkRect: RectF,
     @get:JvmName("linkValue") val link: PdfDocument.Link
 ) {
-    fun getOriginalX(): Float = originalX
-    fun getOriginalY(): Float = originalY
-    fun getDocumentX(): Float = documentX
-    fun getDocumentY(): Float = documentY
-    fun getMappedLinkRect(): RectF = mappedLinkRect
-    fun getLink(): PdfDocument.Link = link
+    open fun getOriginalX(): Float = originalX
+    open fun getOriginalY(): Float = originalY
+    open fun getDocumentX(): Float = documentX
+    open fun getDocumentY(): Float = documentY
+    open fun getMappedLinkRect(): RectF = mappedLinkRect
+    open fun getLink(): PdfDocument.Link = link
 }

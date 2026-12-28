@@ -471,8 +471,6 @@ class PDFViewCompatTest {
             assertNull(handle.parent)
             assertNull(error.get())
         }
-        assertTrue(renderCount.get() >= 0)
-        assertTrue(scrollCount.get() >= 0)
     }
 
     @Test
@@ -1197,6 +1195,46 @@ class PDFViewCompatTest {
             false
         ).calculate(Size(100, 200))
         assertTrue(fitted.width > 0f && fitted.height > 0f)
+    }
+
+    @Test
+    fun zoomBoundsSurviveLoadAndRecycle() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val bytes = sampleBytes()
+        val loaded = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            view.setMinZoom(0.5f)
+            view.setMidZoom(1.25f)
+            view.setMaxZoom(2.5f)
+            view.fromBytes(bytes)
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        loaded.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        loaded.countDown()
+                    }
+                })
+                .load()
+        }
+        assertTrue("zoom-bounds load timed out: ${error.get()}", loaded.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        instrumentation.runOnMainSync {
+            assertEquals(0.5f, view.getMinZoom(), 0.001f)
+            assertEquals(1.25f, view.getMidZoom(), 0.001f)
+            assertEquals(2.5f, view.getMaxZoom(), 0.001f)
+            view.recycle()
+            assertEquals(0.5f, view.getMinZoom(), 0.001f)
+            assertEquals(1.25f, view.getMidZoom(), 0.001f)
+            assertEquals(2.5f, view.getMaxZoom(), 0.001f)
+        }
     }
 
     @Test

@@ -8,7 +8,7 @@
 
 | النوع | المكان | أمثلة |
 |---|---|---|
-| تعليقات قياسية | داخل PDF عند التصدير | Highlight، Underline، StrikeOut، Text Note |
+| تعليقات قياسية | داخل PDF عند التصدير | Highlight، Underline، StrikeOut، Squiggly، Text Note |
 | بيانات خاصة | قاعدة بيانات التطبيق فقط | الوسوم، الاقتباسات، الملاحظات، تقدم القراءة، سجل التعديلات |
 
 قاعدة البيانات هي مصدر الحقيقة أثناء الاستخدام. الملف الأصلي لا يُعدّل أبداً؛ التصدير ينتج ملفاً جديداً.
@@ -57,6 +57,7 @@ PDFBox: تحميل الأصل
 | `HIGHLIGHT` | `PDAnnotationTextMarkup(Highlight)` |
 | `UNDERLINE` | `PDAnnotationTextMarkup(Underline)` |
 | `STRIKEOUT` | `PDAnnotationTextMarkup(StrikeOut)` |
+| `SQUIGGLY` | `PDAnnotationTextMarkup(Squiggly)` |
 | `NOTE` | `PDAnnotationText` |
 | `INK` | مرفوض حالياً بـ `UnsupportedAnnotationTypeException` |
 
@@ -66,7 +67,7 @@ PDFBox: تحميل الأصل
 
 | في PDF | عند الاستيراد |
 |---|---|
-| Highlight / Underline / StrikeOut | النوع المقابل، والمستطيلات من `/QuadPoints` |
+| Highlight / Underline / StrikeOut / Squiggly | النوع المقابل، والمستطيلات من `/QuadPoints` |
 | Text Note | `NOTE`، والمستطيل من `/Rect` |
 | أنواع أخرى | تُتجاهل |
 
@@ -96,7 +97,7 @@ h_pdf = (bottom - top) * box.height
 
 - `INK` والتوقيعات والنماذج غير مدعومة في التصدير.
 - Appearance Stream يُولَّد للأنواع النصية عند الإمكان، لكنه ليس مضموناً لكل قارئ.
-- الاستيراد يتجاهل الأنواع غير المدعومة (Squiggly، Ink، ...) بدل الفشل.
+- الاستيراد يتجاهل الأنواع غير المدعومة (Ink، FreeText، ...) بدل الفشل.
 - لا مزامنة ثنائية الاتجاه بعد؛ `/NM` هو مفتاح المطابقة.
 - الصفحات المدوّرة لا تُصدَّر ولا تُستورد حالياً.
 - الخطوط غير القياسية تحتاج اختبارات إضافية.

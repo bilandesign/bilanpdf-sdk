@@ -246,7 +246,7 @@ Une résolution de numérisation faible, une mise en page complexe ou une impres
 
 Le module `bilanpdf-tools` fournit un large éventail d'opérations de traitement et d'édition de documents.
 
-La documentation du projet mentionne **25 opérations** couvrant les pages, les formulaires, les images, les métadonnées, le caviardage sécurisé et chirurgical, ainsi que plusieurs opérations de création et de modification de copies.
+La documentation du projet mentionne **32 opérations** couvrant les pages, les formulaires, les images, les métadonnées, les pièces jointes, le caviardage sécurisé et chirurgical, le N-up, la comparaison de texte, la préparation PDF/A, l'optimisation, ainsi que plusieurs opérations de création et de modification de copies.
 
 Le module s'appuie sur PDFBox-Android pour la plupart des opérations de traitement des fichiers, tandis que le caviardage chirurgical repose sur PDFium via Rust.
 
@@ -282,7 +282,7 @@ La bibliothèque permet également d'ajouter des filigranes textuels avec la pol
 
 Ces fonctions répondent à des besoins tels que la préparation de rapports pour révision ou la distribution de copies portant des mentions d'identification.
 
-Il existe des limites documentées concernant la prise en charge du texte arabe dans le filigrane actuel, en raison de l'utilisation de la police standard Helvetica ; c'est un aspect à prendre en compte lors de la conception de l'expérience produit.
+Le filigrane utilise Helvetica pour le texte Latin-1 et intègre la police Amiri fournie avec une mise en forme contextuelle limitée pour l'arabe ; la mise en forme OpenType complète reste une limite documentée.
 
 ### Traitement des images
 
@@ -651,12 +651,12 @@ Les événements de rendu, de liens, de sélection de texte et d'annotations peu
 
 `BilanPdfComposeKit` et `rememberBilanPdfComposeKit` fournissent des interfaces prêtes à l'emploi au-dessus des modules du SDK :
 
-- `BilanPdfComposeTools` : les 25 outils PDF, les formulaires et le caviardage sécurisé et chirurgical.
+- `BilanPdfComposeTools` : les 32 outils PDF, les formulaires et le caviardage sécurisé et chirurgical.
 - `BilanPdfComposeStorage` : recherche et indexation, bibliothèque, données de lecture, sauvegarde et restauration.
 - `BilanPdfComposeOcr`, `BilanPdfComposeSigning` et `BilanPdfComposeExport` : OCR, signature, export et import.
 - `BilanPdfOperationState` et `rememberBilanPdfOperationState` : suivi de l'état d'exécution, du résultat et de l'erreur.
 
-Le module Compose est couvert par **13 tests instrumentés** portant sur la visionneuse, l'état, le cycle de vie ViewModel/Host, les outils, les formulaires, le caviardage sécurisé, la recherche, la bibliothèque, la lecture, la sauvegarde, l'OCR, la signature et l'export. Le caviardage chirurgical est transmis à `PdfTools` et nécessite la bibliothèque native Rust, tandis que le test Compose couvre le caviardage sécurisé. `bilanpdf-duplicates` ne fait pas partie du Kit mais reste appelable directement depuis Kotlin/Compose, et `bilanpdf-compat-androidpdfviewer` n'est pas encapsulé car AndroidPdfViewer elle-même ne propose pas d'API Compose native.
+Le module Compose est couvert par **14 tests instrumentés** portant sur la visionneuse, l'état, le cycle de vie ViewModel/Host, le cycle de vie du document mémorisé, les outils, les formulaires, le caviardage sécurisé, la recherche, la bibliothèque, la lecture, la sauvegarde, l'OCR, la signature et l'export. Le caviardage chirurgical est transmis à `PdfTools` et nécessite la bibliothèque native Rust, tandis que le test Compose couvre le caviardage sécurisé. `bilanpdf-duplicates` ne fait pas partie du Kit mais reste appelable directement depuis Kotlin/Compose, et `bilanpdf-compat-androidpdfviewer` n'est pas encapsulé car AndroidPdfViewer elle-même ne propose pas d'API Compose native.
 
 ---
 
@@ -670,13 +670,13 @@ Le développeur peut ouvrir un document, naviguer entre les pages, contrôler le
 
 ### Fonctions de traitement depuis Flutter
 
-Sur Android, le plugin couvre **25 des 25 outils PDF**, ainsi que les formulaires (lecture, remplissage et création), la recherche, l'import et l'export des annotations, la bibliothèque locale (étiquettes, dossiers, statistiques, sauvegarde et restauration), les données de lecture (signets, notes, citations), l'OCR et la création de PDF interrogeables, la signature numérique, l'export DOCX et le caviardage sécurisé et chirurgical (`redact`).
+Sur Android, le plugin expose **les 32 outils PDF**, ainsi que les formulaires (lecture, remplissage et création), la recherche, l'import et l'export des annotations, la bibliothèque locale (étiquettes, dossiers, statistiques, sauvegarde et restauration), les données de lecture (signets, notes, citations), l'OCR et la création de PDF interrogeables, la signature numérique, l'export DOCX/HTML et le caviardage sécurisé et chirurgical (`redact`).
 
 Ces intégrations aident le développeur à construire une interface Flutter tout en s'appuyant sur l'implémentation du SDK sur Android.
 
 ### Tests et vérification
 
-Le projet couvre le plugin par **25 tests Dart**, ainsi qu'un test d'intégration réel sur l'émulateur vérifiant la visionneuse, la recherche, les formulaires, les annotations, les outils, le filigrane, le caviardage sécurisé, le DOCX, l'OCR, le remplissage de formulaire, la bibliothèque, la sauvegarde et les données de lecture.
+Le projet couvre le plugin par **28 tests Dart**, ainsi qu'un test d'intégration réel sur l'émulateur vérifiant la visionneuse, la recherche, les formulaires, les annotations, les outils, le filigrane, le caviardage sécurisé, le DOCX, l'OCR, le remplissage de formulaire, la bibliothèque, la sauvegarde et les données de lecture.
 
 Le caviardage chirurgical est disponible dans l'interface Flutter mais nécessite la bibliothèque native Rust qui n'est pas intégrée dans l'APK d'exemple ; le test d'intégration couvre donc uniquement le caviardage sécurisé.
 
@@ -838,7 +838,7 @@ Le projet BilanPDF documente les résultats des tests JVM et des tests Android n
 
 Les domaines de test documentés comprennent l'ouverture des documents et le rendu des pages, la gestion du cycle de vie, les migrations de base de données, la recherche, les opérations d'édition, l'OCR et les différentes interfaces.
 
-La matrice de prise en charge examinée mentionne **125 tests JVM, 198 tests sur appareil, 20 tests Rust et 28 tests Dart**, en plus du test d'intégration Flutter sur appareil, tous réussis lors de la dernière exécution documentée.
+La matrice de prise en charge examinée mentionne **125 tests JVM, 200 tests sur appareil, 20 tests Rust et 28 tests Dart**, en plus du test d'intégration Flutter sur appareil, tous réussis lors de la dernière exécution documentée.
 
 Ces chiffres reflètent un état documenté du projet à une date donnée et peuvent évoluer avec la mise à jour des modules et des tests.
 
@@ -986,8 +986,8 @@ Une bibliothèque PDF open source, à vocation arabe et aux capacités multiples
 |---|---|
 | Kotlin (Android) | ✅ pris en charge |
 | Java (Android) | ✅ pris en charge |
-| Jetpack Compose | ✅ pris en charge : visionneuse, cycle de vie ViewModel/Host, les 25 outils PDF (le caviardage chirurgical nécessite la bibliothèque native Rust), formulaires, recherche, bibliothèque/lecture/sauvegarde, OCR, signature et export ; 13 tests instrumentés |
-| Flutter (Android) | 🟡 large couverture (les 25 outils PDF sont exposés) ; 25 tests Dart et un test d'intégration sur appareil |
+| Jetpack Compose | ✅ pris en charge : visionneuse, cycle de vie ViewModel/Host, les 32 outils PDF (le caviardage chirurgical nécessite la bibliothèque native Rust), formulaires, recherche, bibliothèque/lecture/sauvegarde, OCR, signature et export ; 14 tests instrumentés |
+| Flutter (Android) | 🟡 large couverture (les 32 outils PDF sont exposés) ; 28 tests Dart et un test d'intégration sur appareil |
 | iOS (Swift, plugin Flutter) | 🟡 implémentation écrite, **pas encore compilée ni testée** |
 | Web (WASM/JS) | 🟡 noyau de texte, démo navigateur, OCR et bibliothèque IndexedDB vérifiés dans Chrome headless ; pas encore de paquet npm ni de signature Web |
 

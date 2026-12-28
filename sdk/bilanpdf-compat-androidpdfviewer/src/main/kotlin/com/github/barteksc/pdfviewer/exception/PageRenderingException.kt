@@ -5,5 +5,5 @@ class PageRenderingException(
     @get:JvmName("pageValue") val page: Int,
     cause: Throwable?
 ) : Exception(cause) {
-    fun getPage(): Int = page
+    open fun getPage(): Int = page
 }

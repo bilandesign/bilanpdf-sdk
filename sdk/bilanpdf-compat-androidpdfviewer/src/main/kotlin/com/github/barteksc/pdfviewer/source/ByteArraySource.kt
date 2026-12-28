@@ -7,7 +7,7 @@ import com.shockwave.pdfium.PdfiumCore
 import java.io.IOException
 
 /** Legacy byte-array source, backed by [BilanSource.Bytes] when used with `PDFView.fromSource`. */
-class ByteArraySource(data: ByteArray) : DocumentSource, BilanBackedSource {
+open class ByteArraySource(data: ByteArray) : DocumentSource, BilanBackedSource {
 
     private val data: ByteArray = data.copyOf()
 

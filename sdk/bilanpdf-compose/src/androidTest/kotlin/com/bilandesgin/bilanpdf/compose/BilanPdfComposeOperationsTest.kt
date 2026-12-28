@@ -219,8 +219,9 @@ class BilanPdfComposeOperationsTest {
         PDDocument.load(outputFile(unlocked)).use { assertEquals(3, it.numberOfPages) }
 
         val compressed = output("compressed.pdf")
-        assertTrue(tools.compressPdf(source, compressed) >= 0)
+        tools.compressPdf(source, compressed)
         assertTrue(outputFile(compressed).length() > 0)
+        PDDocument.load(outputFile(compressed)).use { assertEquals(3, it.numberOfPages) }
 
         val pngFile = File(outputDir, "stamp.png").apply { writeBytes(pngBytes()) }
         val pngUri = Uri.fromFile(pngFile)

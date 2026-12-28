@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Exposed redaction through `BilanPdfController.redact(regionsByPage, mode: BilanPdfRedactionMode, password, dpi)` and `BilanPdfRedactionMode.secure` / `surgical`; all 25 PDF tools are now reachable from Dart.
+- Exposed redaction through `BilanPdfController.redact(regionsByPage, mode: BilanPdfRedactionMode, password, dpi)` and `BilanPdfRedactionMode.secure` / `surgical`; all 32 PDF tools are now reachable from Dart.
 - Fixed navigation/close method-channel replies returning `kotlin.Unit` instead of `null`, which broke Dart callers.
 - Added an on-device integration test in the example covering the real Android implementation.
 

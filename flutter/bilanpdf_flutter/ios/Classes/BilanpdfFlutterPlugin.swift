@@ -1,10 +1,18 @@
 import Flutter
 import UIKit
 
+private final class WeakPlatformView {
+  weak var value: BilanPdfPlatformView?
+
+  init(_ value: BilanPdfPlatformView) {
+    self.value = value
+  }
+}
+
 public class BilanpdfFlutterPlugin: NSObject, FlutterPlugin {
 
   private let channel: FlutterMethodChannel
-  private var views: [Int64: BilanPdfPlatformView] = [:]
+  private var views: [Int64: WeakPlatformView] = [:]
 
   init(channel: FlutterMethodChannel) {
     self.channel = channel
@@ -40,7 +48,8 @@ public class BilanpdfFlutterPlugin: NSObject, FlutterPlugin {
       result(FlutterError(code: "bad_args", message: "viewId is required", details: nil))
       return
     }
-    guard let view = views[viewId] else {
+    guard let entry = views[viewId], let view = entry.value else {
+      views.removeValue(forKey: viewId)
       result(FlutterError(code: "no_view", message: "Unknown view \(viewId)", details: nil))
       return
     }
@@ -48,7 +57,7 @@ public class BilanpdfFlutterPlugin: NSObject, FlutterPlugin {
   }
 
   func add(_ view: BilanPdfPlatformView) {
-    views[view.viewId] = view
+    views[view.viewId] = WeakPlatformView(view)
   }
 
   func remove(_ viewId: Int64) {

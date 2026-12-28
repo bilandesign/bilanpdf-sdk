@@ -78,9 +78,12 @@ class BilanPdfPageViewTest {
         assertEquals(2, renderedPage.get())
 
         val rotatedRender = CountDownLatch(1)
-        view.onPageRendered = { rotatedRender.countDown() }
-        instrumentation.runOnMainSync { view.setRotation(90) }
-        instrumentation.waitForIdleSync()
+        view.onPageReady = { rotatedRender.countDown() }
+        instrumentation.runOnMainSync {
+            view.setRotation(90)
+            relayout(view)
+        }
+        assertTrue("rotated render timed out", rotatedRender.await(15, TimeUnit.SECONDS))
 
         assertEquals(90, view.rotation)
         assertEquals(null, error.get())

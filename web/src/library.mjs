@@ -147,7 +147,7 @@ export async function tags(documentId) {
 export async function saveProgress(documentId, { page, zoom = 1, displayMode = 'vertical' }) {
   await withStore('reading', 'readwrite', (store) =>
     store.put({
-      id: `\:progress`,
+      id: `${documentId}:progress`,
       documentId,
       kind: 'progress',
       page,
@@ -160,7 +160,7 @@ export async function saveProgress(documentId, { page, zoom = 1, displayMode = '
 
 export async function getProgress(documentId) {
   const entry = await withStore('reading', 'readonly', (store) =>
-    store.get(`\:progress`)
+    store.get(`${documentId}:progress`)
   );
   return entry ?? null;
 }
@@ -210,8 +210,19 @@ export async function loadFile(documentId) {
 
 /** Deletes a document with its locations, tags links, reading data and file. */
 export async function removeDocument(documentId) {
-  await withStore('reading', 'readwrite', (store) => store.delete(documentId));
+  const readingEntries = await withStore('reading', 'readonly', (store) =>
+    store.index('documentId').getAll(documentId)
+  );
+  for (const entry of readingEntries) {
+    await withStore('reading', 'readwrite', (store) => store.delete(entry.id));
+  }
   await withStore('files', 'readwrite', (store) => store.delete(documentId));
+  const tagLinks = await withStore('documentTags', 'readonly', (store) => store.getAll());
+  for (const link of tagLinks.filter((entry) => entry.documentId === documentId)) {
+    await withStore('documentTags', 'readwrite', (store) =>
+      store.delete([link.documentId, link.tagId])
+    );
+  }
   const locations = await withStore('locations', 'readonly', (store) =>
     store.index('documentId').getAll(documentId)
   );

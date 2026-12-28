@@ -69,7 +69,8 @@ class BilanPdfPlatformView(
     private val engine: PdfiumEngine,
     private val onSelection: (Map<String, Any?>) -> Unit,
     private val onLink: (Map<String, Any?>) -> Unit,
-    private val onPage: (Map<String, Any?>) -> Unit
+    private val onPage: (Map<String, Any?>) -> Unit,
+    private val onDisposed: () -> Unit = {}
 ) : PlatformView {
 
     private val view = BilanPdfPageView(context)
@@ -90,6 +91,7 @@ class BilanPdfPlatformView(
 
     @Volatile
     private var document: BilanPdfDocument? = null
+    private val documentLock = Any()
 
     @Volatile
     private var disposed = false
@@ -171,14 +173,16 @@ class BilanPdfPlatformView(
                 }
 
                 val opened = BilanPDF.open(engine, source)
-                if (disposed) {
-                    opened.close()
-                    result?.error("disposed", "View was disposed", null)
-                    return@execute
+                val previous = synchronized(documentLock) {
+                    if (disposed) {
+                        opened.close()
+                        result?.error("disposed", "View was disposed", null)
+                        return@execute
+                    }
+                    val old = document
+                    document = opened
+                    old
                 }
-
-                val previous = document
-                document = opened
                 sourceUri = openedUri
                 textLayers.clear()
                 annotationMarks.clear()
@@ -1135,15 +1139,21 @@ class BilanPdfPlatformView(
     }
 
     override fun dispose() {
+        if (disposed) return
         disposed = true
+        handler.removeCallbacksAndMessages(null)
         view.release()
         tesseract?.close()
         tesseract = null
 
-        val previous = document
-        document = null
+        val previous = synchronized(documentLock) {
+            val current = document
+            document = null
+            current
+        }
         previous?.close()
         executor.shutdown()
+        onDisposed()
     }
 
     private fun PdfBookmark.toMap(): Map<String, Any?> = mapOf(

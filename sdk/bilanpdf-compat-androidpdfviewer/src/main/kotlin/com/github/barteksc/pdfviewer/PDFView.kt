@@ -147,12 +147,12 @@ open class PDFView @JvmOverloads constructor(
     }
 
     /** Reverses horizontal page order/swipe direction. When unset, follows layout direction. */
-    fun setRtlEnabled(enabled: Boolean) {
+    open fun setRtlEnabled(enabled: Boolean) {
         rtlOverride = enabled
         inner.setRtlEnabled(enabled)
     }
 
-    fun isRtlEnabled(): Boolean =
+    open fun isRtlEnabled(): Boolean =
         rtlOverride ?: (layoutDirection == LAYOUT_DIRECTION_RTL)
 
     // ---------------------------------------------------------------- legacy getters
@@ -161,32 +161,32 @@ open class PDFView @JvmOverloads constructor(
     val currentPage: Int
         get() = inner.currentPage
 
-    fun getCurrentPage(): Int = currentPage
+    open fun getCurrentPage(): Int = currentPage
 
     @get:JvmName("pageCountValue")
     val pageCount: Int
         get() = inner.pageCount
 
-    fun getPageCount(): Int = pageCount
+    open fun getPageCount(): Int = pageCount
 
     /** Live zoom of the underlying page view, clamped between [minZoom] and [maxZoom]. */
     @get:JvmName("zoomValue")
     val zoom: Float
         get() = inner.zoomLevel
 
-    fun getZoom(): Float = zoom
+    open fun getZoom(): Float = zoom
 
     @get:JvmName("currentXOffsetValue")
     val currentXOffset: Float
         get() = inner.documentOffsetX()
 
-    fun getCurrentXOffset(): Float = currentXOffset
+    open fun getCurrentXOffset(): Float = currentXOffset
 
     @get:JvmName("currentYOffsetValue")
     val currentYOffset: Float
         get() = inner.documentOffsetY()
 
-    fun getCurrentYOffset(): Float = currentYOffset
+    open fun getCurrentYOffset(): Float = currentYOffset
 
     @get:JvmName("positionOffsetValue")
     @set:JvmName("positionOffsetValue")
@@ -196,13 +196,13 @@ open class PDFView @JvmOverloads constructor(
             setPositionOffset(value, true)
         }
 
-    fun getPositionOffset(): Float = positionOffset
+    open fun getPositionOffset(): Float = positionOffset
 
     @get:JvmName("swipeVerticalValue")
     val isSwipeVertical: Boolean
         get() = !inner.isHorizontal
 
-    fun isSwipeVertical(): Boolean = isSwipeVertical
+    open fun isSwipeVertical(): Boolean = isSwipeVertical
 
     @get:JvmName("swipeEnabledValue")
     @set:JvmName("swipeEnabledValue")
@@ -212,73 +212,73 @@ open class PDFView @JvmOverloads constructor(
             setSwipeEnabled(value)
         }
 
-    fun isSwipeEnabled(): Boolean = isSwipeEnabled
+    open fun isSwipeEnabled(): Boolean = isSwipeEnabled
 
     @get:JvmName("annotationRenderingValue")
     val isAnnotationRendering: Boolean
         get() = annotationRenderingFlag
 
-    fun isAnnotationRendering(): Boolean = isAnnotationRendering
+    open fun isAnnotationRendering(): Boolean = isAnnotationRendering
 
     @get:JvmName("antialiasingValue")
     val isAntialiasing: Boolean
         get() = antialiasingFlag
 
-    fun isAntialiasing(): Boolean = isAntialiasing
+    open fun isAntialiasing(): Boolean = isAntialiasing
 
     @get:JvmName("spacingPxValue")
     val spacingPx: Int
         get() = spacingPxValue
 
-    fun getSpacingPx(): Int = spacingPx
+    open fun getSpacingPx(): Int = spacingPx
 
     @get:JvmName("autoSpacingValue")
     val isAutoSpacingEnabled: Boolean
         get() = autoSpacingFlag
 
-    fun isAutoSpacingEnabled(): Boolean = isAutoSpacingEnabled
+    open fun isAutoSpacingEnabled(): Boolean = isAutoSpacingEnabled
 
     @get:JvmName("pageFlingValue")
     val isPageFlingEnabled: Boolean
         get() = pageFlingFlag
 
-    fun isPageFlingEnabled(): Boolean = isPageFlingEnabled
+    open fun isPageFlingEnabled(): Boolean = isPageFlingEnabled
 
     @get:JvmName("pageSnapValue")
     val isPageSnap: Boolean
         get() = pageSnapFlag
 
-    fun isPageSnap(): Boolean = isPageSnap
+    open fun isPageSnap(): Boolean = isPageSnap
 
     @get:JvmName("pageFitPolicyValue")
     val pageFitPolicy: FitPolicy
         get() = fitPolicyValue
 
-    fun getPageFitPolicy(): FitPolicy = pageFitPolicy
+    open fun getPageFitPolicy(): FitPolicy = pageFitPolicy
 
     @get:JvmName("fitEachPageValue")
     val isFitEachPage: Boolean
         get() = fitEachPageFlag
 
-    fun isFitEachPage(): Boolean = isFitEachPage
+    open fun isFitEachPage(): Boolean = isFitEachPage
 
     @get:JvmName("bestQualityValue")
     val isBestQuality: Boolean
         get() = bestQualityFlag
 
-    fun isBestQuality(): Boolean = isBestQuality
+    open fun isBestQuality(): Boolean = isBestQuality
 
     @get:JvmName("zoomingValue")
     val isZooming: Boolean
         get() = zoom != minZoom
 
-    fun isZooming(): Boolean = isZooming
+    open fun isZooming(): Boolean = isZooming
 
     @get:JvmName("renderDuringScaleValue")
     val doRenderDuringScale: Boolean
         get() = renderDuringScaleFlag
 
-    fun doRenderDuringScale(): Boolean = doRenderDuringScale
+    open fun doRenderDuringScale(): Boolean = doRenderDuringScale
 
     @get:JvmName("minZoomValue")
     @set:JvmName("minZoomValue")
@@ -288,9 +288,9 @@ open class PDFView @JvmOverloads constructor(
             syncZoomBounds()
         }
 
-    fun getMinZoom(): Float = minZoom
+    open fun getMinZoom(): Float = minZoom
 
-    fun setMinZoom(minZoom: Float) {
+    open fun setMinZoom(minZoom: Float) {
         this.minZoom = minZoom
     }
 
@@ -304,9 +304,9 @@ open class PDFView @JvmOverloads constructor(
             )
         }
 
-    fun getMidZoom(): Float = midZoom
+    open fun getMidZoom(): Float = midZoom
 
-    fun setMidZoom(midZoom: Float) {
+    open fun setMidZoom(midZoom: Float) {
         this.midZoom = midZoom
     }
 
@@ -318,9 +318,9 @@ open class PDFView @JvmOverloads constructor(
             syncZoomBounds()
         }
 
-    fun getMaxZoom(): Float = maxZoom
+    open fun getMaxZoom(): Float = maxZoom
 
-    fun setMaxZoom(maxZoom: Float) {
+    open fun setMaxZoom(maxZoom: Float) {
         this.maxZoom = maxZoom
     }
 
@@ -332,7 +332,7 @@ open class PDFView @JvmOverloads constructor(
         inner.setZoomBounds(min, max)
     }
 
-    fun isRecycled(): Boolean = isRecycledFlag
+    open fun isRecycled(): Boolean = isRecycledFlag
 
     override fun canScrollHorizontally(direction: Int): Boolean =
         inner.canScrollDocumentHorizontally(direction)
@@ -340,26 +340,26 @@ open class PDFView @JvmOverloads constructor(
     override fun canScrollVertically(direction: Int): Boolean =
         inner.canScrollDocumentVertically(direction)
 
-    fun toRealScale(size: Float): Float = size / getZoom()
+    open fun toRealScale(size: Float): Float = size / getZoom()
 
-    fun toCurrentScale(size: Float): Float = size * getZoom()
+    open fun toCurrentScale(size: Float): Float = size * getZoom()
 
     // ---------------------------------------------------------------- sources
 
-    fun fromAsset(asset: String): Configurator =
+    open fun fromAsset(asset: String): Configurator =
         Configurator(this) { BilanSource.Asset(asset) }
 
-    fun fromFile(file: File): Configurator =
+    open fun fromFile(file: File): Configurator =
         Configurator(this) { BilanSource.LocalFile(file) }
 
-    fun fromUri(uri: Uri): Configurator =
+    open fun fromUri(uri: Uri): Configurator =
         Configurator(this) { BilanSource.ContentUri(uri) }
 
-    fun fromBytes(bytes: ByteArray): Configurator =
+    open fun fromBytes(bytes: ByteArray): Configurator =
         Configurator(this) { BilanSource.Bytes(bytes) }
 
     /** Reads [stream] once on a worker thread, closes it, and opens the bytes. */
-    fun fromStream(stream: InputStream): Configurator =
+    open fun fromStream(stream: InputStream): Configurator =
         Configurator(this) { BilanSource.Bytes(stream.use { it.readBytes() }) }
 
     /**
@@ -368,7 +368,7 @@ open class PDFView @JvmOverloads constructor(
      * [BilanSource.RemoteUrl]) and opens it. Legacy AndroidPdfViewer
      * offered no URL loading.
      */
-    fun fromUrl(url: String): Configurator =
+    open fun fromUrl(url: String): Configurator =
         Configurator(this) { BilanSource.RemoteUrl(url) }
 
     /**
@@ -378,7 +378,7 @@ open class PDFView @JvmOverloads constructor(
      * are called with a [com.shockwave.pdfium.PdfiumCore] and their pdfium document
      * is rendered through [LegacyPdfEngine].
      */
-    fun fromSource(source: DocumentSource): Configurator {
+    open fun fromSource(source: DocumentSource): Configurator {
         val backed = source as? BilanBackedSource
         return if (backed != null) {
             Configurator(
@@ -396,42 +396,42 @@ open class PDFView @JvmOverloads constructor(
 
     // ---------------------------------------------------------------- navigation and state
 
-    fun jumpTo(page: Int, animate: Boolean) {
+    open fun jumpTo(page: Int, animate: Boolean) {
         if (pageCount <= 0) return
         val target = page.coerceIn(0, pageCount - 1)
         inner.goToPage(target, animate)
     }
 
-    fun jumpTo(page: Int) {
+    open fun jumpTo(page: Int) {
         jumpTo(page, false)
     }
 
-    fun setNightMode(nightMode: Boolean) {
+    open fun setNightMode(nightMode: Boolean) {
         nightModeFlag = nightMode
         inner.setPageNightMode(nightMode)
     }
 
-    fun setSwipeEnabled(enableSwipe: Boolean) {
+    open fun setSwipeEnabled(enableSwipe: Boolean) {
         swipeEnabledFlag = enableSwipe
         inner.setSwipeEnabled(enableSwipe)
     }
 
-    fun enableAnnotationRendering(annotationRendering: Boolean) {
+    open fun enableAnnotationRendering(annotationRendering: Boolean) {
         annotationRenderingFlag = annotationRendering
         inner.setAnnotationRendering(annotationRendering)
     }
 
-    fun enableAntialiasing(enableAntialiasing: Boolean) {
+    open fun enableAntialiasing(enableAntialiasing: Boolean) {
         antialiasingFlag = enableAntialiasing
         inner.setAntialiasing(enableAntialiasing)
     }
 
-    fun setPageSnap(pageSnap: Boolean) {
+    open fun setPageSnap(pageSnap: Boolean) {
         pageSnapFlag = pageSnap
         syncSnap()
     }
 
-    fun setPageFling(pageFling: Boolean) {
+    open fun setPageFling(pageFling: Boolean) {
         pageFlingFlag = pageFling
         syncSnap()
     }
@@ -441,44 +441,44 @@ open class PDFView @JvmOverloads constructor(
         inner.setPageFlingEnabled(pageFlingFlag)
     }
 
-    fun useBestQuality(bestQuality: Boolean) {
+    open fun useBestQuality(bestQuality: Boolean) {
         bestQualityFlag = bestQuality
         inner.setBestQuality(bestQuality)
     }
 
-    fun enableRenderDuringScale(enable: Boolean) {
+    open fun enableRenderDuringScale(enable: Boolean) {
         renderDuringScaleFlag = enable
         inner.setRenderDuringScaleEnabled(enable)
     }
 
-    fun zoomTo(zoom: Float) {
+    open fun zoomTo(zoom: Float) {
         inner.setZoom(zoom)
     }
 
-    fun zoomCenteredTo(zoom: Float, pivot: PointF) {
+    open fun zoomCenteredTo(zoom: Float, pivot: PointF) {
         val target = zoom.takeIf { it.isFinite() }?.coerceIn(minZoom, maxZoom) ?: minZoom
         inner.setZoomAround(target, pivot.x, pivot.y)
     }
 
-    fun zoomCenteredRelativeTo(dzoom: Float, pivot: PointF) {
+    open fun zoomCenteredRelativeTo(dzoom: Float, pivot: PointF) {
         val relative = dzoom.takeIf { it.isFinite() && it > 0f } ?: 1f
         val target = (getZoom() * relative).coerceIn(minZoom, maxZoom)
         zoomCenteredTo(target, pivot)
     }
 
-    fun resetZoom() {
+    open fun resetZoom() {
         zoomTo(minZoom)
     }
 
-    fun resetZoomWithAnimation() {
+    open fun resetZoomWithAnimation() {
         zoomWithAnimation(minZoom)
     }
 
-    fun zoomWithAnimation(scale: Float) {
+    open fun zoomWithAnimation(scale: Float) {
         zoomWithAnimation(width / 2f, height / 2f, scale)
     }
 
-    fun zoomWithAnimation(centerX: Float, centerY: Float, scale: Float) {
+    open fun zoomWithAnimation(centerX: Float, centerY: Float, scale: Float) {
         val target = scale.takeIf { it.isFinite() }?.coerceIn(minZoom, maxZoom) ?: return
         val from = getZoom()
         if (!isAttachedToWindow || width <= 0 || height <= 0) {
@@ -512,7 +512,7 @@ open class PDFView @JvmOverloads constructor(
         }
     }
 
-    fun fitToWidth(page: Int) {
+    open fun fitToWidth(page: Int) {
         val target = page.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
         val pageWidth = if (target in 0 until pageCount) {
             inner.pageSizeAt(target, 1f).first
@@ -528,36 +528,36 @@ open class PDFView @JvmOverloads constructor(
         inner.goToPage(target)
     }
 
-    fun moveTo(offsetX: Float, offsetY: Float) {
+    open fun moveTo(offsetX: Float, offsetY: Float) {
         moveTo(offsetX, offsetY, true)
     }
 
-    fun moveTo(offsetX: Float, offsetY: Float, moveHandle: Boolean) {
+    open fun moveTo(offsetX: Float, offsetY: Float, moveHandle: Boolean) {
         inner.moveDocumentTo(offsetX, offsetY)
         inner.loadPageByOffset()
         if (moveHandle) scrollHandle?.setScroll(getPositionOffset())
     }
 
-    fun moveRelativeTo(dx: Float, dy: Float) {
+    open fun moveRelativeTo(dx: Float, dy: Float) {
         moveTo(currentXOffset + dx, currentYOffset + dy)
     }
 
-    fun setPositionOffset(progress: Float) {
+    open fun setPositionOffset(progress: Float) {
         setPositionOffset(progress, true)
     }
 
-    fun setPositionOffset(progress: Float, moveHandle: Boolean) {
+    open fun setPositionOffset(progress: Float, moveHandle: Boolean) {
         if (pageCount <= 0) return
         val clamped = progress.coerceIn(0f, 1f)
         inner.scrollToProgress(clamped)
         if (moveHandle) scrollHandle?.setScroll(clamped)
     }
 
-    fun stopFling() {
+    open fun stopFling() {
         inner.stopScroll()
     }
 
-    fun loadPages() {
+    open fun loadPages() {
         // Pages render lazily in the RecyclerView-backed viewer.
     }
 
@@ -565,32 +565,32 @@ open class PDFView @JvmOverloads constructor(
      * Legacy rendering callback kept for API compatibility. BilanPDF's
      * RecyclerView-backed viewer renders and caches its own page bitmaps.
      */
-    fun onBitmapRendered(part: PagePart) {
+    open fun onBitmapRendered(part: PagePart) {
         // No-op: the underlying viewer owns its cache and rendering pipeline.
     }
 
-    fun performPageSnap() {
+    open fun performPageSnap() {
         if (pageCount > 0) inner.performPageSnap()
     }
 
-    fun getPageAtPositionOffset(positionOffset: Float): Int =
+    open fun getPageAtPositionOffset(positionOffset: Float): Int =
         inner.pageAtPositionOffset(positionOffset)
 
     /** Base page size in view pixels at zoom 1, like AndroidPdfViewer's PdfFile. */
-    fun getPageSize(pageIndex: Int): SizeF {
+    open fun getPageSize(pageIndex: Int): SizeF {
         if (pageIndex !in 0 until pageCount) return SizeF(0f, 0f)
         val (width, height) = inner.pageSizeAt(pageIndex, 1f)
         return SizeF(width, height)
     }
 
-    fun documentFitsView(): Boolean = inner.documentFitsView()
+    open fun documentFitsView(): Boolean = inner.documentFitsView()
 
-    fun pageFillsScreen(): Boolean = inner.pageFillsScreen()
+    open fun pageFillsScreen(): Boolean = inner.pageFillsScreen()
 
     // ---------------------------------------------------------------- document data
 
     /** Legacy document metadata, or null before loading. */
-    fun getDocumentMeta(): PdfDocument.Meta? {
+    open fun getDocumentMeta(): PdfDocument.Meta? {
         val meta = ownedDocument?.metadata() ?: return null
         return object : PdfDocument.Meta() {
             override fun getTitle(): String? = meta.title
@@ -605,14 +605,14 @@ open class PDFView @JvmOverloads constructor(
     }
 
     /** Legacy outline as pdfium bookmark objects. */
-    fun getTableOfContents(): List<PdfDocument.Bookmark> =
+    open fun getTableOfContents(): List<PdfDocument.Bookmark> =
         ownedDocument?.tableOfContents()?.map { it.toLegacy() } ?: emptyList()
 
     /**
      * Link rectangles for a displayed page (0-based page index in the loaded
      * page list). Bounds are in PDF points, like pdfium's link rectangles.
      */
-    fun getLinks(page: Int): List<PdfDocument.Link> {
+    open fun getLinks(page: Int): List<PdfDocument.Link> {
         val doc = ownedDocument ?: return emptyList()
         if (page !in 0 until pageCount) return emptyList()
         val sourcePage = inner.documentPageAt(page)
@@ -655,7 +655,7 @@ open class PDFView @JvmOverloads constructor(
      * Releases the current document and view and prepares this `PDFView` for a
      * later `load()`. Safe to call more than once.
      */
-    fun recycle() {
+    open fun recycle() {
         zoomAnimator?.cancel()
         zoomAnimator = null
         loadGeneration++
@@ -698,9 +698,6 @@ open class PDFView @JvmOverloads constructor(
         bestQualityFlag = false
         renderDuringScaleFlag = false
         rtlOverride = null
-        minZoom = DEFAULT_MIN_SCALE
-        midZoom = DEFAULT_MID_SCALE
-        maxZoom = DEFAULT_MAX_SCALE
     }
 
     internal fun load(configurator: Configurator) {
@@ -977,88 +974,88 @@ open class PDFView @JvmOverloads constructor(
         internal var drawAllListener: OnDrawListener? = null
 
         /** Legacy subset/order of document pages. Invalid indices are ignored. */
-        fun pages(vararg pageNumbers: Int) = apply {
+        open fun pages(vararg pageNumbers: Int) = apply {
             this.pageNumbers = pageNumbers.copyOf()
         }
 
-        fun enableSwipe(enableSwipe: Boolean) = apply { swipeEnabled = enableSwipe }
+        open fun enableSwipe(enableSwipe: Boolean) = apply { swipeEnabled = enableSwipe }
 
-        fun enableDoubletap(enableDoubletap: Boolean) =
+        open fun enableDoubletap(enableDoubletap: Boolean) =
             apply { doubleTapEnabled = enableDoubletap }
 
-        fun enableAnnotationRendering(annotationRendering: Boolean) =
+        open fun enableAnnotationRendering(annotationRendering: Boolean) =
             apply { this.annotationRendering = annotationRendering }
 
-        fun onDraw(onDrawListener: OnDrawListener) = apply { drawListener = onDrawListener }
+        open fun onDraw(onDrawListener: OnDrawListener?) = apply { drawListener = onDrawListener }
 
-        fun onDrawAll(onDrawAllListener: OnDrawListener) =
+        open fun onDrawAll(onDrawAllListener: OnDrawListener?) =
             apply { drawAllListener = onDrawAllListener }
 
-        fun onLoad(onLoadCompleteListener: OnLoadCompleteListener) =
+        open fun onLoad(onLoadCompleteListener: OnLoadCompleteListener?) =
             apply { loadListener = onLoadCompleteListener }
 
-        fun onPageScroll(onPageScrollListener: OnPageScrollListener) =
+        open fun onPageScroll(onPageScrollListener: OnPageScrollListener?) =
             apply { pageScrollListener = onPageScrollListener }
 
-        fun onError(onErrorListener: OnErrorListener) = apply {
-            errorCallback = { error -> onErrorListener.onError(error) }
+        open fun onError(onErrorListener: OnErrorListener?) = apply {
+            errorCallback = onErrorListener?.let { listener -> { error -> listener.onError(error) } }
         }
 
         /** Kotlin function overload kept from 0.2.0; hidden from Java so Java lambdas target [OnErrorListener]. */
         @JvmSynthetic
-        fun onError(block: (Throwable) -> Unit) = apply {
+        open fun onError(block: (Throwable) -> Unit) = apply {
             errorCallback = block
         }
 
-        fun onPageError(onPageErrorListener: OnPageErrorListener) =
+        open fun onPageError(onPageErrorListener: OnPageErrorListener?) =
             apply { pageErrorListener = onPageErrorListener }
 
-        fun onPageChange(onPageChangeListener: OnPageChangeListener) =
+        open fun onPageChange(onPageChangeListener: OnPageChangeListener?) =
             apply { pageChangeListener = onPageChangeListener }
 
-        fun onRender(onRenderListener: OnRenderListener) =
+        open fun onRender(onRenderListener: OnRenderListener?) =
             apply { renderListener = onRenderListener }
 
-        fun onTap(onTapListener: OnTapListener) = apply { tapListener = onTapListener }
+        open fun onTap(onTapListener: OnTapListener?) = apply { tapListener = onTapListener }
 
-        fun onLongPress(onLongPressListener: OnLongPressListener) =
+        open fun onLongPress(onLongPressListener: OnLongPressListener?) =
             apply { longPressListener = onLongPressListener }
 
-        fun linkHandler(linkHandler: LinkHandler) = apply { linkHandlerRef = linkHandler }
+        open fun linkHandler(linkHandler: LinkHandler?) = apply { linkHandlerRef = linkHandler }
 
-        fun defaultPage(defaultPage: Int) = apply { defaultPageNumber = defaultPage }
+        open fun defaultPage(defaultPage: Int) = apply { defaultPageNumber = defaultPage }
 
-        fun swipeHorizontal(swipeHorizontal: Boolean) =
+        open fun swipeHorizontal(swipeHorizontal: Boolean) =
             apply { swipeHorizontalEnabled = swipeHorizontal }
 
-        fun password(password: String?) = apply { passwordValue = password }
+        open fun password(password: String?) = apply { passwordValue = password }
 
-        fun scrollHandle(scrollHandle: ScrollHandle) = apply { scrollHandleRef = scrollHandle }
+        open fun scrollHandle(scrollHandle: ScrollHandle?) = apply { scrollHandleRef = scrollHandle }
 
-        fun enableAntialiasing(antialiasing: Boolean) = apply { this.antialiasing = antialiasing }
+        open fun enableAntialiasing(antialiasing: Boolean) = apply { this.antialiasing = antialiasing }
 
         /** Spacing between pages in dp (as in AndroidPdfViewer). */
-        fun spacing(spacing: Int) = apply { this.spacingDp = spacing }
+        open fun spacing(spacing: Int) = apply { this.spacingDp = spacing }
 
-        fun autoSpacing(autoSpacing: Boolean) = apply { autoSpacingEnabled = autoSpacing }
+        open fun autoSpacing(autoSpacing: Boolean) = apply { autoSpacingEnabled = autoSpacing }
 
-        fun pageFitPolicy(pageFitPolicy: FitPolicy) =
-            apply { fitPolicy = pageFitPolicy }
+        open fun pageFitPolicy(pageFitPolicy: FitPolicy?) =
+            apply { if (pageFitPolicy != null) fitPolicy = pageFitPolicy }
 
-        fun fitEachPage(fitEachPage: Boolean) = apply { fitEachPageEnabled = fitEachPage }
+        open fun fitEachPage(fitEachPage: Boolean) = apply { fitEachPageEnabled = fitEachPage }
 
-        fun pageSnap(pageSnap: Boolean) = apply { pageSnapEnabled = pageSnap }
+        open fun pageSnap(pageSnap: Boolean) = apply { pageSnapEnabled = pageSnap }
 
-        fun pageFling(pageFling: Boolean) = apply { pageFlingEnabled = pageFling }
+        open fun pageFling(pageFling: Boolean) = apply { pageFlingEnabled = pageFling }
 
         /** Extension (not in legacy AndroidPdfViewer): reverse horizontal pages for RTL. */
-        fun rtl(rtl: Boolean) = apply { rtlEnabled = rtl }
+        open fun rtl(rtl: Boolean) = apply { rtlEnabled = rtl }
 
-        fun nightMode(nightMode: Boolean) = apply { nightModeEnabled = nightMode }
+        open fun nightMode(nightMode: Boolean) = apply { nightModeEnabled = nightMode }
 
-        fun disableLongpress() = apply { this.longPressEnabled = false }
+        open fun disableLongpress() = apply { this.longPressEnabled = false }
 
-        fun load() {
+        open fun load() {
             view.load(this)
         }
     }

@@ -299,8 +299,15 @@ class PdfTools(context: Context) {
                         options.dpi.toFloat(),
                         com.tom_roush.pdfbox.rendering.ImageType.ARGB
                     )
-                    val image = PDImageXObject.createFromByteArray(output, bitmapToPng(bitmap), "nup-$sourceIndex")
-                    bitmap.recycle()
+                    val image = try {
+                        PDImageXObject.createFromByteArray(
+                            output,
+                            bitmapToPng(bitmap),
+                            "nup-$sourceIndex"
+                        )
+                    } finally {
+                        bitmap.recycle()
+                    }
 
                     val usableWidth = page.mediaBox.width - 2f * options.marginPoints -
                         (options.columns - 1) * options.gutterPoints

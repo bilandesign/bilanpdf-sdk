@@ -249,7 +249,7 @@ Low scan resolution, complex page layout or poor old print quality can affect re
 
 The `bilanpdf-tools` module provides a wide range of document processing and editing operations.
 
-Project documentation lists **25 operations** covering pages, forms, images, metadata, secure and surgical redaction, and a number of copy creation and modification operations.
+Project documentation lists **32 operations** covering pages, forms, images, metadata, attachments, secure and surgical redaction, N-up, text comparison, PDF/A preparation, optimization, and a number of copy creation and modification operations.
 
 The module uses PDFBox-Android for most file processing operations, while surgical redaction relies on PDFium through Rust.
 
@@ -285,7 +285,7 @@ The library also supports adding text watermarks using the font supported in the
 
 These functions serve cases such as preparing review reports or distributing copies with identifying text.
 
-There are documented limits on Arabic text support in the current watermark because it uses the standard Helvetica font — an aspect to consider when designing the product experience.
+Watermarks use Helvetica for Latin-1 text and embed the bundled Amiri font with limited contextual shaping for Arabic; full OpenType shaping remains a documented limit.
 
 ### Working with images
 
@@ -654,12 +654,12 @@ Rendering, link, text selection and annotation events can be handled according t
 
 `BilanPdfComposeKit` and `rememberBilanPdfComposeKit` provide ready-made APIs over SDK modules:
 
-- `BilanPdfComposeTools`: all 25 PDF tools, forms, and secure and surgical redaction.
+- `BilanPdfComposeTools`: all 32 PDF tools, forms, and secure and surgical redaction.
 - `BilanPdfComposeStorage`: search and indexing, library, reading data, backup and restore.
 - `BilanPdfComposeOcr`, `BilanPdfComposeSigning` and `BilanPdfComposeExport`: OCR, signing, export and import.
 - `BilanPdfOperationState` and `rememberBilanPdfOperationState`: track running state, result and error.
 
-The Compose module is covered by **13 instrumented tests** covering the viewer, state, ViewModel/Host lifecycle, tools, forms, secure redaction, search, library, reading, backup, OCR, signing and export. Surgical redaction is passed through to `PdfTools` and requires the native Rust library, while the Compose test covers secure redaction. `bilanpdf-duplicates` is not in the Kit but is callable directly from Kotlin/Compose, and `bilanpdf-compat-androidpdfviewer` is not wrapped because AndroidPdfViewer itself has no native Compose API.
+The Compose module is covered by **14 instrumented tests** covering the viewer, state, ViewModel/Host lifecycle, remembered document lifecycle, tools, forms, secure redaction, search, library, reading, backup, OCR, signing and export. Surgical redaction is passed through to `PdfTools` and requires the native Rust library, while the Compose test covers secure redaction. `bilanpdf-duplicates` is not in the Kit but is callable directly from Kotlin/Compose, and `bilanpdf-compat-androidpdfviewer` is not wrapped because AndroidPdfViewer itself has no native Compose API.
 
 ---
 
@@ -673,13 +673,13 @@ Developers can open a document, navigate between pages, control zoom, display mo
 
 ### Processing functions from Flutter
 
-On Android, the plugin covers **25 of 25 PDF tools**, plus forms (read, fill and create), search, annotations import/export, the local library (tags, folders, statistics, backup and restore), reading data (bookmarks, notes, quotes), OCR and searchable PDF creation, digital signing, DOCX export, and secure and surgical redaction (`redact`).
+On Android, the plugin exposes **all 32 PDF tools**, plus forms (read, fill and create), search, annotations import/export, the local library (tags, folders, statistics, backup and restore), reading data (bookmarks, notes, quotes), OCR and searchable PDF creation, digital signing, DOCX/HTML export, and secure and surgical redaction (`redact`).
 
 These integrations help developers build a Flutter UI while leveraging the SDK implementation on Android.
 
 ### Testing and verification
 
-The project covers the plugin with **25 Dart tests**, plus a real integration test on the emulator verifying the viewer, search, forms, annotations, tools, watermark, secure redaction, DOCX, OCR, form filling, library, backup and reading data.
+The project covers the plugin with **28 Dart tests**, plus a real integration test on the emulator verifying the viewer, search, forms, annotations, tools, watermark, secure redaction, DOCX, OCR, form filling, library, backup and reading data.
 
 Surgical redaction is available in the Flutter API but requires the native Rust library not bundled in the example APK, so the integration test covers secure redaction only.
 
@@ -841,7 +841,7 @@ The BilanPDF project documents JVM test results and Android tests that require a
 
 Documented test areas include opening documents and rendering pages, lifecycle management, database migrations, search, editing operations, OCR, and the different APIs.
 
-The reviewed support matrix lists **125 JVM tests, 198 device tests, 20 Rust tests and 28 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
+The reviewed support matrix lists **125 JVM tests, 200 device tests, 20 Rust tests and 28 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
 
 These numbers reflect a documented project state at a point in time and may change as modules and tests are updated.
 
@@ -989,8 +989,8 @@ An open-source, Arabic-first, multi-capability PDF library designed to give deve
 |---|---|
 | Kotlin (Android) | ✅ supported |
 | Java (Android) | ✅ supported |
-| Jetpack Compose | ✅ supported: viewer, lifecycle ViewModel/Host, all 25 PDF tools (surgical redaction requires the Rust native library), forms, search, library/reading/backup, OCR, signing and export; 13 instrumented tests |
-| Flutter (Android) | 🟡 broad coverage (all 25 PDF tools exposed); 25 Dart tests and an on-device integration test |
+| Jetpack Compose | ✅ supported: viewer, lifecycle ViewModel/Host, all 32 PDF tools (surgical redaction requires the Rust native library), forms, search, library/reading/backup, OCR, signing and export; 14 instrumented tests |
+| Flutter (Android) | 🟡 broad coverage (all 32 PDF tools exposed); 28 Dart tests and an on-device integration test |
 | iOS (Swift, Flutter plugin) | 🟡 implementation written, **not yet compiled or tested** |
 | Web (WASM/JS) | 🟡 text core, browser demo, OCR and IndexedDB library verified in headless Chrome; no npm package or Web signatures yet |
 

@@ -2,10 +2,11 @@ package com.bilandesgin.bilanpdf.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -24,6 +25,7 @@ import com.bilandesgin.bilanpdf.viewer.PageFitMode
 import com.bilandesgin.bilanpdf.viewer.PageTextRun
 import com.bilandesgin.bilanpdf.viewer.SelectionMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
@@ -146,8 +148,11 @@ fun rememberBilanPdfDocument(
 ): BilanPdfDocument? {
     val currentOnError by rememberUpdatedState(onError)
     val holder = remember { DocumentHolder() }
-    val document by produceState<BilanPdfDocument?>(null, engine, source, password) {
-        value = withContext(Dispatchers.IO) {
+    val documentState = remember { mutableStateOf<BilanPdfDocument?>(null) }
+
+    LaunchedEffect(engine, source, password) {
+        val generation = ++holder.generation
+        val opened = withContext(Dispatchers.IO + NonCancellable) {
             try {
                 BilanPDF.open(engine, source, password)
             } catch (t: Throwable) {
@@ -155,18 +160,32 @@ fun rememberBilanPdfDocument(
                 null
             }
         }
-        holder.document = value
+        if (generation != holder.generation) {
+            opened?.close()
+            return@LaunchedEffect
+        }
+        val previous = holder.document
+        holder.document = opened
+        documentState.value = opened
+        previous?.close()
     }
 
     DisposableEffect(Unit) {
-        onDispose { holder.document?.close() }
+        onDispose {
+            holder.generation++
+            val current = holder.document
+            holder.document = null
+            documentState.value = null
+            current?.close()
+        }
     }
 
-    return document
+    return documentState.value
 }
 
 private class DocumentHolder {
     var document: BilanPdfDocument? = null
+    var generation: Int = 0
 }
 
 /**

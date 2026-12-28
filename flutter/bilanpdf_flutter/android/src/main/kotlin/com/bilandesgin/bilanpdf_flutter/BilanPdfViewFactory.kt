@@ -29,7 +29,8 @@ class BilanPdfViewFactory(
             engine = engine,
             onSelection = onSelection,
             onLink = onLink,
-            onPage = onPage
+            onPage = onPage,
+            onDisposed = { views.remove(controllerId) }
         )
         views[controllerId] = view
         return view

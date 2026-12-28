@@ -167,4 +167,54 @@ class BilanPdfViewerTest {
         assertTrue(document.isClosed)
         file.delete()
     }
+
+    @Test
+    fun rememberedDocumentClosesPreviousWhenSourceChanges() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val bytes = instrumentation.context.assets.open("sample.pdf").use { it.readBytes() }
+        val firstFile = File(context.filesDir, "compose-remembered-a.pdf").apply {
+            writeBytes(bytes)
+        }
+        val secondFile = File(context.filesDir, "compose-remembered-b.pdf").apply {
+            writeBytes(bytes)
+        }
+        val engine = PdfiumEngine(context)
+        val show = mutableStateOf(true)
+        val source = mutableStateOf<DocumentSource>(DocumentSource.LocalFile(firstFile))
+        var first: BilanPdfDocument? = null
+        var second: BilanPdfDocument? = null
+
+        composeRule.setContent {
+            if (show.value) {
+                val document = rememberBilanPdfDocument(engine, source.value)
+                if (document != null) {
+                    if (first == null) {
+                        first = document
+                    } else if (document !== first) {
+                        second = document
+                    }
+                    BilanPdfViewer(document = document)
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 15_000) { first != null }
+        val initial = first!!
+        assertFalse(initial.isClosed)
+        composeRule.runOnUiThread {
+            source.value = DocumentSource.LocalFile(secondFile)
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            second != null && initial.isClosed
+        }
+        val replacement = second!!
+        assertTrue(initial.isClosed)
+        assertFalse(replacement.isClosed)
+
+        disposeViewer(show)
+        assertTrue(replacement.isClosed)
+        firstFile.delete()
+        secondFile.delete()
+    }
 }

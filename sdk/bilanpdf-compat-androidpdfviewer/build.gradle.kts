@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.bilandesgin.bilanpdf.compat.androidpdfviewer"
+    namespace = "com.github.barteksc"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

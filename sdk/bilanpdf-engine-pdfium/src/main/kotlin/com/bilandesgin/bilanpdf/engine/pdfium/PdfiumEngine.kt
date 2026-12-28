@@ -61,7 +61,12 @@ class PdfiumEngine(context: Context) : PdfEngine {
         } ?: throw BilanPdfException("Provider returned a null descriptor for $uri")
 
         if (isSeekable(descriptor)) {
-            checkStructureDescriptor(descriptor)
+            try {
+                checkStructureDescriptor(descriptor)
+            } catch (t: Throwable) {
+                closeQuietly(descriptor)
+                throw t
+            }
             return openDescriptor(descriptor, null, password)
         }
 
@@ -136,6 +141,9 @@ class PdfiumEngine(context: Context) : PdfEngine {
         } catch (e: BilanPdfException) {
             if (!callerOwned) downloadTarget.delete()
             throw e
+        } catch (e: Exception) {
+            if (!callerOwned) downloadTarget.delete()
+            throw BilanPdfException("Failed to open downloaded PDF: ${downloadTarget}", e)
         }
     }
 

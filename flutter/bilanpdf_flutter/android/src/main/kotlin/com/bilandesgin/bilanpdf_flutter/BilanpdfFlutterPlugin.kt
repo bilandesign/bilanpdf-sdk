@@ -60,7 +60,9 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        val activeViews = views.values.toList()
         views.clear()
+        activeViews.forEach { runCatching { it.dispose() } }
 
         // Serialized after any in-flight library call, then the executor drains.
         if (!libraryExecutor.isShutdown) {
@@ -68,6 +70,7 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 database?.close()
                 database = null
                 library = null
+                readingRepository = null
             }
             libraryExecutor.shutdown()
         }
@@ -628,8 +631,7 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private fun library(): LibraryRepository {
         library?.let { return it }
-        val db = BilanPdfDatabase.build(appContext)
-        database = db
+        val db = database ?: BilanPdfDatabase.build(appContext).also { database = it }
         return LibraryRepository(db.libraryDao(), appContext.contentResolver)
             .also { library = it }
     }

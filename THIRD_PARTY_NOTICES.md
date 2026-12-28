@@ -1,8 +1,8 @@
 # Third-Party Notices
 
-**آخر تحديث:** 21 ديسمبر 2026
+**آخر تحديث:** 28 ديسمبر 2026
 
-يستخدم BilanPDF مكونات مفتوحة المصدر، ولكل مكوّن ترخيصه الخاص. هذه القائمة ملخصة؛ التدقيق الكامل والالتزامات في [docs/LICENSE_AUDIT.md](docs/LICENSE_AUDIT.md).
+يستخدم BilanPDF مكونات مفتوحة المصدر، ولكل مكوّن ترخيصه الخاص. هذه القائمة ملخصة؛ التدقيق الكامل والالتزامات موثقان داخليًا في مستودع التخطيط الخاص (ملفات `LICENSE_AUDIT*.md`).
 
 ## PDFium
 
@@ -65,7 +65,7 @@
 
 - المصدر: <https://github.com/google/fonts/tree/main/ofl/amiri>
 - الترخيص: SIL Open Font License 1.1 (نص الترخيص في `sdk/bilanpdf-ocr/src/main/assets/fonts/OFL.txt`).
-- الاستخدام: طبقة النص غير المرئية في `OcrPdfWriter` (تغطي العربية واللاتينية).
+- الاستخدام: طبقة النص غير المرئية في `OcrPdfWriter` (تغطي العربية واللاتينية)، والعلامة المائية العربية في `bilanpdf-tools` (`PdfTools.addWatermark`).
 
 ## مشاريع دُرست ولم تُضمَّن
 
@@ -73,4 +73,4 @@
 - [Artefact](https://github.com/ArtefactApp/Artefact) — Apache-2.0.
 - KotlinPdfium وHyntixPdfViewer وMJ PDF — AGPL/GPL: دراسة فقط، دون اقتباس.
 
-> هذه ليست SBOM. القائمة النهائية تُولد آلياً قبل أول إصدار عام.
+> هذه ليست SBOM كاملة. القائمة النهائية تُولد آلياً عبر مهمة `cyclonedxBom`، ونشر `0.1.0` و`0.2.0` قد تمّا؛ أي إصدار تالٍ يحتاج تحديث هذه القائمة والـSBOM قبل النشر.

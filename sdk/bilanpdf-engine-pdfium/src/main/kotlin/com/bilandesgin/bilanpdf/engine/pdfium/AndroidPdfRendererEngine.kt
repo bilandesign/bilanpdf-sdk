@@ -38,7 +38,6 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlin.math.roundToInt
 
 /**
  * [PdfEngine] backed by Android's built-in [PdfRenderer] (the OS PDFium
@@ -166,10 +165,20 @@ class AndroidPdfRendererEngine(context: Context) : PdfEngine {
             file to true
         }
         is DocumentSource.RemoteUrl -> {
-            val cache =
-                source.cacheFile?.takeIf { it.isFile && it.length() > 0 }
-            if (cache != null) cache to false
-            else download(source, newTempFile()) to true
+            val existing = source.cacheFile?.takeIf { it.isFile && it.length() > 0 }
+            if (existing != null) {
+                existing to false
+            } else {
+                val cacheFile = source.cacheFile
+                val target = cacheFile ?: newTempFile()
+                try {
+                    download(source, target)
+                } catch (t: Throwable) {
+                    if (cacheFile == null) target.delete()
+                    throw t
+                }
+                target to (cacheFile == null)
+            }
         }
     }
 

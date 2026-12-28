@@ -26,7 +26,7 @@ open class PageSizeCalculator(
         calculateMaxPages()
     }
 
-    fun calculate(pageSize: Size): SizeF {
+    open fun calculate(pageSize: Size): SizeF {
         if (pageSize.width <= 0 || pageSize.height <= 0) return SizeF(0f, 0f)
         val maxWidth = if (fitEachPage) viewSize.width.toFloat()
         else pageSize.width * widthRatio
@@ -39,9 +39,9 @@ open class PageSizeCalculator(
         }
     }
 
-    fun getOptimalMaxWidthPageSize(): SizeF = optimalMaxWidthPageSize
+    open fun getOptimalMaxWidthPageSize(): SizeF = optimalMaxWidthPageSize
 
-    fun getOptimalMaxHeightPageSize(): SizeF = optimalMaxHeightPageSize
+    open fun getOptimalMaxHeightPageSize(): SizeF = optimalMaxHeightPageSize
 
     private fun calculateMaxPages() {
         when (fitPolicy) {

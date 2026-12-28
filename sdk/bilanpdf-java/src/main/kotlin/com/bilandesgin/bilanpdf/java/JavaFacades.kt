@@ -1,6 +1,7 @@
 package com.bilandesgin.bilanpdf.java
 
 import android.content.Context
+import android.graphics.RectF
 import android.net.Uri
 import com.bilandesgin.bilanpdf.annotations.AnnotationExporter
 import com.bilandesgin.bilanpdf.annotations.AnnotationImporter
@@ -41,12 +42,15 @@ import com.bilandesgin.bilanpdf.tools.PdfAProfile
 import com.bilandesgin.bilanpdf.tools.PdfAPreparationResult
 import com.bilandesgin.bilanpdf.tools.PdfCheckBoxWidget
 import com.bilandesgin.bilanpdf.tools.PdfChoiceWidget
+import com.bilandesgin.bilanpdf.tools.PdfCropMargins
 import com.bilandesgin.bilanpdf.tools.PdfExtractedImage
 import com.bilandesgin.bilanpdf.tools.PdfFormField
 import com.bilandesgin.bilanpdf.tools.PdfImageSlot
+import com.bilandesgin.bilanpdf.tools.PdfRadioGroupWidget
 import com.bilandesgin.bilanpdf.tools.PdfStampPlacement
 import com.bilandesgin.bilanpdf.tools.PdfTextWidget
 import com.bilandesgin.bilanpdf.tools.PdfTools
+import com.bilandesgin.bilanpdf.tools.RedactionMode
 import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView
 import com.bilandesgin.bilanpdf.viewer.PageAnnotationMark
 import com.bilandesgin.bilanpdf.viewer.PageTextRun
@@ -77,6 +81,39 @@ class PdfToolsJava(context: Context) {
 
     fun reorderPages(source: Uri, order: List<Int>, destination: Uri) =
         blocking { tools.reorderPages(source, order, destination) }
+
+    fun insertPages(source: Uri, other: Uri, atIndex: Int, destination: Uri) =
+        blocking { tools.insertPages(source, other, atIndex, destination) }
+
+    fun cropPages(
+        source: Uri,
+        pages: List<Int>,
+        margins: PdfCropMargins,
+        destination: Uri
+    ) = blocking { tools.cropPages(source, pages, margins, destination) }
+
+    @JvmOverloads
+    fun setMetadata(
+        source: Uri,
+        destination: Uri,
+        title: String? = null,
+        author: String? = null,
+        subject: String? = null,
+        keywords: String? = null,
+        creator: String? = null,
+        producer: String? = null
+    ) = blocking {
+        tools.setMetadata(
+            source,
+            destination,
+            title,
+            author,
+            subject,
+            keywords,
+            creator,
+            producer
+        )
+    }
 
     fun rotatePages(source: Uri, pages: List<Int>, rotation: Int, destination: Uri) =
         blocking { tools.rotatePages(source, pages, rotation, destination) }
@@ -177,8 +214,34 @@ class PdfToolsJava(context: Context) {
     fun addChoiceField(source: Uri, field: PdfChoiceWidget, destination: Uri) =
         blocking { tools.addChoiceField(source, field, destination) }
 
+    fun addRadioGroup(source: Uri, field: PdfRadioGroupWidget, destination: Uri) =
+        blocking { tools.addRadioGroup(source, field, destination) }
+
     fun flattenForm(source: Uri, destination: Uri): Int =
         blocking { tools.flattenForm(source, destination) }
+
+    @JvmOverloads
+    fun redact(
+        source: Uri,
+        regionsByPage: Map<Int, List<RectF>>,
+        destination: Uri,
+        password: String? = null,
+        dpi: Int = 200
+    ) = blocking {
+        tools.redact(source, regionsByPage, destination, password, dpi)
+    }
+
+    @JvmOverloads
+    fun redact(
+        source: Uri,
+        regionsByPage: Map<Int, List<RectF>>,
+        destination: Uri,
+        mode: RedactionMode,
+        password: String? = null,
+        dpi: Int = 200
+    ) = blocking {
+        tools.redact(source, regionsByPage, destination, mode, password, dpi)
+    }
 
     fun extractImages(
         source: Uri,

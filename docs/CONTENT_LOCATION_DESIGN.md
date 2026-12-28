@@ -1,6 +1,7 @@
 # تصميم نموذج المحتوى والموقع (Content / Location)
 
 **الحالة:** ✅ منفذ في Room v6 (الخوارزمية، معاملة الدمج، الفصل، والاختبارات الآلية)، ثم أُضيف لاحقاً Room v7/v8 والتحقق البايتي (`DuplicateDetector.verifyByteIdentical`) وحذف الملف الأصلي (`LibraryRepository.deleteOriginal`)؛ التنبيهات والمعاينة المزدوجة منفذتان في تطبيق القارئ.
+**ملاحظة 28 ديسمبر 2026:** مخطط قاعدة البيانات الحالي هو **Room v9** (`BilanPdfDatabase.kt` مع `MIGRATION_8_9` لفهرس البحث FTS5)؛ هذا المستند يصف نموذج v6 التاريخي ويبقى صالحاً لمفهوم `contentKey`.
 **التاريخ:** 20 ديسمبر 2026
 **المرجع:** `BilanPDF_MASTER_PLAN.md`، `TECHNICAL_REVIEW_REPORT.md` (القسم 6.1)
 

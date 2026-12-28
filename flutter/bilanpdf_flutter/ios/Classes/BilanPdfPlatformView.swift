@@ -27,6 +27,7 @@ final class BilanPdfViewFactory: NSObject, FlutterPlatformViewFactory {
       arguments: params,
       channel: channel
     )
+    view.plugin = plugin
     plugin?.add(view)
     return view
   }
@@ -46,6 +47,7 @@ final class BilanPdfViewFactory: NSObject, FlutterPlatformViewFactory {
 final class BilanPdfPlatformView: NSObject, FlutterPlatformView {
 
   let viewId: Int64
+  weak var plugin: BilanpdfFlutterPlugin?
 
   private let channel: FlutterMethodChannel
   private let pdfView = PDFView()
@@ -100,6 +102,7 @@ final class BilanPdfPlatformView: NSObject, FlutterPlatformView {
   }
 
   deinit {
+    plugin?.remove(viewId)
     for observer in observers {
       NotificationCenter.default.removeObserver(observer)
     }

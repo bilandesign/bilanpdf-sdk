@@ -46,9 +46,6 @@ Optional, for the Rust text core:
 
 # One module
 .\gradlew.bat :sdk:bilanpdf-tools:connectedDebugAndroidTest
-
-# Translation completeness (if you add resources)
-python tools/i18n/check_translations.py
 ```
 
 Rust core:

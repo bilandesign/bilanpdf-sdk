@@ -18,7 +18,7 @@ import java.net.URL
  * downloads with timeouts/size limits on the engine's worker thread.
  * Preferred entry point is `PDFView.fromUrl(...)`.
  */
-class UrlSource(private val url: String) : DocumentSource, BilanBackedSource {
+open class UrlSource(private val url: String) : DocumentSource, BilanBackedSource {
 
     override fun toBilanSource(context: Context): BilanSource = BilanSource.RemoteUrl(url)
 
@@ -47,10 +47,17 @@ class UrlSource(private val url: String) : DocumentSource, BilanBackedSource {
                 connection.disconnect()
             }
             val descriptor = ParcelFileDescriptor.open(target, ParcelFileDescriptor.MODE_READ_ONLY)
-            try {
-                return core.newDocument(descriptor, password)
-            } finally {
-                descriptor.close()
+            return try {
+                // pdfium-android reads lazily from the descriptor with pread(), so
+                // the descriptor must stay open for the document lifetime (it is
+                // owned and closed by PdfDocument/PdfiumCore.closeDocument).
+                val document = core.newDocument(descriptor, password)
+                target.delete()
+                document
+            } catch (t: Throwable) {
+                runCatching { descriptor.close() }
+                target.delete()
+                throw t
             }
         } catch (e: IOException) {
             target.delete()

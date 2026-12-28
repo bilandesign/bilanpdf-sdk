@@ -125,7 +125,6 @@ class DocumentExporterTest {
         val document = unzipEntry(out, "word/document.xml")
         assertTrue(document.contains("Hello Word"))
         assertTrue(document.contains("Book"))
-        assertTrue(document.contains("[Content_Types]") || true)
         assertTrue(unzipEntry(out, "[Content_Types].xml").contains("wordprocessingml"))
     }
 

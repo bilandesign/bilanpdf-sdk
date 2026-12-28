@@ -9,7 +9,7 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.RelativeLayout
 import android.widget.TextView
-import com.bilandesgin.bilanpdf.compat.androidpdfviewer.R
+import com.github.barteksc.R
 import com.github.barteksc.pdfviewer.PDFView
 
 /**
@@ -21,10 +21,13 @@ open class DefaultScrollHandle @JvmOverloads constructor(
     private val inverted: Boolean = false
 ) : RelativeLayout(context), ScrollHandle {
 
-    private val textView = TextView(context).apply {
+    @JvmField
+    protected val textView = TextView(context).apply {
         setTextColor(Color.BLACK)
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
     }
+    @JvmField
+    protected val context: Context = super.getContext()
     private val handler = Handler(Looper.getMainLooper())
     private val hideRunnable = Runnable { hide() }
     private var pdfView: PDFView? = null
@@ -110,11 +113,11 @@ open class DefaultScrollHandle @JvmOverloads constructor(
         handler.postDelayed(hideRunnable, 1000)
     }
 
-    fun setTextColor(color: Int) {
+    open fun setTextColor(color: Int) {
         textView.setTextColor(color)
     }
 
-    fun setTextSize(size: Int) {
+    open fun setTextSize(size: Int) {
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size.toFloat())
     }
 

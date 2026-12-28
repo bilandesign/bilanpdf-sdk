@@ -1,6 +1,6 @@
 # دليل API — BilanPDF SDK
 
-**آخر تحديث:** 25 ديسمبر 2026
+**آخر تحديث:** 28 ديسمبر 2026
 **الحالة:** 0.2.0 منشور (15 وحدة)؛ 0.1.0 (14 وحدة) متاح أيضاً (واجهات قابلة للتغيير قبل 1.0)
 
 مرجع عملي لكل وحدات SDK. الأمثلة مبنية على الواجهات الفعلية في الكود.
@@ -318,7 +318,7 @@ AnnotationExporter(context).export(sourceUri, listOf(annotation), destinationUri
 val imported = AnnotationImporter(context).import(sourceUri)
 ```
 
-- يدعم التصدير: Highlight، Underline، StrikeOut، Text Note.
+- يدعم التصدير: Highlight، Underline، StrikeOut، Squiggly، Text Note.
 - Ink غير مدعوم.
 - الصفحات المدوّرة مرفوضة في التصدير ومتخطاة في الاستيراد.
 - `/NM` = معرّف التعليق للمزامنة.
@@ -359,11 +359,16 @@ val tools = PdfTools(context)
 | ضغط المستند | `compressPdf(source, destination, maxImageDimension, jpegQuality)` |
 | استخراج الصور | `extractImages(source) { slot -> destination }` |
 | إنشاء أزرار اختيار | `addRadioGroup(source, PdfRadioGroupWidget, destination)` |
+| مرفقات | `listAttachments(source)`, `addAttachments(source, inputs, destination)`, `extractAttachment(source, name, destination)` |
+| N-up | `nUp(source, destination, PdfNupOptions(columns, rows, dpi))` |
+| مقارنة النص | `compareText(left, right): PdfDocumentComparison` |
+| تجهيز PDF/A | `preparePdfA(source, destination, profile)` |
+| تحسين | `optimizePdf(source, destination): Int` |
 | الحجب الآمن | `redact(source, regionsByPage, destination, password, dpi)` |
 | الحجب الجراحي | `redact(source, regionsByPage, destination, RedactionMode.SURGICAL, password, dpi)` |
 
 ملاحظات:
-- العلامة المائية بخط Helvetica، لذا النص يجب أن يكون Latin-1.
+- العلامة المائية تستخدم Helvetica للنص اللاتيني (Latin-1)، وللعربية تُضمّن خط Amiri الموجود مع أشكال سياقية محدودة (وليست تشكيل OpenType كاملًا).
 - الصور تُفكّ مع subsampling بحد 2048px.
 - التوقيع البصري لا يغني عن التوقيع الرقمي بالشهادات (`bilanpdf-signatures`).
 - `RedactionMode.SECURE` هو الافتراضي ويعيد رسم الصفحة؛ `SURGICAL` تجريبي ويتطلب مكتبة Rust/PDFium، ويحذف الكائنات المتقاطعة فقط. يطبّق الوضعان تطهيراً بنيوياً لمستوى المستند بعد الحجب: `/Info` وXMP (الكتالوج/الصفحات/الموارد وForm XObjects) و`/AcroForm` وwidgets وتعليقات الملفات والملفات المدمجة وJavaScript (`OpenAction`/`/AA`/شجرة الأسماء/أفعال التعليقات) وOutlines وStructTreeRoot وMarkInfo، مع إزالة `/Metadata` و`/AA` و`/AF` من الصفحات. هذا تطهير بنيوي وليس ضماناً شكلياً ضد كل بنية مخفية، والوضع الجراحي لم يخضع لمدقق خارجي؛ راجع الحدود في [PDF_TOOLS.md](PDF_TOOLS.md) قبل الاعتماد عليهما لحجب عالي الضمان.
@@ -475,10 +480,12 @@ val height = exporter.exportPageImage(
 )
 exporter.exportAnnotations(source, annotations, annotatedDestination)
 exporter.exportDocx(source, docxDestination, title = "Book") // Word قابل للتحرير
+exporter.exportHtml(source, htmlDestination, rtl = true) // HTML نصّي UTF-8
 ```
 
 - كل الوجهات `Uri` (مستند SAF أو ملف عادي)، والمصدر لا يُعدَّل.
 - التحويل إلى Word محلي بالكامل (OOXML) بلا خدمات سحابية؛ ينتج فقرات نصية مع دعم عربي RTL وليس تخطيط الصفحة الأصلي.
+- تصدير HTML نصّي UTF-8 مع أقسام للصفحات واختيار RTL/LTR بسيط، وليس HTML غنيًا بالصور/التخطيط/الروابط.
 - صورة الصفحة تُرسم بـ PDFium ثم تُرمَّز PNG وتُحرَّر بعد الكتابة، ويُعاد الارتفاع بالبكسل.
 
 ---
@@ -520,7 +527,7 @@ document.close()
 ```
 
 - `PageDisplayMode.VERTICAL/HORIZONTAL`.
-- `PageFitMode.WIDTH/HEIGHT`.
+- `PageFitMode.WIDTH/HEIGHT/BOTH`.
 - الوضعان العمودي والأفقي يستخدمان `PageLayoutCalculator` (fitEachPage مسبقاً، `autoSpacing`، `spacing`، التدوير) مع إطار صفحة بحجمها المعروض وتمرير متقاطع عام.
 - `documentOffsetX()`/`documentOffsetY()` يتبعان `PDFView.moveTo` (سالب أثناء تجاوز المستند للعارض، وموجب للتوسيط عندما يكون أصغر).
 - `moveDocumentTo(offsetX, offsetY)` يطبق offset المحورين مع clamp ويعيد القيم المطبقة؛ `loadPageByOffset()` يحدّث الصفحة الحالية من منتصف إطار العرض.
@@ -613,7 +620,7 @@ Button(onClick = {
 
 merge.error?.let { Text(it.message.orEmpty()) }
 
-kit.tools          // 25 عملية PDF + النماذج + redact
+kit.tools          // 32 عملية PDF + النماذج + redact
 kit.storage        // البحث والفهرسة، المكتبة، بيانات القراءة، النسخ الاحتياطي
 kit.ocr            // استخراج النص وPDF قابل للبحث
 kit.signing        // التوقيع والتحقق (PAdES)
@@ -622,7 +629,7 @@ kit.export         // نص/Markdown/صور الصفحات/التعليقات/DOC
 
 - كل دوال `kit.tools` و`kit.storage` و`kit.ocr` و`kit.export` هي `suspend` وآمنة للاستدعاء من الخيط الرئيسي. `BilanPdfOperationState.run` يتتبع `isRunning` و`result` و`error` ويعيد رمي `CancellationException`.
 - يمكن إنشاء الواجهات منفصلة (`BilanPdfComposeTools(context)`، `BilanPdfComposeStorage(context, database)`، `BilanPdfComposeOcr(context)`، `BilanPdfComposeSigning()`، `BilanPdfComposeExport(context)`). عند تمرير قاعدة بيانات خاصة استخدم `BilanPdfComposeKit(context, database)` واغلق القاعدة بنفسك.
-- `BilanPdfComposeTools` يغطي 25 عملية: `merge`, `extractPages`, `removePages`, `reorderPages`, `insertPages`, `cropPages`, `setMetadata`, `rotatePages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `imagesToPdf`, `stampImage`, `extractText`, `formFields`, `fillForm`, `extractImages`, `compressPdf`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `flattenForm`, `redact`. الحجب الافتراضي آمن:
+- `BilanPdfComposeTools` يغطي 32 عملية: `merge`, `extractPages`, `removePages`, `reorderPages`, `insertPages`, `cropPages`, `setMetadata`, `rotatePages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `imagesToPdf`, `stampImage`, `extractText`, `formFields`, `fillForm`, `extractImages`, `compressPdf`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `flattenForm`, `listAttachments`, `nUp`, `compareText`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `redact`. الحجب الافتراضي آمن:
 
 ```kotlin
 kit.tools.redact(
@@ -691,7 +698,7 @@ BilanPdfDocumentHost(engine, source, viewModel = viewModel) { document, viewerSt
 }
 ```
 
-- تغطية الاختبارات: 13 اختبار instrumented في `bilanpdf-compose` تشمل العارض والحالة، دورة حياة ViewModel/Host، `rememberBilanPdfComposeKit`، الأدوات والنماذج والحجب، البحث والمكتبة والقراءة والنسخ الاحتياطي، OCR، التوقيع، والتصدير.
+- تغطية الاختبارات: 14 اختبار instrumented في `bilanpdf-compose` تشمل العارض والحالة، دورة حياة ViewModel/Host، `rememberBilanPdfComposeKit`، `rememberBilanPdfDocument` (بما في ذلك إغلاق المستند السابق عند تغيير المصدر)، الأدوات والنماذج والحجب، البحث والمكتبة والقراءة والنسخ الاحتياطي، OCR، التوقيع، والتصدير.
 
 ### توافق AndroidPdfViewer وCompose
 
@@ -775,7 +782,7 @@ AddDocumentResult added = blocking(cont -> library.addDocument(uri, null, cont))
 implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
 ```
 
-تتطلب الوحدة `compileSdk 37.1` و`minSdk 23`، وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. تحتوي الحزمة المنشورة `0.2.0` على مجموعة فرعية أولية فقط؛ أما المصدر على `main` (غير منشور بعد) فيضيف `fromStream`/`fromSource` و`pages` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` والمستمعات (`OnErrorListener` و`OnPageErrorListener` و`OnDrawListener` و`OnTapListener` و`OnLongPressListener` وغيرها) وأدوات التكبير/التمرير و`recycle()` القابل لإعادة الاستخدام، مع جسر `DocumentSource` المخصصة والأصناف العامة القديمة `PagePart` و`Callbacks` و`util.*` (`ArrayUtils`، `Constants`، `FileUtils`، `MathUtils`، `PageSizeCalculator`، `SnapEdge`، `Util`). التخطيط والتكبير والـsnap/fling والروابط والتدوير تعمل في الوضعين العمودي والأفقي، مع قيود موثقة (الأصناف الداخلية لـ AndroidPdfViewer غير معاد تنفيذها، والرسوم المتحركة فورية عدا `jumpTo(page, true)`، و`zoomTo` مقيّد بالحدود في compat). AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل وقائمة النطاق الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
+تتطلب الوحدة `compileSdk 37.1` و`minSdk 23`، وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. تحتوي الحزمة المنشورة `0.2.0` على مجموعة فرعية أولية فقط؛ أما المصدر على `main` (غير منشور بعد) فيضيف `fromStream`/`fromSource` و`pages` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` والمستمعات (`OnErrorListener` و`OnPageErrorListener` و`OnDrawListener` و`OnTapListener` و`OnLongPressListener` وغيرها) وأدوات التكبير/التمرير و`recycle()` القابل لإعادة الاستخدام، مع جسر `DocumentSource` المخصصة والأصناف العامة القديمة `PagePart` و`Callbacks` و`util.*` (`ArrayUtils`، `Constants`، `FileUtils`، `MathUtils`، `PageSizeCalculator`، `SnapEdge`، `Util`) والموارد الأصلية (`default_scroll_handle_*`، `handle_bg`، `handle_stroke`، `ScrollBar` styleable). التخطيط والتكبير والـsnap/fling والروابط والتدوير تعمل في الوضعين العمودي والأفقي، و`zoomWithAnimation`/`resetZoomWithAnimation` تستخدمان `ValueAnimator` (400ms، `DecelerateInterpolator`) عند الالتصاق، و`jumpTo(page, true)` تمرير ناعم. قيود موثقة: الأصناف الداخلية (package-private) لـ AndroidPdfViewer غير معاد تنفيذها، و`zoomTo` مقيّد بالحدود في compat، و`zoomTo`/أبعاد الصفحة تعيد الحجم الأساسي عند zoom 1. AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل وقائمة النطاق الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
 
 ---
 
@@ -788,6 +795,7 @@ implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
 | `PageIndexOutOfBoundsException` | فهرس صفحة غير صالح |
 | `UnsupportedDocumentSourceException` | مصدر لا يدعمه المحرك |
 | `DocumentPasswordException` | كلمة مرور ناقصة/خاطئة |
+| `CorruptPdfException` | مدخل فارغ أو غير PDF رُفض بواسطة الحارس البنيوي قبل المحرك |
 
 `IllegalArgumentException` تخرج كما هي من `require` في بعض الوحدات (مثل `PdfTools`).
 
@@ -834,7 +842,7 @@ controller.pageChanges.listen((page) { /* الصفحة الحالية */ });
 - `pageChanges` تُطلق أيضاً عند التمرير وتحدد الصفحة بمنتصف إطار العرض.
 - معالجة المستند: `extractText()`، `compress()` (تعيد المسار وعدد الصور)، `sign(keystorePath, password, reason)` (تعيد المسار وصلاحية التوقيع واسم الموقّع)، والنماذج: `formFields()` و`fillForm(values)`.
 - التحويل وOCR: `exportDocx(title)` (تعيد مسار Word وعدد الفقرات)، `makeSearchable()` (تعيد مسار PDF القابل للبحث وعدد الصفحات)، و`ocrPage(page)` (نص صفحة عبر OCR).
-- أدوات PDF: `extractPages`, `rotatePages`, `cropPages`, `setMetadata`, `flattenForm`, `removePages`, `reorderPages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `mergeWith`, `insertPagesFrom`, `imagesToPdf`, `extractImages`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `stampImage` (تعيد مسار الملف الجديد في `filesDir`). إجمالاً يدعم Flutter 25 من 25 أداة PDF (مع `extractText`/`compress`/`formFields`/`fillForm` أعلاه).
+- أدوات PDF: `extractPages`, `rotatePages`, `cropPages`, `setMetadata`, `flattenForm`, `removePages`, `reorderPages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `mergeWith`, `insertPagesFrom`, `imagesToPdf`, `extractImages`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `stampImage`, `listAttachments`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `nUp`, `compareText` (تعيد مسار الملف الجديد في `filesDir`). إجمالاً يدعم Flutter جميع الأدوات الـ32 عبر Android (مع `extractText`/`compress`/`formFields`/`fillForm` و`exportHtml` أعلاه).
 - الحجب (redaction): `redact(regionsByPage, mode: BilanPdfRedactionMode.secure, password: ..., dpi: 200)` يرسم مستطيلات محجوبة لكل صفحة ويعيد مسار PDF الجديد. `mode: BilanPdfRedactionMode.surgical` يزيل كائنات PDFium عبر Rust/JNI (يلزم توفر `libbilanpdf_text.so`؛ ليس ضمن APK المثال).
 - التعليقات: `exportAnnotations()` و`importAnnotations(path)` لتبادل التعليقات مع ملفات PDF.
 - بيانات القراءة: `BilanPdfReading` لإدارة الإشارات والملاحظات والاقتباسات (سرد/إضافة/حذف).

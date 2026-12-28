@@ -154,7 +154,11 @@ try {
       uri: 'content://a',
       displayName: 'alpha.pdf',
     });
-    await lib.addDocument({ title: 'Beta Book', uri: 'content://b', displayName: 'beta.pdf' });
+    const second = await lib.addDocument({
+      title: 'Beta Book',
+      uri: 'content://b',
+      displayName: 'beta.pdf',
+    });
     await lib.addDocument({ title: 'Alpha Book', uri: 'content://a', displayName: 'alpha.pdf' });
 
     const all = await lib.listDocuments();
@@ -163,12 +167,19 @@ try {
     const tag = await lib.addTag(first, 'web');
     const tags = await lib.tags(first);
     await lib.saveProgress(first, { page: 4, zoom: 2, displayMode: 'horizontal' });
+    await lib.saveProgress(second, { page: 1, zoom: 1.5, displayMode: 'vertical' });
     const progress = await lib.getProgress(first);
+    const progressSecond = await lib.getProgress(second);
     await lib.addBookmark(first, 2, 'chapter');
     const bookmarks = await lib.bookmarks(first);
     await lib.addNote(first, 3, 'remember this');
     const notes = await lib.notes(first);
     const favorite = (await lib.listDocuments()).find((document) => document.id === first);
+
+    await lib.removeDocument(first);
+    const remainingTitles = (await lib.listDocuments()).map((document) => document.title);
+    const removedProgress = await lib.getProgress(first);
+    const removedBookmarks = await lib.bookmarks(first);
 
     return {
       count: all.length,
@@ -178,8 +189,13 @@ try {
       tags: tags.map((entry) => entry.name),
       page: progress.page,
       zoom: progress.zoom,
+      secondPage: progressSecond.page,
+      secondZoom: progressSecond.zoom,
       bookmarks: bookmarks.length,
       notes: notes.map((note) => note.text),
+      remainingTitles,
+      removedProgress,
+      removedBookmarks: removedBookmarks.length,
     };
   });
 
@@ -190,8 +206,13 @@ try {
   assert.deepStrictEqual(library.tags, ['web']);
   assert.strictEqual(library.page, 4);
   assert.strictEqual(library.zoom, 2);
+  assert.strictEqual(library.secondPage, 1);
+  assert.strictEqual(library.secondZoom, 1.5);
   assert.strictEqual(library.bookmarks, 1);
   assert.deepStrictEqual(library.notes, ['remember this']);
+  assert.deepStrictEqual(library.remainingTitles, ['Beta Book']);
+  assert.strictEqual(library.removedProgress, null);
+  assert.strictEqual(library.removedBookmarks, 0);
   console.log('web library tests passed');
 } finally {
   await browser.close();

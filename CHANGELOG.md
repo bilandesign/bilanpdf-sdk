@@ -93,6 +93,34 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Full audit follow-up fixes (source on `main`, not published):** documented the
+  full project audit (`BilanPDFProject/docs/AUDIT_2026_12_28_FULL.md`) and fixed:
+  Compose `rememberBilanPdfDocument` now closes the previous document on source
+  change and handles cancellation with a generation check; Flutter Android
+  removes disposed views from the plugin map, disposes remaining views on detach,
+  reuses the database in `library()`, and makes `BilanPdfPlatformView.dispose()`
+  idempotent; Flutter iOS uses weak view references and removes on `deinit`;
+  `PdfiumEngine.openUri` closes a seekable descriptor when structure validation
+  fails and `openRemoteUrl` deletes its temp file on IOException;
+  `AndroidPdfRendererEngine` honors `RemoteUrl.cacheFile`; legacy
+  `UrlSource` keeps the pdfium descriptor open for the document lifetime (pdfium
+  reads with `pread`) and `AssetSource`/`FileSource`/`UriSource` close it on
+  failure; `BilanPdfPageView.release()` clears `onPageRendered`/`onError` and
+  `onViewRecycled` clears bitmap/overlay callbacks; `PdfTools.nUp` recycles its
+  bitmap in `finally`; `SplitReaderActivity` closes a cancelled open; `ReaderActivity`
+  recycles bitmaps on cancellation and releases the thumbnail adapter on destroy;
+  `PdfToolsJava` now includes `insertPages`, `cropPages`, `setMetadata`,
+  `addRadioGroup` and `redact`; compat now preserves `minZoom/midZoom/maxZoom`
+  across `load()`/`recycle()`, uses the original `com.github.barteksc.R`
+  resource package, makes public methods overridable, exposes
+  `DefaultScrollHandle.textView`/`context`, accepts null Configurator listeners,
+  uses the original scroll-handle resources and implements 400 ms `ValueAnimator`
+  zoom animations when attached; `web/src/library.mjs` fixes per-document progress
+  keys and `removeDocument` cleanup (verified by extended browser test); weak tests
+  (`|| true`, tautological `>= 0`, never-awaited latch, stale compare) were fixed.
+  Verified by 125 JVM tests and 200 device tests (engine 12, viewer 22, compat 16,
+  compose 14, java 6, export 5, tools 44), Flutter analyze + 28 Dart tests + example
+  APK build, web browser test, and private reader compile.
 - **AndroidPdfViewer resources, animations and drop-in public API parity
   (source on `main`, not published):** added the legacy resources
   (`default_scroll_handle_{left,right,top,bottom}`, `handle_bg`,

@@ -8,7 +8,7 @@ import java.io.File
 import java.io.IOException
 
 /** Legacy asset source, backed by [BilanSource.Asset] when used with `PDFView.fromSource`. */
-class AssetSource(private val assetName: String) : DocumentSource, BilanBackedSource {
+open class AssetSource(private val assetName: String) : DocumentSource, BilanBackedSource {
 
     override fun toBilanSource(context: Context): BilanSource = BilanSource.Asset(assetName)
 
@@ -23,7 +23,12 @@ class AssetSource(private val assetName: String) : DocumentSource, BilanBackedSo
             file,
             android.os.ParcelFileDescriptor.MODE_READ_ONLY
         )
-        return core.newDocument(descriptor, password)
+        return try {
+            core.newDocument(descriptor, password)
+        } catch (t: Throwable) {
+            runCatching { descriptor.close() }
+            throw t
+        }
     }
 
     private fun copyAssetToCache(context: Context, assetName: String): File {

@@ -33,88 +33,88 @@ open class Callbacks {
     private var onLongPressListener: OnLongPressListener? = null
     private var linkHandler: LinkHandler? = null
 
-    fun setOnLoadComplete(onLoadCompleteListener: OnLoadCompleteListener?) {
+    open fun setOnLoadComplete(onLoadCompleteListener: OnLoadCompleteListener?) {
         this.onLoadCompleteListener = onLoadCompleteListener
     }
 
-    fun callOnLoadComplete(pagesCount: Int) {
+    open fun callOnLoadComplete(pagesCount: Int) {
         onLoadCompleteListener?.loadComplete(pagesCount)
     }
 
-    fun setOnError(onErrorListener: OnErrorListener?) {
+    open fun setOnError(onErrorListener: OnErrorListener?) {
         this.onError = onErrorListener
     }
 
-    fun getOnError(): OnErrorListener? = onError
+    open fun getOnError(): OnErrorListener? = onError
 
-    fun setOnPageError(onPageErrorListener: OnPageErrorListener?) {
+    open fun setOnPageError(onPageErrorListener: OnPageErrorListener?) {
         this.onPageErrorListener = onPageErrorListener
     }
 
-    fun callOnPageError(page: Int, error: Throwable): Boolean {
+    open fun callOnPageError(page: Int, error: Throwable): Boolean {
         val listener = onPageErrorListener ?: return false
         listener.onPageError(page, error)
         return true
     }
 
-    fun setOnRender(onRenderListener: OnRenderListener?) {
+    open fun setOnRender(onRenderListener: OnRenderListener?) {
         this.onRenderListener = onRenderListener
     }
 
-    fun callOnRender(pagesCount: Int) {
+    open fun callOnRender(pagesCount: Int) {
         onRenderListener?.onInitiallyRendered(pagesCount)
     }
 
-    fun setOnPageChange(onPageChangeListener: OnPageChangeListener?) {
+    open fun setOnPageChange(onPageChangeListener: OnPageChangeListener?) {
         this.onPageChangeListener = onPageChangeListener
     }
 
-    fun callOnPageChange(page: Int, pagesCount: Int) {
+    open fun callOnPageChange(page: Int, pagesCount: Int) {
         onPageChangeListener?.onPageChanged(page, pagesCount)
     }
 
-    fun setOnPageScroll(onPageScrollListener: OnPageScrollListener?) {
+    open fun setOnPageScroll(onPageScrollListener: OnPageScrollListener?) {
         this.onPageScrollListener = onPageScrollListener
     }
 
-    fun callOnPageScroll(currentPage: Int, offset: Float) {
+    open fun callOnPageScroll(currentPage: Int, offset: Float) {
         onPageScrollListener?.onPageScrolled(currentPage, offset)
     }
 
-    fun setOnDraw(onDrawListener: OnDrawListener?) {
+    open fun setOnDraw(onDrawListener: OnDrawListener?) {
         this.onDraw = onDrawListener
     }
 
-    fun getOnDraw(): OnDrawListener? = onDraw
+    open fun getOnDraw(): OnDrawListener? = onDraw
 
-    fun setOnDrawAll(onDrawAllListener: OnDrawListener?) {
+    open fun setOnDrawAll(onDrawAllListener: OnDrawListener?) {
         this.onDrawAll = onDrawAllListener
     }
 
-    fun getOnDrawAll(): OnDrawListener? = onDrawAll
+    open fun getOnDrawAll(): OnDrawListener? = onDrawAll
 
-    fun setOnTap(onTapListener: OnTapListener?) {
+    open fun setOnTap(onTapListener: OnTapListener?) {
         this.onTapListener = onTapListener
     }
 
-    fun callOnTap(event: MotionEvent): Boolean {
+    open fun callOnTap(event: MotionEvent): Boolean {
         val listener = onTapListener ?: return false
         return listener.onTap(event)
     }
 
-    fun setOnLongPress(onLongPressListener: OnLongPressListener?) {
+    open fun setOnLongPress(onLongPressListener: OnLongPressListener?) {
         this.onLongPressListener = onLongPressListener
     }
 
-    fun callOnLongPress(event: MotionEvent) {
+    open fun callOnLongPress(event: MotionEvent) {
         onLongPressListener?.onLongPress(event)
     }
 
-    fun setLinkHandler(linkHandler: LinkHandler?) {
+    open fun setLinkHandler(linkHandler: LinkHandler?) {
         this.linkHandler = linkHandler
     }
 
-    fun callLinkHandler(event: LinkTapEvent) {
+    open fun callLinkHandler(event: LinkTapEvent) {
         linkHandler?.handleLinkEvent(event)
     }
 }

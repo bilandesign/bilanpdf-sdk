@@ -208,7 +208,8 @@ Helper types:
   `sb_indicatorTextColor`, `sb_horizontal`). The public `PDFView`,
   `Configurator`, `DefaultScrollHandle`, `DefaultLinkHandler`, `LinkTapEvent`,
   `PagePart`, `Callbacks` and `PageSizeCalculator` classes are open like the
-  original Java classes.
+  original Java classes, their public methods are overridable, and
+  `DefaultScrollHandle` exposes the protected `textView` and `context` fields.
 
 ### Fixes and differences compared with AndroidPdfViewer
 
@@ -234,12 +235,14 @@ Helper types:
 
 ### Known limitations and behavioral differences
 
-- **Not every class is reimplemented.** The compatibility target is the
-  Java/Kotlin Android Views API above. AndroidPdfViewer's internal rendering
-  classes and package-level hooks (such as `PagesLoader`, `DragPinchManager`,
-  `PdfFile`, `PageSizeCalculator`, `PagePart`, animation/cache helpers and
-  `Callbacks`) are not part of this module; code that references those
-  internals will not compile against it.
+- **Not every internal class is reimplemented.** Every public/public-nested
+  class and member of AndroidPdfViewer is provided (including `PageSizeCalculator`, `PagePart`
+  and `Callbacks`). AndroidPdfViewer's **package-private** implementation
+  classes and hooks (such as `AnimationManager`, `CacheManager`,
+  `DecodingAsyncTask`, `DragPinchManager`, `PagesLoader`, `PdfFile`,
+  `RenderingHandler`, `PDFView$State` and `PDFView$ScrollDir`) are not
+  public API and are not present; ordinary app code in another package cannot
+  reference them, but same-package code or reflection on them will not work.
 - **Approximate layout and coordinate APIs.** The viewer is a
   `RecyclerView`-backed page view, not AndroidPdfViewer's custom canvas.
   Both vertical and horizontal modes use `PageLayoutCalculator`:
@@ -353,7 +356,7 @@ directly from a ViewModel or coroutine in a Compose app.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
 - The main module is verified by the instrumented test `PDFViewCompatTest` in
-  `bilanpdf-compat-androidpdfviewer` (15 tests on the Android emulator: 14
+  `bilanpdf-compat-androidpdfviewer` (16 tests on the Android emulator: 15
   Kotlin tests in `PDFViewCompatTest` and 1 Java source-compatibility test in
   `LegacyJavaApiCompatTest`). The
   tests cover the legacy load/listeners, `pages` subset/order, recycle and

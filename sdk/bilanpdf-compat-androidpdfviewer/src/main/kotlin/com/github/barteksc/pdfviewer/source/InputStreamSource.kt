@@ -11,7 +11,7 @@ import java.io.InputStream
  * Legacy stream source. The stream is read once (on a worker thread when used
  * with `PDFView.fromSource`) and closed.
  */
-class InputStreamSource(private val inputStream: InputStream) : DocumentSource, BilanBackedSource {
+open class InputStreamSource(private val inputStream: InputStream) : DocumentSource, BilanBackedSource {
 
     override fun toBilanSource(context: Context): BilanSource =
         BilanSource.Bytes(inputStream.use { it.readBytes() })

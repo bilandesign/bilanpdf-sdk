@@ -8,7 +8,7 @@ import java.io.File
 import java.io.IOException
 
 /** Legacy file source, backed by [BilanSource.LocalFile] when used with `PDFView.fromSource`. */
-class FileSource(private val file: File) : DocumentSource, BilanBackedSource {
+open class FileSource(private val file: File) : DocumentSource, BilanBackedSource {
 
     override fun toBilanSource(context: Context): BilanSource = BilanSource.LocalFile(file)
 
@@ -22,6 +22,11 @@ class FileSource(private val file: File) : DocumentSource, BilanBackedSource {
             file,
             android.os.ParcelFileDescriptor.MODE_READ_ONLY
         )
-        return core.newDocument(descriptor, password)
+        return try {
+            core.newDocument(descriptor, password)
+        } catch (t: Throwable) {
+            runCatching { descriptor.close() }
+            throw t
+        }
     }
 }
