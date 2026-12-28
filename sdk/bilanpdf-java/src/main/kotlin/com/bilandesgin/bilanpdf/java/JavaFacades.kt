@@ -35,6 +35,8 @@ import com.bilandesgin.bilanpdf.storage.repository.ReadingRepository
 import com.bilandesgin.bilanpdf.storage.repository.ReadingStatistics
 import com.bilandesgin.bilanpdf.tools.PdfAttachment
 import com.bilandesgin.bilanpdf.tools.PdfAttachmentInput
+import com.bilandesgin.bilanpdf.tools.PdfDocumentComparison
+import com.bilandesgin.bilanpdf.tools.PdfNupOptions
 import com.bilandesgin.bilanpdf.tools.PdfCheckBoxWidget
 import com.bilandesgin.bilanpdf.tools.PdfChoiceWidget
 import com.bilandesgin.bilanpdf.tools.PdfExtractedImage
@@ -84,6 +86,24 @@ class PdfToolsJava(context: Context) {
     @JvmOverloads
     fun addWatermark(source: Uri, destination: Uri, text: String, fontSize: Float = 48f) =
         blocking { tools.addWatermark(source, destination, text, fontSize) }
+
+    @JvmOverloads
+    fun nUp(
+        source: Uri,
+        destination: Uri,
+        options: PdfNupOptions = PdfNupOptions(),
+        password: String? = null
+    ) = blocking { tools.nUp(source, destination, options, password) }
+
+    @JvmOverloads
+    fun compareText(
+        left: Uri,
+        right: Uri,
+        leftPassword: String? = null,
+        rightPassword: String? = null
+    ): PdfDocumentComparison = blocking {
+        tools.compareText(left, right, leftPassword, rightPassword)
+    }
 
     @JvmOverloads
     fun listAttachments(source: Uri, password: String? = null): List<PdfAttachment> =

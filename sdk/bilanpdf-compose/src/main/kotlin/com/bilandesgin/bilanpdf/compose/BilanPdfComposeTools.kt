@@ -5,6 +5,8 @@ import android.graphics.RectF
 import android.net.Uri
 import com.bilandesgin.bilanpdf.tools.PdfAttachment
 import com.bilandesgin.bilanpdf.tools.PdfAttachmentInput
+import com.bilandesgin.bilanpdf.tools.PdfDocumentComparison
+import com.bilandesgin.bilanpdf.tools.PdfNupOptions
 import com.bilandesgin.bilanpdf.tools.PdfCheckBoxWidget
 import com.bilandesgin.bilanpdf.tools.PdfChoiceWidget
 import com.bilandesgin.bilanpdf.tools.PdfCropMargins
@@ -89,6 +91,20 @@ class BilanPdfComposeTools(context: Context) {
 
     suspend fun listAttachments(source: Uri, password: String? = null): List<PdfAttachment> =
         tools.listAttachments(source, password)
+
+    suspend fun nUp(
+        source: Uri,
+        destination: Uri,
+        options: PdfNupOptions = PdfNupOptions(),
+        password: String? = null
+    ) = tools.nUp(source, destination, options, password)
+
+    suspend fun compareText(
+        left: Uri,
+        right: Uri,
+        leftPassword: String? = null,
+        rightPassword: String? = null
+    ): PdfDocumentComparison = tools.compareText(left, right, leftPassword, rightPassword)
 
     suspend fun addAttachments(
         source: Uri,

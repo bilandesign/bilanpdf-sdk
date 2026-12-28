@@ -589,6 +589,63 @@ class BilanPdfPlatformView(
             pdfTools.addWatermark(source, destination, text, fontSize)
         }
 
+    fun nUp(
+        columns: Int,
+        rows: Int,
+        dpi: Int,
+        marginPoints: Double,
+        gutterPoints: Double,
+        password: String?,
+        result: MethodChannel.Result
+    ) {
+        runOnWorker(result, "nup_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val destinationFile = File(
+                appContext.filesDir,
+                "bilanpdf-nup-${System.currentTimeMillis()}.pdf"
+            )
+            val destination = Uri.fromFile(destinationFile)
+            val options = com.bilandesgin.bilanpdf.tools.PdfNupOptions(
+                columns = columns,
+                rows = rows,
+                dpi = dpi,
+                marginPoints = marginPoints.toFloat(),
+                gutterPoints = gutterPoints.toFloat()
+            )
+            runBlocking { pdfTools.nUp(source, destination, options, password) }
+            destinationFile.absolutePath
+        }
+    }
+
+    fun compareText(
+        right: String,
+        leftPassword: String?,
+        rightPassword: String?,
+        result: MethodChannel.Result
+    ) {
+        runOnWorker(result, "compare_text_failed") {
+            val left = sourceUri ?: error("Open a document first")
+            val rightUri = toUri(right)
+            val comparison = runBlocking {
+                pdfTools.compareText(left, rightUri, leftPassword, rightPassword)
+            }
+            mapOf(
+                "identicalText" to comparison.identicalText,
+                "leftPageCount" to comparison.leftPageCount,
+                "rightPageCount" to comparison.rightPageCount,
+                "pages" to comparison.pages.map { diff ->
+                    mapOf(
+                        "pageIndex" to diff.pageIndex,
+                        "leftText" to diff.leftText,
+                        "rightText" to diff.rightText,
+                        "changed" to diff.changed,
+                        "similarity" to diff.similarity
+                    )
+                }
+            )
+        }
+    }
+
     fun listAttachments(password: String?, result: MethodChannel.Result) {
         runOnWorker(result, "list_attachments_failed") {
             val source = sourceUri ?: error("Open a document first")

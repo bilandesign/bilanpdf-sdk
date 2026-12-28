@@ -54,6 +54,24 @@ void main() {
           return '/tmp/notes.txt';
         case 'mergeWith':
         case 'insertPagesFrom':
+          return '/tmp/tool3.pdf';
+        case 'nUp':
+          return '/tmp/nup.pdf';
+        case 'compareText':
+          return {
+            'identicalText': false,
+            'leftPageCount': 2,
+            'rightPageCount': 2,
+            'pages': [
+              {
+                'pageIndex': 0,
+                'leftText': 'A',
+                'rightText': 'B',
+                'changed': true,
+                'similarity': 0.0,
+              },
+            ],
+          };
         case 'imagesToPdf':
           return '/tmp/tool3.pdf';
         case 'extractImages':
@@ -551,6 +569,23 @@ void main() {
         'description': 'Reading notes',
       },
     ]);
+  });
+
+  test('N-up and text comparison reach the channel', () async {
+    final controller = BilanPdfController();
+
+    expect(
+      await controller.nUp(columns: 2, rows: 2, dpi: 144),
+      '/tmp/nup.pdf',
+    );
+    final comparison = await controller.compareText('/tmp/right.pdf');
+    expect(comparison?['identicalText'], false);
+    expect(comparison?['leftPageCount'], 2);
+
+    expect(calls.map((call) => call.method), ['nUp', 'compareText']);
+    expect((calls[0].arguments as Map<dynamic, dynamic>)['columns'], 2);
+    expect((calls[0].arguments as Map<dynamic, dynamic>)['rows'], 2);
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['right'], '/tmp/right.pdf');
   });
 
   test('library management calls reach the channel', () async {

@@ -438,6 +438,38 @@ class BilanPdfController {
         'password': password,
       });
 
+  /// Writes a raster-based N-up proof layout and returns its path.
+  Future<String?> nUp({
+    int columns = 2,
+    int rows = 2,
+    int dpi = 150,
+    double marginPoints = 18,
+    double gutterPoints = 8,
+    String? password,
+  }) => _invoke<String>('nUp', {
+    'viewId': viewId,
+    'columns': columns,
+    'rows': rows,
+    'dpi': dpi,
+    'marginPoints': marginPoints,
+    'gutterPoints': gutterPoints,
+    'password': password,
+  });
+
+  /// Compares extracted text on corresponding pages.
+  Future<Map<String, dynamic>?> compareText(
+    String right,
+    {String? leftPassword, String? rightPassword}
+  ) async {
+    final value = await _invoke<Map<Object?, Object?>>('compareText', {
+      'viewId': viewId,
+      'right': right,
+      'leftPassword': leftPassword,
+      'rightPassword': rightPassword,
+    });
+    return value == null ? null : Map<String, dynamic>.from(value);
+  }
+
   /// Writes an unprotected copy and returns its path.
   Future<String?> removePassword(String password) =>
       _invoke<String>('removePassword', {

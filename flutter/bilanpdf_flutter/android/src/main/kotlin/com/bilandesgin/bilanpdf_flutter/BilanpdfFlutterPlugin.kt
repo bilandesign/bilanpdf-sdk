@@ -235,6 +235,21 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 call.argument("atIndex") ?: 0,
                 result
             )
+            "nUp" -> view.nUp(
+                call.argument("columns") ?: 2,
+                call.argument("rows") ?: 2,
+                call.argument("dpi") ?: 150,
+                call.argument("marginPoints") ?: 18.0,
+                call.argument("gutterPoints") ?: 8.0,
+                call.argument("password"),
+                result
+            )
+            "compareText" -> view.compareText(
+                call.argument("right") ?: "",
+                call.argument("leftPassword"),
+                call.argument("rightPassword"),
+                result
+            )
             "imagesToPdf" -> view.imagesToPdf(
                 call.argument<List<String>>("images") ?: emptyList(),
                 result

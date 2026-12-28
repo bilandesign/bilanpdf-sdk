@@ -174,6 +174,118 @@ class PdfTools(context: Context) {
     }
 
     /**
+     * Composes several source pages onto fewer A4/Letter-style output pages.
+     *
+     * This implementation rasterizes source pages first; text and vectors are
+     * not preserved as live PDF objects. It is suitable for print review/N-up
+     * proofing, not lossless content editing.
+     */
+    suspend fun nUp(
+        source: Uri,
+        destination: Uri,
+        options: PdfNupOptions = PdfNupOptions(),
+        password: String? = null
+    ) = operation {
+        require(options.columns > 0 && options.rows > 0) {
+            "N-up columns and rows must be positive"
+        }
+        require(options.columns * options.rows <= 16) {
+            "N-up supports at most 16 cells per output page"
+        }
+        require(options.dpi in 72..600) { "N-up dpi must be in 72..600" }
+        require(options.marginPoints >= 0f) { "marginPoints must not be negative" }
+        require(options.gutterPoints >= 0f) { "gutterPoints must not be negative" }
+
+        load(source, password).use { input ->
+            val perPage = options.columns * options.rows
+            val renderer = PDFRenderer(input)
+            PDDocument().use { output ->
+                val sourceCount = input.numberOfPages
+                var pageSlot = 0
+                var newPage: PDPage? = null
+
+                for (sourceIndex in 0 until sourceCount) {
+                    if (pageSlot == 0) {
+                        newPage = PDPage(PDRectangle.A4)
+                        output.addPage(newPage)
+                    }
+                    val page = newPage ?: throw BilanPdfException("N-up output page missing")
+                    val slotIndex = pageSlot
+                    val col = slotIndex % options.columns
+                    val row = slotIndex / options.columns
+                    val bitmap = renderer.renderImageWithDPI(
+                        sourceIndex,
+                        options.dpi.toFloat(),
+                        com.tom_roush.pdfbox.rendering.ImageType.ARGB
+                    )
+                    val image = PDImageXObject.createFromByteArray(output, bitmapToPng(bitmap), "nup-$sourceIndex")
+                    bitmap.recycle()
+
+                    val usableWidth = page.mediaBox.width - 2f * options.marginPoints -
+                        (options.columns - 1) * options.gutterPoints
+                    val usableHeight = page.mediaBox.height - 2f * options.marginPoints -
+                        (options.rows - 1) * options.gutterPoints
+                    val cellWidth = usableWidth / options.columns
+                    val cellHeight = usableHeight / options.rows
+                    val imageRatio = image.width.toFloat() / image.height.toFloat()
+                    val cellRatio = cellWidth / cellHeight
+                    val drawWidth: Float
+                    val drawHeight: Float
+                    if (imageRatio > cellRatio) {
+                        drawWidth = cellWidth
+                        drawHeight = cellWidth / imageRatio
+                    } else {
+                        drawHeight = cellHeight
+                        drawWidth = cellHeight * imageRatio
+                    }
+                    val x = options.marginPoints + col * (cellWidth + options.gutterPoints) +
+                        (cellWidth - drawWidth) / 2f
+                    val y = page.mediaBox.height - options.marginPoints - (row + 1) * cellHeight -
+                        (row + 1) * options.gutterPoints + options.gutterPoints +
+                        (cellHeight - drawHeight) / 2f
+
+                    PDPageContentStream(output, page, PDPageContentStream.AppendMode.APPEND, true, true).use { stream ->
+                        stream.drawImage(image, x, y, drawWidth, drawHeight)
+                    }
+
+                    pageSlot++
+                    if (pageSlot == perPage || sourceIndex == sourceCount - 1) pageSlot = 0
+                }
+                write(output, destination)
+            }
+        }
+    }
+
+    /** Compares extracted text on corresponding pages using a character-level ratio. */
+    suspend fun compareText(
+        left: Uri,
+        right: Uri,
+        leftPassword: String? = null,
+        rightPassword: String? = null
+    ): PdfDocumentComparison = operation {
+        load(left, leftPassword).use { leftDocument ->
+            load(right, rightPassword).use { rightDocument ->
+                val leftCount = leftDocument.numberOfPages
+                val rightCount = rightDocument.numberOfPages
+                val count = maxOf(leftCount, rightCount)
+                val pages = mutableListOf<PdfPageTextDiff>()
+                for (index in 0 until count) {
+                    val leftText = if (index < leftCount) pageText(leftDocument, index) else ""
+                    val rightText = if (index < rightCount) pageText(rightDocument, index) else ""
+                    val similarity = textSimilarity(leftText, rightText)
+                    pages += PdfPageTextDiff(index, leftText, rightText, similarity < 0.9999, similarity)
+                }
+                PdfDocumentComparison(
+                    identicalText = pages.all { !it.changed },
+                    pages = pages,
+                    leftPageCount = leftCount,
+                    rightPageCount = rightCount
+                )
+            }
+        }
+    }
+
+    /**
      * Shrinks the crop box of [pages] by margins expressed as fractions of the
      * page (0..1). A margin of 0.1 on the left removes 10% of the width.
      */
@@ -1543,6 +1655,38 @@ class PdfTools(context: Context) {
             stream.use { PDType0Font.load(document, it, true) }
         } catch (e: Exception) {
             throw BilanPdfException("Cannot load the embedded watermark font", e)
+        }
+    }
+
+    private fun pageText(document: PDDocument, pageIndex: Int): String {
+        document.requirePage(pageIndex)
+        return PDFTextStripper().apply {
+            startPage = pageIndex + 1
+            endPage = pageIndex + 1
+        }.getText(document).trim()
+    }
+
+    private fun textSimilarity(left: String, right: String): Double {
+        if (left == right) return 1.0
+        if (left.isEmpty() && right.isEmpty()) return 1.0
+        if (left.isEmpty() || right.isEmpty()) return 0.0
+        val shorter = left.length.coerceAtMost(right.length)
+        val longer = left.length.coerceAtLeast(right.length)
+        if (longer == 0) return 1.0
+        val prefix = (0 until shorter).takeWhile { index -> left[index] == right[index] }.count()
+        val suffix = (1..shorter).takeWhile { offset ->
+            left[left.length - offset] == right[right.length - offset]
+        }.count()
+        val matched = minOf(prefix + suffix, longer)
+        return matched.toDouble() / longer.toDouble()
+    }
+
+    private fun bitmapToPng(bitmap: Bitmap): ByteArray {
+        ByteArrayOutputStream().use { output ->
+            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                throw BilanPdfException("Cannot encode N-up bitmap")
+            }
+            return output.toByteArray()
         }
     }
 

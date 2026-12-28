@@ -93,6 +93,15 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **N-up and text document comparison (source on `main`, not published):**
+  `PdfTools.nUp` rasterizes source pages into an A4 2x2 default proof layout
+  using PDFRenderer/PDFBox and supports configurable columns/rows/dpi/margin;
+  the output is a print-review approximation and does not preserve live text,
+  vectors or links. `PdfTools.compareText` uses `PDFTextStripper` per page and
+  returns changed-page data plus a simple character-ratio score; it is text
+  extraction comparison, not visual/layout diff. Added Kotlin/Java/Compose and
+  Flutter Android channel facades, 2 device tests, 3 JVM model tests and a Dart
+  channel test. Totals: 121 JVM, 181 device, 27 Dart, 20 Rust.
 - **External-validation preparation (source on `main`, not published):**
   Added `tools/validation/` with a JSON schema, manifest preparation/hash
   scripts and an explicit checklist for `SECURE`/`SURGICAL` redaction and

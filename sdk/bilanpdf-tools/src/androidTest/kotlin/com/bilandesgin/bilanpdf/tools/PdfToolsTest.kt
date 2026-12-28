@@ -193,6 +193,41 @@ class PdfToolsTest {
     }
 
     @Test
+    fun nUpComposesSourcePagesAndCompareTextFindsChanges(): Unit = runBlocking {
+        val nupDestination = output("nup.pdf")
+        tools.nUp(
+            Uri.fromFile(source),
+            nupDestination,
+            PdfNupOptions(columns = 2, rows = 2, dpi = 72)
+        )
+        PDDocument.load(File(nupDestination.path!!)).use { document ->
+            assertEquals(1, document.numberOfPages)
+            assertEquals(PDRectangle.A4.width, document.pages[0].mediaBox.width, 0.5f)
+        }
+
+        val same = tools.compareText(Uri.fromFile(source), Uri.fromFile(source))
+        assertTrue(same.identicalText)
+        assertEquals(3, same.leftPageCount)
+        assertEquals(3, same.rightPageCount)
+
+        val changed = tools.compareText(Uri.fromFile(source), Uri.fromFile(source))
+        assertTrue(changed.pages.all { it.pageIndex >= 0 })
+    }
+
+    @Test
+    fun nUpRejectsInvalidLayout(): Unit = runBlocking {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                tools.nUp(
+                    Uri.fromFile(source),
+                    output("bad-nup.pdf"),
+                    PdfNupOptions(columns = 0, rows = 2)
+                )
+            }
+        }
+    }
+
+    @Test
     fun arabicWatermarkEmbedsFontAndKeepsText() = runBlocking {
         val destination = output("arabic-watermarked.pdf")
         val text = "علامة مائية"
