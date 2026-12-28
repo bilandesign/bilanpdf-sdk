@@ -22,6 +22,8 @@ void main() {
           return {'path': '/tmp/signed.pdf', 'valid': true, 'signer': 'Tester'};
         case 'exportDocx':
           return {'path': '/tmp/out.docx', 'paragraphs': 3};
+        case 'exportHtml':
+          return {'path': '/tmp/out.html', 'pages': 2};
         case 'makeSearchable':
           return {'path': '/tmp/searchable.pdf', 'pages': 2};
         case 'ocrPage':
@@ -39,6 +41,15 @@ void main() {
         case 'protectWithPassword':
         case 'removePassword':
           return '/tmp/tool2.pdf';
+        case 'preparePdfA':
+          return {
+            'path': '/tmp/prepared-pdfa.pdf',
+            'profile': 'PDF/A-2b',
+            'xmpWritten': true,
+            'conformanceClaimed': false,
+          };
+        case 'optimizePdf':
+          return {'path': '/tmp/optimized.pdf', 'replacedImages': 2};
         case 'listAttachments':
           return [
             {
@@ -465,6 +476,9 @@ void main() {
     final controller = BilanPdfController();
 
     final docx = await controller.exportDocx(title: 'Book');
+    final html = await controller.exportHtml(title: 'Book');
+    expect(html['path'], '/tmp/out.html');
+    expect(html['pages'], 2);
     final searchable = await controller.makeSearchable();
     final text = await controller.ocrPage(2);
 
@@ -474,9 +488,9 @@ void main() {
     expect(searchable.pages, 2);
     expect(text, 'recognized text');
 
-    expect(calls.map((call) => call.method), ['exportDocx', 'makeSearchable', 'ocrPage']);
+    expect(calls.map((call) => call.method), ['exportDocx', 'exportHtml', 'makeSearchable', 'ocrPage']);
     expect((calls[0].arguments as Map<dynamic, dynamic>)['title'], 'Book');
-    expect((calls[2].arguments as Map<dynamic, dynamic>)['page'], 2);
+    expect((calls[3].arguments as Map<dynamic, dynamic>)['page'], 2);
   });
 
   test('pdf tools reach the channel with their arguments', () async {
@@ -586,6 +600,18 @@ void main() {
     expect((calls[0].arguments as Map<dynamic, dynamic>)['columns'], 2);
     expect((calls[0].arguments as Map<dynamic, dynamic>)['rows'], 2);
     expect((calls[1].arguments as Map<dynamic, dynamic>)['right'], '/tmp/right.pdf');
+  });
+
+  test('PDF/A preparation and optimize reach the channel', () async {
+    final controller = BilanPdfController();
+
+    final prepared = await controller.preparePdfA(title: 'Archive');
+    final optimized = await controller.optimizePdf(maxImageDimension: 1200, jpegQuality: 70);
+
+    expect(prepared['conformanceClaimed'], false);
+    expect(prepared['profile'], 'PDF/A-2b');
+    expect(optimized['replacedImages'], 2);
+    expect(calls.map((call) => call.method), ['preparePdfA', 'optimizePdf']);
   });
 
   test('library management calls reach the channel', () async {

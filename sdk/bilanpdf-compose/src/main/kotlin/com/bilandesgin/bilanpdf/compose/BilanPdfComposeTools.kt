@@ -7,6 +7,8 @@ import com.bilandesgin.bilanpdf.tools.PdfAttachment
 import com.bilandesgin.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesgin.bilanpdf.tools.PdfDocumentComparison
 import com.bilandesgin.bilanpdf.tools.PdfNupOptions
+import com.bilandesgin.bilanpdf.tools.PdfAProfile
+import com.bilandesgin.bilanpdf.tools.PdfAPreparationResult
 import com.bilandesgin.bilanpdf.tools.PdfCheckBoxWidget
 import com.bilandesgin.bilanpdf.tools.PdfChoiceWidget
 import com.bilandesgin.bilanpdf.tools.PdfCropMargins
@@ -119,6 +121,22 @@ class BilanPdfComposeTools(context: Context) {
         destination: Uri,
         password: String? = null
     ) = tools.extractAttachment(source, name, destination, password)
+
+    suspend fun preparePdfA(
+        source: Uri,
+        destination: Uri,
+        profile: PdfAProfile = PdfAProfile.PDF_A_2B,
+        title: String? = null,
+        password: String? = null
+    ): PdfAPreparationResult = tools.preparePdfA(source, destination, profile, title, password)
+
+    suspend fun optimizePdf(
+        source: Uri,
+        destination: Uri,
+        maxImageDimension: Int = 1600,
+        jpegQuality: Int = 75,
+        password: String? = null
+    ): Int = tools.optimizePdf(source, destination, maxImageDimension, jpegQuality, password)
 
     suspend fun protectWithPassword(source: Uri, destination: Uri, password: String) =
         tools.protectWithPassword(source, destination, password)

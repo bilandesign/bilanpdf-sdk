@@ -838,7 +838,7 @@ Le projet BilanPDF documente les résultats des tests JVM et des tests Android n
 
 Les domaines de test documentés comprennent l'ouverture des documents et le rendu des pages, la gestion du cycle de vie, les migrations de base de données, la recherche, les opérations d'édition, l'OCR et les différentes interfaces.
 
-La matrice de prise en charge examinée mentionne **121 tests JVM, 181 tests sur appareil, 20 tests Rust et 26 tests Dart**, en plus du test d'intégration Flutter sur appareil, tous réussis lors de la dernière exécution documentée.
+La matrice de prise en charge examinée mentionne **123 tests JVM, 184 tests sur appareil, 20 tests Rust et 26 tests Dart**, en plus du test d'intégration Flutter sur appareil, tous réussis lors de la dernière exécution documentée.
 
 Ces chiffres reflètent un état documenté du projet à une date donnée et peuvent évoluer avec la mise à jour des modules et des tests.
 

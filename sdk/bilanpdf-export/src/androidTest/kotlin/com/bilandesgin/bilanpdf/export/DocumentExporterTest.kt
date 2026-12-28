@@ -76,6 +76,23 @@ class DocumentExporterTest {
     }
 
     @Test
+    fun exportsHtmlWithEscapingAndPageSections(): Unit = runBlocking {
+        val source = sourcePdf("html.pdf", "Hello <Bilan & PDF>")
+        val out = File(root, "out.html")
+
+        val pages = exporter.exportHtml(
+            Uri.fromFile(source),
+            Uri.fromFile(out),
+            "<Bilan & PDF>"
+        )
+        val html = out.readText()
+        assertEquals(1, pages)
+        assertTrue(html.contains("&lt;Bilan &amp; PDF&gt;"))
+        assertTrue(html.contains("Hello &lt;Bilan &amp; PDF&gt;"))
+        assertTrue(html.contains("data-page=\"1\""))
+    }
+
+    @Test
     fun exportsAPageImage() = runBlocking {
         val source = sourcePdf("image.pdf", "Page Image")
         val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(source))

@@ -83,6 +83,7 @@ class AnnotationImporter(context: Context) {
                     PDAnnotationTextMarkup.SUB_TYPE_HIGHLIGHT -> AnnotationType.HIGHLIGHT
                     PDAnnotationTextMarkup.SUB_TYPE_UNDERLINE -> AnnotationType.UNDERLINE
                     PDAnnotationTextMarkup.SUB_TYPE_STRIKEOUT -> AnnotationType.STRIKEOUT
+                    PDAnnotationTextMarkup.SUB_TYPE_SQUIGGLY -> AnnotationType.SQUIGGLY
                     else -> return null
                 }
 

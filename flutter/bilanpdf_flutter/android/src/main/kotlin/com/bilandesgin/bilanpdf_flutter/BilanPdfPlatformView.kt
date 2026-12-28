@@ -708,6 +708,38 @@ class BilanPdfPlatformView(
         }
     }
 
+    fun preparePdfA(profileCode: String, title: String?, password: String?, result: MethodChannel.Result) {
+        runOnWorker(result, "pdfa_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val destinationFile = File(appContext.filesDir, "bilanpdf-pdfa-${System.currentTimeMillis()}.pdf")
+            val profile = when (profileCode) {
+                "PDF/A-1b" -> com.bilandesgin.bilanpdf.tools.PdfAProfile.PDF_A_1B
+                "PDF/A-3b" -> com.bilandesgin.bilanpdf.tools.PdfAProfile.PDF_A_3B
+                else -> com.bilandesgin.bilanpdf.tools.PdfAProfile.PDF_A_2B
+            }
+            val preparation = runBlocking {
+                pdfTools.preparePdfA(source, Uri.fromFile(destinationFile), profile, title, password)
+            }
+            mapOf(
+                "path" to destinationFile.absolutePath,
+                "profile" to preparation.profile.code,
+                "xmpWritten" to preparation.xmpWritten,
+                "conformanceClaimed" to preparation.conformanceClaimed
+            )
+        }
+    }
+
+    fun optimizePdf(maxImageDimension: Int, jpegQuality: Int, password: String?, result: MethodChannel.Result) {
+        runOnWorker(result, "optimize_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val destinationFile = File(appContext.filesDir, "bilanpdf-optimized-${System.currentTimeMillis()}.pdf")
+            val replaced = runBlocking {
+                pdfTools.optimizePdf(source, Uri.fromFile(destinationFile), maxImageDimension, jpegQuality, password)
+            }
+            mapOf("path" to destinationFile.absolutePath, "replacedImages" to replaced)
+        }
+    }
+
     fun protectWithPassword(password: String, result: MethodChannel.Result) =
         runTool(result, "protect_failed") { source, destination ->
             pdfTools.protectWithPassword(source, destination, password)
@@ -1005,6 +1037,31 @@ class BilanPdfPlatformView(
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to export DOCX", t)
                 handler.post { result.error("docx_failed", t.message, null) }
+            }
+        }
+    }
+
+    fun exportHtml(title: String?, result: MethodChannel.Result) {
+        executor.execute {
+            try {
+                val source = sourceUri ?: error("Open a document first")
+                val destination = File(
+                    appContext.filesDir,
+                    "bilanpdf-${System.currentTimeMillis()}.html"
+                )
+                val pages = runBlocking {
+                    DocumentExporter(appContext).exportHtml(
+                        source,
+                        Uri.fromFile(destination),
+                        title
+                    )
+                }
+                handler.post {
+                    result.success(mapOf("path" to destination.absolutePath, "pages" to pages))
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to export HTML", t)
+                handler.post { result.error("html_failed", t.message, null) }
             }
         }
     }

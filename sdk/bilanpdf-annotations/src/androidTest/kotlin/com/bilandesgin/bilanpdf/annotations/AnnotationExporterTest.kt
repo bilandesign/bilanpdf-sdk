@@ -190,6 +190,24 @@ class AnnotationExporterTest {
     }
 
     @Test
+    fun exportsAndImportsSquigglyMarkup() {
+        val target = destination("squiggly.pdf")
+        val annotation = highlight().copy(
+            id = "squiggly-1",
+            type = AnnotationType.SQUIGGLY,
+            contents = "squiggle"
+        )
+
+        runBlocking { exporter.export(Uri.fromFile(source), listOf(annotation), target) }
+
+        runBlocking { AnnotationImporter(context).import(target) }.let { imported ->
+            assertEquals(1, imported.size)
+            assertEquals(AnnotationType.SQUIGGLY, imported.single().type)
+            assertEquals("squiggle", imported.single().contents)
+        }
+    }
+
+    @Test
     fun rejectsInkForNow() {
         val target = destination("ink.pdf")
         val annotation = PdfAnnotation(

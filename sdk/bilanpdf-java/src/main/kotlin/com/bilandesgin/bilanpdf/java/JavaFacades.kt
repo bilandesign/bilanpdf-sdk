@@ -37,6 +37,8 @@ import com.bilandesgin.bilanpdf.tools.PdfAttachment
 import com.bilandesgin.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesgin.bilanpdf.tools.PdfDocumentComparison
 import com.bilandesgin.bilanpdf.tools.PdfNupOptions
+import com.bilandesgin.bilanpdf.tools.PdfAProfile
+import com.bilandesgin.bilanpdf.tools.PdfAPreparationResult
 import com.bilandesgin.bilanpdf.tools.PdfCheckBoxWidget
 import com.bilandesgin.bilanpdf.tools.PdfChoiceWidget
 import com.bilandesgin.bilanpdf.tools.PdfExtractedImage
@@ -124,6 +126,28 @@ class PdfToolsJava(context: Context) {
         destination: Uri,
         password: String? = null
     ) = blocking { tools.extractAttachment(source, name, destination, password) }
+
+    @JvmOverloads
+    fun preparePdfA(
+        source: Uri,
+        destination: Uri,
+        profile: PdfAProfile = PdfAProfile.PDF_A_2B,
+        title: String? = null,
+        password: String? = null
+    ): PdfAPreparationResult = blocking {
+        tools.preparePdfA(source, destination, profile, title, password)
+    }
+
+    @JvmOverloads
+    fun optimizePdf(
+        source: Uri,
+        destination: Uri,
+        maxImageDimension: Int = 1600,
+        jpegQuality: Int = 75,
+        password: String? = null
+    ): Int = blocking {
+        tools.optimizePdf(source, destination, maxImageDimension, jpegQuality, password)
+    }
 
     fun protectWithPassword(source: Uri, destination: Uri, password: String) =
         blocking { tools.protectWithPassword(source, destination, password) }
@@ -260,6 +284,11 @@ class DocumentExporterJava(context: Context) {
 
     fun exportMarkdown(markdown: String, destination: Uri) =
         blocking { exporter.exportMarkdown(markdown, destination) }
+
+    /** Exports extracted text as a UTF-8 HTML document. */
+    @JvmOverloads
+    fun exportHtml(source: Uri, destination: Uri, title: String? = null): Int =
+        blocking { exporter.exportHtml(source, destination, title) }
 
     /** Converts a PDF to an editable Word document; returns the paragraph count. */
     @JvmOverloads

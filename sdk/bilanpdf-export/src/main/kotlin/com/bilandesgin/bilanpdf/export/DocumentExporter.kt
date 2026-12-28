@@ -66,6 +66,45 @@ class DocumentExporter(context: Context) {
         height
     }
 
+    /**
+     * Exports extracted text as a UTF-8 HTML document.
+     *
+     * This is text-oriented: original PDF layout, images and links are not
+     * preserved. Each source page becomes a `<section>` and the document uses
+     * RTL direction when Arabic characters dominate the text.
+     */
+    suspend fun exportHtml(
+        source: Uri,
+        destination: Uri,
+        title: String? = null
+    ): Int = withContext(Dispatchers.IO) {
+        val text = tools.extractText(source)
+        val pages = text.split('\u000C')
+        val allText = pages.joinToString("\n")
+        val rtl = allText.count { it in '\u0600'..'\u06FF' } >
+            allText.count { it.isLetter() && it !in '\u0600'..'\u06FF' }
+        val htmlTitle = escapeHtml(title?.takeIf { it.isNotBlank() } ?: "BilanPDF Export")
+        val sections = mutableListOf<String>()
+        pages.forEachIndexed { index, pageText ->
+            val lines = pageText.lines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .joinToString("\n") { "<p>${escapeHtml(it)}</p>" }
+            sections += "<section class=\"page\" data-page=\"${index + 1}\">$lines</section>"
+        }
+        val direction = if (rtl) "rtl" else "ltr"
+        val language = if (rtl) "ar" else "en"
+        val html = buildString {
+            append("<!doctype html><html lang=\"").append(language).append("\" dir=\"").append(direction).append("\"><head>")
+            append("<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
+            append("<title>").append(htmlTitle).append("</title>")
+            append("<style>body{font-family:Arial,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem}section.page{border-bottom:1px solid #ddd;padding:1rem 0}p{white-space:pre-wrap;margin:.25rem 0}</style>")
+            append("</head><body><main>").append(sections.joinToString("\n")).append("</main></body></html>")
+        }
+        writeText(destination, html)
+        pages.size
+    }
+
     /** Writes [list] into a copy of [source] as standard PDF annotations. */
     suspend fun exportAnnotations(
         source: Uri,
@@ -110,6 +149,13 @@ class DocumentExporter(context: Context) {
                 ?: throw BilanPdfException("Cannot open output $destination")
             paragraphs.size
         }
+
+    private fun escapeHtml(text: String): String = text
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;")
 
     private suspend fun writeText(destination: Uri, text: String) {
         withContext(Dispatchers.IO) {

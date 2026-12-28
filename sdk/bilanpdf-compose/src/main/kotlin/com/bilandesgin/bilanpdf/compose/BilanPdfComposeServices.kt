@@ -115,6 +115,13 @@ class BilanPdfComposeExport(context: Context) {
     suspend fun exportMarkdown(markdown: String, destination: Uri) =
         exporter.exportMarkdown(markdown, destination)
 
+    /** Exports extracted text as a text-oriented UTF-8 HTML document. */
+    suspend fun exportHtml(
+        source: Uri,
+        destination: Uri,
+        title: String? = null
+    ): Int = exporter.exportHtml(source, destination, title)
+
     /**
      * Converts a PDF into an editable Word document and returns the number of
      * paragraphs written. Layout and images are not preserved.

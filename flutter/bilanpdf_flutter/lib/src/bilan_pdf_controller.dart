@@ -301,6 +301,18 @@ class BilanPdfController {
     return BilanPdfDocxResult.fromMap(map);
   }
 
+  /// Exports extracted text as a UTF-8 HTML document.
+  Future<Map<String, dynamic>> exportHtml({String? title}) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('exportHtml', {
+      'viewId': viewId,
+      'title': title,
+    });
+    if (map == null) {
+      throw const BilanPdfException('html_failed', 'No result from the native side');
+    }
+    return Map<String, dynamic>.from(map);
+  }
+
   /// Adds an invisible OCR text layer to scanned pages.
   Future<BilanPdfSearchableResult> makeSearchable() async {
     final map = await _invoke<Map<dynamic, dynamic>>('makeSearchable', {
@@ -430,6 +442,38 @@ class BilanPdfController {
     'destination': destination,
     'password': password,
   });
+
+  /// Prepares basic PDF/A-oriented metadata and active-content cleanup.
+  Future<Map<String, dynamic>> preparePdfA({
+    String profile = 'PDF/A-2b',
+    String? title,
+    String? password,
+  }) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('preparePdfA', {
+      'viewId': viewId,
+      'profile': profile,
+      'title': title,
+      'password': password,
+    });
+    if (map == null) throw const BilanPdfException('pdfa_failed', 'No result from the native side');
+    return Map<String, dynamic>.from(map);
+  }
+
+  /// Recompresses eligible images and returns the replacement count.
+  Future<Map<String, dynamic>> optimizePdf({
+    int maxImageDimension = 1600,
+    int jpegQuality = 75,
+    String? password,
+  }) async {
+    final map = await _invoke<Map<dynamic, dynamic>>('optimizePdf', {
+      'viewId': viewId,
+      'maxImageDimension': maxImageDimension,
+      'jpegQuality': jpegQuality,
+      'password': password,
+    });
+    if (map == null) throw const BilanPdfException('optimize_failed', 'No result from the native side');
+    return Map<String, dynamic>.from(map);
+  }
 
   /// Writes a password-protected copy and returns its path.
   Future<String?> protectWithPassword(String password) =>

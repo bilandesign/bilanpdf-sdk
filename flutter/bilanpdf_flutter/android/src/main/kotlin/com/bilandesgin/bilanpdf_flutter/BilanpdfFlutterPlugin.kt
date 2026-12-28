@@ -171,6 +171,7 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result = result
             )
             "exportDocx" -> view.exportDocx(call.argument("title"), result)
+            "exportHtml" -> view.exportHtml(call.argument("title"), result)
             "makeSearchable" -> view.makeSearchable(result)
             "ocrPage" -> view.ocrPage(call.argument("page") ?: 0, result)
             "extractPages" -> view.extractPages(
@@ -216,6 +217,18 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "addWatermark" -> view.addWatermark(
                 call.argument("text") ?: "",
                 (call.argument<Double>("fontSize") ?: 48.0).toFloat(),
+                result
+            )
+            "preparePdfA" -> view.preparePdfA(
+                call.argument("profile") ?: "PDF/A-2b",
+                call.argument("title"),
+                call.argument("password"),
+                result
+            )
+            "optimizePdf" -> view.optimizePdf(
+                call.argument("maxImageDimension") ?: 1600,
+                call.argument("jpegQuality") ?: 75,
+                call.argument("password"),
                 result
             )
             "protectWithPassword" -> view.protectWithPassword(

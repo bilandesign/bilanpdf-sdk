@@ -193,6 +193,31 @@ class PdfToolsTest {
     }
 
     @Test
+    fun preparePdfAAndOptimizeWriteOutputsWithoutClaimingConformance(): Unit = runBlocking {
+        val pdfADestination = output("prepared-pdfa.pdf")
+        val result = tools.preparePdfA(
+            Uri.fromFile(source),
+            pdfADestination,
+            PdfAProfile.PDF_A_2B,
+            "Archival copy"
+        )
+        assertEquals(PdfAProfile.PDF_A_2B, result.profile)
+        assertTrue(result.xmpWritten)
+        assertTrue(!result.conformanceClaimed)
+
+        PDDocument.load(File(pdfADestination.path!!)).use { document ->
+            assertTrue(document.documentCatalog.cosObject.containsKey(COSName.METADATA))
+        }
+
+        val optimized = output("optimized.pdf")
+        val replaced = tools.optimizePdf(Uri.fromFile(source), optimized)
+        assertTrue(replaced >= 0)
+        PDDocument.load(File(optimized.path!!)).use { document ->
+            assertEquals(3, document.numberOfPages)
+        }
+    }
+
+    @Test
     fun nUpComposesSourcePagesAndCompareTextFindsChanges(): Unit = runBlocking {
         val nupDestination = output("nup.pdf")
         tools.nUp(

@@ -6,5 +6,6 @@ enum class AnnotationType {
     UNDERLINE,
     STRIKEOUT,
     NOTE,
-    INK
+    INK,
+    SQUIGGLY
 }

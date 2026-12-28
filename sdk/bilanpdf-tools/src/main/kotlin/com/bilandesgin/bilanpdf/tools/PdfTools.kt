@@ -27,6 +27,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.common.PDMetadata
 import com.tom_roush.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification
 import com.tom_roush.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
@@ -73,6 +74,86 @@ class PdfTools(context: Context) {
     init {
         PDFBoxResourceLoader.init(appContext)
     }
+
+    /**
+     * Adds basic PDF/A-oriented metadata and removes high-risk active content.
+     *
+     * This is a preparation step, not a PDF/A conformance conversion: fonts,
+     * transparency, tagged structure and external validators are profile-specific
+     * requirements. Use veraPDF or an equivalent external validator afterward.
+     */
+    suspend fun preparePdfA(
+        source: Uri,
+        destination: Uri,
+        profile: PdfAProfile = PdfAProfile.PDF_A_2B,
+        title: String? = null,
+        password: String? = null
+    ): PdfAPreparationResult = operation {
+        load(source, password).use { document ->
+            val info = document.documentInformation
+            title?.takeIf { it.isNotBlank() }?.let { info.title = it }
+
+            document.documentCatalog.cosObject.removeItem(COSName.getPDFName("OpenAction"))
+            document.documentCatalog.cosObject.removeItem(COSName.getPDFName("AA"))
+
+            val escapedTitle = escapeXml(title ?: info.title ?: "BilanPDF")
+            val xmp = "<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF " +
+                "xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#' " +
+                "xmlns:dc='http://purl.org/dc/elements/1.1/' " +
+                "xmlns:pdfaid='http://www.aiim.org/pdfa/ns/id/'><rdf:Description rdf:about=''><dc:title><rdf:Alt><rdf:li xml:lang='x-default'>$escapedTitle</rdf:li></rdf:Alt></dc:title><pdfaid:part>${when(profile){PdfAProfile.PDF_A_1B->"1";PdfAProfile.PDF_A_2B->"2";PdfAProfile.PDF_A_3B->"3"}}</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance></rdf:Description></rdf:RDF></x:xmpmeta>"
+            val metadata = PDMetadata(
+                document,
+                xmp.byteInputStream(Charsets.UTF_8)
+            )
+            metadata.cosObject.isNeedToBeUpdated = true
+            document.documentCatalog.metadata = metadata
+            document.documentCatalog.cosObject.setItem(COSName.METADATA, metadata.cosObject)
+            document.documentCatalog.cosObject.isNeedToBeUpdated = true
+
+            sanitizeDocument(document)
+            document.documentCatalog.cosObject.setItem(COSName.METADATA, metadata.cosObject)
+            document.documentCatalog.cosObject.isNeedToBeUpdated = true
+            write(document, destination)
+            PdfAPreparationResult(profile, xmpWritten = true, conformanceClaimed = false)
+        }
+    }
+
+    /**
+     * Loss-aware optimization pass using the existing image recompression logic.
+     * Returns the number of recompressed image resources.
+     */
+    suspend fun optimizePdf(
+        source: Uri,
+        destination: Uri,
+        maxImageDimension: Int = 1600,
+        jpegQuality: Int = 75,
+        password: String? = null
+    ): Int = operation {
+        require(maxImageDimension in 1..4096) { "maxImageDimension must be in 1..4096" }
+        require(jpegQuality in 1..100) { "jpegQuality must be in 1..100" }
+        load(source, password).use { document ->
+            var replaced = 0
+            val seen: MutableSet<COSBase> = Collections.newSetFromMap(IdentityHashMap())
+            for (page in document.pages) {
+                replaced += compressResources(
+                    document,
+                    page.resources,
+                    seen,
+                    maxImageDimension,
+                    jpegQuality
+                )
+            }
+            write(document, destination)
+            replaced
+        }
+    }
+
+    private fun escapeXml(value: String): String = value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&apos;")
 
     /** Concatenates [sources] in order into one document. */
     suspend fun merge(sources: List<Uri>, destination: Uri) = operation {

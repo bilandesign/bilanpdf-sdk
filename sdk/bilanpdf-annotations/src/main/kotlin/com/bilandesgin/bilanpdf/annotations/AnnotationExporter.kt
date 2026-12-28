@@ -91,8 +91,10 @@ class AnnotationExporter(context: Context) {
             AnnotationType.STRIKEOUT ->
                 PDAnnotationTextMarkup(PDAnnotationTextMarkup.SUB_TYPE_STRIKEOUT)
             AnnotationType.NOTE -> PDAnnotationText()
+            AnnotationType.SQUIGGLY ->
+                PDAnnotationTextMarkup(PDAnnotationTextMarkup.SUB_TYPE_SQUIGGLY)
             AnnotationType.INK -> throw UnsupportedAnnotationTypeException(
-                "Ink annotations are not exported yet"
+                "Ink annotations require stroke points and are not exported yet"
             )
         }
 

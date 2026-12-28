@@ -34,6 +34,8 @@
 | ضغط المستند | `compressPdf(source, destination, maxImageDimension, jpegQuality)` | يعيد ترميز الصور فقط إن صارت أصغر، مع تصغيرها أثناء الفك |
 | N-up | `nUp(source, destination, options, password)` | تجميع معاينة صفحية/طباعة مع rasterization، لا يحافظ على text/vector live |
 | مقارنة نصية | `compareText(left, right, passwords)` | يقارن استخراج النص صفحةً بصفحة ويعطي تشابهًا تقريبيًا؛ ليست مقارنة بصريّة أو تخطيطية |
+| تحضير PDF/A | `preparePdfA(source, destination, profile, title, password)` | يكتب XMP PDF/A-oriented ويزيل OpenAction/AA ويشغل تطهير البنيوي؛ **ليس إثبات توافق PDF/A** ويحتاج veraPDF |
+| تحسين الصور | `optimizePdf(source, destination, maxImageDimension, jpegQuality, password)` | يعيد ترميز صور PDFBox ويعيد عدد الموارد التي أُعيد ترميزها؛ لا ضغط نص/بنية كامل |
 | المرفقات | `listAttachments(source, password)` / `addAttachments(...)` / `extractAttachment(...)` | `/Names /EmbeddedFiles` عبر PDFBox: قائمة، إضافة، استخراج بأسماء وصيغة MIME ووصف اختياري |
 | الحجب الآمن (تنقيح) | `redact(source, regionsByPage, destination, password, dpi)` | `RedactionMode.SECURE` (الافتراضي): يعيد رسم الصفحات المتأثرة عند `dpi` ويستبدل محتواها بصورة بعد رسم المستطيلات بالأسود؛ يبقي نص الصفحات الأخرى مع تطهير بيانات مستوى المستند |
 | الحجب الجراحي (تنقيح) | `redact(source, regionsByPage, destination, RedactionMode.SURGICAL, password, dpi)` | `RedactionMode.SURGICAL` (تجريبي): يزيل كائنات PDFium والتعليقات المتقاطعة مع المستطيلات ويرسم مستطيلات سوداء؛ يبقي بقية النص والمتجهات مع تطهير بيانات مستوى المستند. يتطلب مكتبة Rust/PDFium الأصلية ويتجاهل `dpi` |
@@ -51,6 +53,7 @@
 ## القيود الحالية
 
 - العلامة المائية اللاتينية تستخدم خط Helvetica القياسي. النص العربي يستخدم خط Amiri المضمّن، حيث تُحول الحروف إلى أشكال العرض السياقية ويُعاد ترتيبها بصرياً؛ ليست تنفيذاً كاملاً لـOpenType/complex shaping، ولا تدعم التشكيل والتضمين وتمييز الجمل المعقدة بدقة بصرية كاملة.
+- `preparePdfA` لا يثبت PDF/A conformace ولا يستبدل veraPDF؛ يضيف XMP preparation فقط وقد يلزم تعيين الخطوط المضمّنة و/أو StructTree وOutputIntent وحل الشفافية وفق الطبعة.
 - N-up ناتج rasterized لأغراض المعاينة/الطباعة ولا يحافظ على text/vector live ولا روابط PDF؛ المقارنة نصية من PDFTextStripper وليست مقارَنات تخطيطية أو بصيرية.
 - الضغط يعيد ترميز الصور فقط (JPEG، أو PNG عند الشفافية)؛ لا يحذف الكائنات المهملة ولا يعيد تدفق النص/الرسوم، لذا قد لا يصغر ملفات نصية.
 - التشفير لا يزيل كلمة مرور من ملف محمي (يتطلب كلمة مرور المالك).

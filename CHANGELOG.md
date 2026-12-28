@@ -93,6 +93,23 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Annotation squiggly and HTML/PDF-A/Optimize expansion (source on `main`,
+  not published):** PDF annotations now add `SQUIGGLY` standard text markup and
+  a device round-trip test; `INK` remains unsupported without stroke geometry
+  and `FREETEXT` without PDFBox Android support. HTML export is a UTF-8 text
+  export with escaped content, page sections and a basic RTL/LTR choice. PDF/A
+  preparation writes PDF/A-oriented XMP and removes active catalog actions but
+  explicitly does not claim external conformance; `optimizePdf` reuses image
+  recompression and reports replaced resources. Kotlin/Java/Compose/Flutter
+  Android facades and tests cover these additions.
+- **HTML export, PDF/A preparation and optimization (source on `main`, not
+  published):** `DocumentExporter.exportHtml` writes escaped UTF-8 HTML with
+  page sections and a basic RTL/LTR choice. `PdfTools.preparePdfA` writes basic
+  PDF/A-oriented XMP and removes active catalog actions, but does not claim or
+  prove PDF/A conformance; fonts, tagged structure, transparency and external
+  OutputIntent/veraPDF checks remain outside it. `PdfTools.optimizePdf` reuses
+  the existing image recompression pass and reports the replaced resources.
+  Added Kotlin/Java/Compose/Flutter Android facades and device/JVM/Dart coverage.
 - **N-up and text document comparison (source on `main`, not published):**
   `PdfTools.nUp` rasterizes source pages into an A4 2x2 default proof layout
   using PDFRenderer/PDFBox and supports configurable columns/rows/dpi/margin;
