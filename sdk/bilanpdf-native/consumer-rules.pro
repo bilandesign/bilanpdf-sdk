@@ -1,5 +1,5 @@
 # The Rust library exports JNI entry points looked up by name.
--keep class com.bilandesgin.bilanpdf.nativebridge.** { *; }
+-keep class com.bilandesign.bilanpdf.nativebridge.** { *; }
 
 # NativeRedaction reflects on PdfiumCore's static monitor to serialize PDFium
 # calls with PdfiumCore's own synchronized native methods.

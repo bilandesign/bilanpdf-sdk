@@ -3,12 +3,12 @@ package examples.java;
 import android.content.Context;
 import android.net.Uri;
 
-import com.bilandesgin.bilanpdf.BilanPDF;
-import com.bilandesgin.bilanpdf.BilanPdfDocument;
-import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine;
-import com.bilandesgin.bilanpdf.source.DocumentSource;
-import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView;
-import com.bilandesgin.bilanpdf.viewer.PageDisplayMode;
+import com.bilandesign.bilanpdf.BilanPDF;
+import com.bilandesign.bilanpdf.BilanPdfDocument;
+import com.bilandesign.bilanpdf.engine.pdfium.PdfiumEngine;
+import com.bilandesign.bilanpdf.source.DocumentSource;
+import com.bilandesign.bilanpdf.viewer.BilanPdfPageView;
+import com.bilandesign.bilanpdf.viewer.PageDisplayMode;
 
 /** Opens a PDF from plain Java and shows it in the viewer. */
 public final class OpenDocument {

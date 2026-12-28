@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.bilandesgin.bilanpdf.storage"
+    namespace = "com.bilandesign.bilanpdf.storage"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

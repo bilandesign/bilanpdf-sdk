@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.bilandesgin.bilanpdf.export"
+    namespace = "com.bilandesign.bilanpdf.export"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

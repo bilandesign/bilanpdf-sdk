@@ -108,7 +108,7 @@ afterEvaluate {
                     developers {
                         developer {
                             id.set("bilandesign")
-                            name.set("BilanDesgin")
+                            name.set("BilanDesign")
                         }
                     }
                     scm {

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.bilandesgin.bilanpdf.search"
+    namespace = "com.bilandesign.bilanpdf.search"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

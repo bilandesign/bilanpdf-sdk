@@ -1,7 +1,7 @@
 package com.github.barteksc.pdfviewer.source
 
 import android.content.Context
-import com.bilandesgin.bilanpdf.source.DocumentSource as BilanSource
+import com.bilandesign.bilanpdf.source.DocumentSource as BilanSource
 
 /** Internal bridge implemented by the built-in legacy sources. */
 internal interface BilanBackedSource {

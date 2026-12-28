@@ -3,6 +3,8 @@
 **آخر تحديث:** 28 ديسمبر 2026
 **الحالة:** 0.2.0 منشور (15 وحدة)؛ 0.1.0 (14 وحدة) متاح أيضاً (واجهات قابلة للتغيير قبل 1.0)
 
+**ملاحظة توافق 0.3.0 (غير منشورة):** أُعيدت تسمية بادئة الحزم من `com.bilandesgin` (الخطأ المطبعي القديم في `0.2.0`) إلى `com.bilandesign`، وكذلك namespaces وapplicationId وJNI. حدّث الاستيرادات من `com.bilandesgin.bilanpdf.*` إلى `com.bilandesign.bilanpdf.*`. العلامة التجارية الصحيحة هي **BilanDesign** (وليست BilanDesgin).
+
 مرجع عملي لكل وحدات SDK. الأمثلة مبنية على الواجهات الفعلية في الكود.
 
 ---
@@ -13,7 +15,7 @@
 
 | الوحدة | الحزمة | الدور |
 |---|---|---|
-| `bilanpdf-core` | `com.bilandesgin.bilanpdf` | المستند، دورة الحياة، عقد المحرك، الأخطاء |
+| `bilanpdf-core` | `com.bilandesign.bilanpdf` | المستند، دورة الحياة، عقد المحرك، الأخطاء |
 | `bilanpdf-engine-pdfium` | `...engine.pdfium` | تنفيذ PDFium (مطلوب صراحةً مع `viewer`/`compose`/`java`) |
 | `bilanpdf-viewer` | `...viewer` | `BilanPdfPageView` |
 | `bilanpdf-compose` | `...compose` | `BilanPdfViewer` + ViewModel/Host + أدوات/تخزين/OCR/توقيع/تصدير |

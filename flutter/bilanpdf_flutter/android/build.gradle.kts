@@ -1,4 +1,4 @@
-group = "com.bilandesgin.bilanpdf_flutter"
+group = "com.bilandesign.bilanpdf_flutter"
 version = "1.0-SNAPSHOT"
 
 buildscript {
@@ -28,7 +28,7 @@ plugins {
 }
 
 android {
-    namespace = "com.bilandesgin.bilanpdf_flutter"
+    namespace = "com.bilandesign.bilanpdf_flutter"
 
     compileSdk {
         version = release(37) {

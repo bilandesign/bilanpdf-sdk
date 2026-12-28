@@ -2,7 +2,7 @@ package com.github.barteksc.pdfviewer.source
 
 import android.content.Context
 import android.net.Uri
-import com.bilandesgin.bilanpdf.source.DocumentSource as BilanSource
+import com.bilandesign.bilanpdf.source.DocumentSource as BilanSource
 import com.shockwave.pdfium.PdfDocument
 import com.shockwave.pdfium.PdfiumCore
 import java.io.IOException

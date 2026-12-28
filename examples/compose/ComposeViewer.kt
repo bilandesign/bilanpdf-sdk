@@ -6,12 +6,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.bilandesgin.bilanpdf.compose.BilanPdfViewer
-import com.bilandesgin.bilanpdf.compose.rememberBilanPdfDocument
-import com.bilandesgin.bilanpdf.compose.rememberBilanPdfViewerState
-import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
-import com.bilandesgin.bilanpdf.source.DocumentSource
-import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
+import com.bilandesign.bilanpdf.compose.BilanPdfViewer
+import com.bilandesign.bilanpdf.compose.rememberBilanPdfDocument
+import com.bilandesign.bilanpdf.compose.rememberBilanPdfViewerState
+import com.bilandesign.bilanpdf.engine.pdfium.PdfiumEngine
+import com.bilandesign.bilanpdf.source.DocumentSource
+import com.bilandesign.bilanpdf.viewer.PageDisplayMode
 
 /**
  * Compose example: the document is opened off the main thread and closed when

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.bilandesgin.bilanpdf.signatures"
+    namespace = "com.bilandesign.bilanpdf.signatures"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

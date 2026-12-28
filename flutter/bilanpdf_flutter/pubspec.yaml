@@ -34,7 +34,7 @@ flutter:
   plugin:
     platforms:
       android:
-        package: com.bilandesgin.bilanpdf_flutter
+        package: com.bilandesign.bilanpdf_flutter
         pluginClass: BilanpdfFlutterPlugin
       ios:
         pluginClass: BilanpdfFlutterPlugin

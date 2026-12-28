@@ -213,6 +213,10 @@ Helper types:
 
 ### Fixes and differences compared with AndroidPdfViewer
 
+- The SDK package prefix is `com.bilandesign.bilanpdf` (renamed from the
+  misspelled `com.bilandesgin.bilanpdf` used by the published `0.2.0`) and the
+  correct brand name is **BilanDesign**. The legacy AndroidPdfViewer API itself
+  remains in `com.github.barteksc.pdfviewer`.
 - `recycle()` is idempotent and recycles on detach; calling `load()` again
   recycles the previous document first instead of leaking it.
 - `minZoom`/`maxZoom` are enforced for `zoomTo`, `zoomCenteredTo`,

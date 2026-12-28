@@ -14,7 +14,7 @@ val requireNative = providers.gradleProperty("bilanpdfRequireNative")
     .getOrElse(false)
 
 android {
-    namespace = "com.bilandesgin.bilanpdf.nativebridge"
+    namespace = "com.bilandesign.bilanpdf.nativebridge"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

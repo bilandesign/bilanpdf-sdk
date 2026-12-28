@@ -21,7 +21,7 @@ Counts are test methods, not assertions.
 |---|---:|---:|---|
 | `bilanpdf-core` | 23 | — | ✅ PDF structure validator (7 tests), corruption guard types |
 | `bilanpdf-engine-pdfium` | — | 12 | ✅ region rendering, 16 KB verified, corrupt-input rejection before PDFium, HTTP(S) `RemoteUrl` download/open, and opt-in `AndroidPdfRendererEngine` (OS `PdfRenderer` + PDFBox metadata/links/decryption; 3 device tests) |
-| `bilanpdf-storage` | — | 34 | ✅ migrations 1→9, SAF, backup/restore |
+| `bilanpdf-storage` | — | 36 | ✅ migrations 1→9, SAF, backup/restore (including rollback-safe pending restore) |
 | `bilanpdf-duplicates` | — | 10 | ✅ byte-verified groups |
 | `bilanpdf-search` | 31 | 2 | ✅ BM25, Latin/Arabic normalization, shared visual-to-logical heuristic corpus with documented limits |
 | `bilanpdf-annotations` | — | 6 | ✅ |
@@ -35,7 +35,7 @@ Counts are test methods, not assertions.
 | `bilanpdf-native` (Rust) | 20 (Rust) | 19 | ✅ normalization + bidi heuristic/JNI parity; `NativePdfText` (`FPDFText_*`) char boxes normalized to the displayed page (Latin, rotated page, shared Arabic fixture, encrypted/password, malformed/out-of-range), shared `PdfiumCore.lock` (fail-closed), concurrent extraction + `PdfiumCore` open/close, lifecycle after PdfiumCore refcount reaches zero, Rust/PDFium vs PDFBox timing log; redaction lifecycle/concurrency/error codes |
 | `bilanpdf-compat-androidpdfviewer` | — | 16 | 🟡 legacy AndroidPdfViewer API replacement (Java/Kotlin Android Views only): `PDFView`/`Configurator` surface plus public `PagePart`, `Callbacks`, `util.*` classes, legacy drawable/color/styleable resources, `ValueAnimator` zoom animations and Java source-compatibility coverage; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; document offsets/`moveTo`, `fitToWidth`, `positionOffset`, `getPageSize` and can-scroll queries work in vertical and horizontal layout; layout/RTL/snap/fling/quality/mid-zoom/onDraw options applied in the viewer; remaining differences documented in [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md) |
 
-**Totals (SDK):** 125 JVM tests, 200 device tests, 20 Rust tests, 28 Dart tests. All passing.
+**Totals (SDK):** 125 JVM tests, 202 device tests, 20 Rust tests, 28 Dart tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64), on the
 `bilanpdf-native` AAR that packages it, on the `pdfium-android` AAR, and on the
 Android test APK.

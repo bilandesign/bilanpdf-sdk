@@ -8,7 +8,7 @@ is experimental: it was written without a macOS/Xcode environment to build it.
                        DESC
   s.homepage         = 'https://github.com/bilandesign/bilanpdf-sdk'
   s.license          = { :file => '../LICENSE' }
-  s.author           = { 'BilanDesgin' => 'https://github.com/bilandesign' }
+  s.author           = { 'BilanDesign' => 'https://github.com/bilandesign' }
   s.source           = { :path => '.' }
   s.source_files     = 'Classes/**/*'
   s.dependency 'Flutter'

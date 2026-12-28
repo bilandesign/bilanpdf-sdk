@@ -10,7 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.bilandesgin.bilanpdf.DocumentPasswordException
+import com.bilandesign.bilanpdf.DocumentPasswordException
 import com.github.barteksc.pdfviewer.exception.FileNotFoundException
 import com.github.barteksc.pdfviewer.exception.PageRenderingException
 import com.github.barteksc.pdfviewer.link.DefaultLinkHandler
@@ -1415,7 +1415,7 @@ class PDFViewCompatTest {
         val failure = error.get()
         assertTrue(
             "expected a download BilanPdfException, got $failure",
-            failure is com.bilandesgin.bilanpdf.BilanPdfException &&
+            failure is com.bilandesign.bilanpdf.BilanPdfException &&
                 (failure.message ?: "").contains("download")
         )
         instrumentation.runOnMainSync { view.recycle() }

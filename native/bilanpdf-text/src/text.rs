@@ -68,9 +68,9 @@ pub(crate) fn extract_page(
 }
 
 /// JNI entry point for
-/// `com.bilandesgin.bilanpdf.nativebridge.NativePdfText.extractPageNative`.
+/// `com.bilandesign.bilanpdf.nativebridge.NativePdfText.extractPageNative`.
 #[no_mangle]
-pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativePdfText_extractPageNative(
+pub extern "system" fn Java_com_bilandesign_bilanpdf_nativebridge_NativePdfText_extractPageNative(
     mut env: JNIEnv,
     _class: JClass,
     input: JByteArray,
@@ -128,7 +128,7 @@ pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativePdfText_
 
 /// JNI entry point returning the error code of the last failed call on this thread.
 #[no_mangle]
-pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativePdfText_lastError(
+pub extern "system" fn Java_com_bilandesign_bilanpdf_nativebridge_NativePdfText_lastError(
     _env: JNIEnv,
     _class: JClass,
 ) -> jint {

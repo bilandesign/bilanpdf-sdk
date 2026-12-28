@@ -99,9 +99,9 @@ fn fold_latin(text: &str) -> String {
     out
 }
 
-/// JNI entry point for `com.bilandesgin.bilanpdf.nativebridge.NativeText.normalize`.
+/// JNI entry point for `com.bilandesign.bilanpdf.nativebridge.NativeText.normalize`.
 #[no_mangle]
-pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeText_normalize(
+pub extern "system" fn Java_com_bilandesign_bilanpdf_nativebridge_NativeText_normalize(
     mut env: JNIEnv,
     _class: JClass,
     input: JString,
@@ -118,9 +118,9 @@ pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeText_nor
     }
 }
 
-/// JNI entry point for `com.bilandesgin.bilanpdf.nativebridge.NativeText.toLogical`.
+/// JNI entry point for `com.bilandesign.bilanpdf.nativebridge.NativeText.toLogical`.
 #[no_mangle]
-pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeText_toLogical(
+pub extern "system" fn Java_com_bilandesign_bilanpdf_nativebridge_NativeText_toLogical(
     mut env: JNIEnv,
     _class: JClass,
     input: JString,
@@ -137,9 +137,9 @@ pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeText_toL
     }
 }
 
-/// JNI entry point for `com.bilandesgin.bilanpdf.nativebridge.NativeText.isRtl`.
+/// JNI entry point for `com.bilandesign.bilanpdf.nativebridge.NativeText.isRtl`.
 #[no_mangle]
-pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeText_isRtl(
+pub extern "system" fn Java_com_bilandesign_bilanpdf_nativebridge_NativeText_isRtl(
     mut env: JNIEnv,
     _class: JClass,
     input: JString,

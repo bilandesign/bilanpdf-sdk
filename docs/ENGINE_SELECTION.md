@@ -72,7 +72,7 @@
 
 ```text
 الاعتماد الأساسي:  io.github.oothp:pdfium-android:1.9.5-beta01
-طبقة العرض:        BilanPDF Render (تملكها BilanDesgin)
+طبقة العرض:        BilanPDF Render (تملكها BilanDesign)
 مرجع الدراسة:      AndroidPdfViewer (DImuthuUpe + barteksc)
 ممنوع:             AhmerPdfium (بلا ترخيص)
 ```

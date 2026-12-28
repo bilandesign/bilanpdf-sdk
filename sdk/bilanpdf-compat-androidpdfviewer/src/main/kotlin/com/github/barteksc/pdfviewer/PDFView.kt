@@ -13,15 +13,15 @@ import android.util.AttributeSet
 import android.view.animation.DecelerateInterpolator
 import android.widget.RelativeLayout
 import androidx.recyclerview.widget.RecyclerView
-import com.bilandesgin.bilanpdf.BilanPDF
-import com.bilandesgin.bilanpdf.BilanPdfDocument
-import com.bilandesgin.bilanpdf.engine.PdfBookmark
-import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
-import com.bilandesgin.bilanpdf.source.DocumentSource as BilanSource
-import com.bilandesgin.bilanpdf.viewer.BilanPdfPageView
-import com.bilandesgin.bilanpdf.viewer.PageDisplayMode
-import com.bilandesgin.bilanpdf.viewer.PageFitMode
-import com.bilandesgin.bilanpdf.viewer.PageLinkTap
+import com.bilandesign.bilanpdf.BilanPDF
+import com.bilandesign.bilanpdf.BilanPdfDocument
+import com.bilandesign.bilanpdf.engine.PdfBookmark
+import com.bilandesign.bilanpdf.engine.pdfium.PdfiumEngine
+import com.bilandesign.bilanpdf.source.DocumentSource as BilanSource
+import com.bilandesign.bilanpdf.viewer.BilanPdfPageView
+import com.bilandesign.bilanpdf.viewer.PageDisplayMode
+import com.bilandesign.bilanpdf.viewer.PageFitMode
+import com.bilandesign.bilanpdf.viewer.PageLinkTap
 import com.github.barteksc.pdfviewer.link.DefaultLinkHandler
 import com.github.barteksc.pdfviewer.link.LinkHandler
 import com.github.barteksc.pdfviewer.listener.OnDrawListener

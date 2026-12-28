@@ -6,6 +6,17 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING (pre-0.3.0, source on `main`, not published):** renamed the
+  Java/Kotlin package prefix from the misspelled `com.bilandesgin` to
+  `com.bilandesign`, including source directories, Android namespaces and
+  applicationId, JNI symbols and documentation. Update imports from
+  `com.bilandesgin.bilanpdf.*` to `com.bilandesign.bilanpdf.*`; the published
+  `0.2.0` artifact keeps the old package. The correct brand name is
+  **BilanDesign** (previously misspelled BilanDesgin in NOTICE, READMEs, the
+  POM developer name and the Flutter podspec author).
+
 ### Security
 
 - **Document-level sanitization for both redaction modes (source on `main`, not
@@ -93,6 +104,15 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Hidden page data scrub and rollback-safe database restore (source on
+  `main`, not published):** document sanitization for redaction and PDF/A
+  preparation now also removes `/Thumb` page thumbnails, `/PieceInfo` and
+  `/LastModified`; `DatabaseBackup.applyPendingRestore` keeps the current
+  database as a `.pre-restore` copy and restores it if installing the pending
+  restore fails instead of deleting the live database first; the Flutter
+  package `LICENSE` replaces the `TODO` placeholder with Apache-2.0.
+  Verified by the extended `RedactionSecurityTest` and two new
+  `DatabaseBackupTest` cases.
 - **Full audit follow-up fixes (source on `main`, not published):** documented the
   full project audit (`BilanPDFProject/docs/AUDIT_2026_12_28_FULL.md`) and fixed:
   Compose `rememberBilanPdfDocument` now closes the previous document on source

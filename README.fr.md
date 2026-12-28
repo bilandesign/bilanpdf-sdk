@@ -27,7 +27,7 @@ Avec l'évolution des applications mobiles et sur tablette, l'utilisateur ne se 
 
 Mais construire cette expérience place les développeurs devant de nombreux défis. L'application a besoin d'un moteur de rendu des pages, d'outils d'extraction de texte, d'un système de recherche, d'une gestion des documents, de composants de reconnaissance optique de caractères, et d'outils d'édition et d'export. Ces défis s'accentuent avec la langue arabe, avec son sens d'écriture, ses formes de lettres et l'ordre de son texte.
 
-C'est de là que naît l'idée de **BilanPDF SDK**, un ensemble logiciel open source de BilanDesgin, conçu pour fournir une base complète afin de construire des applications PDF sur Android, avec une attention particulière à l'arabe, au traitement local et à la souplesse d'intégration.
+C'est de là que naît l'idée de **BilanPDF SDK**, un ensemble logiciel open source de BilanDesign, conçu pour fournir une base complète afin de construire des applications PDF sur Android, avec une attention particulière à l'arabe, au traitement local et à la souplesse d'intégration.
 
 La bibliothèque réunit un large éventail de capacités dans une architecture modulaire de 15 modules, permettant au développeur de créer une expérience de lecture simple ou une application avancée de gestion et de traitement de documents, selon les besoins de son projet.
 
@@ -838,7 +838,7 @@ Le projet BilanPDF documente les résultats des tests JVM et des tests Android n
 
 Les domaines de test documentés comprennent l'ouverture des documents et le rendu des pages, la gestion du cycle de vie, les migrations de base de données, la recherche, les opérations d'édition, l'OCR et les différentes interfaces.
 
-La matrice de prise en charge examinée mentionne **125 tests JVM, 200 tests sur appareil, 20 tests Rust et 28 tests Dart**, en plus du test d'intégration Flutter sur appareil, tous réussis lors de la dernière exécution documentée.
+La matrice de prise en charge examinée mentionne **125 tests JVM, 202 tests sur appareil, 20 tests Rust et 28 tests Dart**, en plus du test d'intégration Flutter sur appareil, tous réussis lors de la dernière exécution documentée.
 
 Ces chiffres reflètent un état documenté du projet à une date donnée et peuvent évoluer avec la mise à jour des modules et des tests.
 
@@ -976,7 +976,7 @@ L'organisation modulaire de la bibliothèque donne aux équipes de développemen
 
 Que l'objectif soit de construire un lecteur de livres arabes, une application éducative, un outil de gestion documentaire ou une boîte à outils de traitement PDF, BilanPDF SDK propose un ensemble de composants utilisables dans une même architecture.
 
-**BilanPDF SDK de BilanDesgin**
+**BilanPDF SDK de BilanDesign**
 
 Une bibliothèque PDF open source, à vocation arabe et aux capacités multiples, conçue pour offrir aux développeurs une base souple leur permettant de construire des expériences intégrées de lecture et de traitement de documents sur Android, avec le développement continu de ses capacités sur différentes plateformes.
 
@@ -1160,5 +1160,5 @@ Licence Apache 2.0. Voir [LICENSE](LICENSE) et [NOTICE](NOTICE).
 Les composants tiers conservent leurs propres licences ; voir
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-BilanDesgin est une marque de son propriétaire ; BilanPDF est l'un de ses projets.
+BilanDesign est une marque de son propriétaire ; BilanPDF est l'un de ses projets.
 PDFium, PdfiumAndroid et PDFBox sont des projets indépendants.

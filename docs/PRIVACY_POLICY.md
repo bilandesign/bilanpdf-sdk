@@ -4,7 +4,7 @@
 
 ## العربية
 
-**BilanPDF SDK** مكتبة PDF تعمل محلياً داخل تطبيقك على الجهاز؛ BilanPDF مشروع من مشاريع BilanDesgin.
+**BilanPDF SDK** مكتبة PDF تعمل محلياً داخل تطبيقك على الجهاز؛ BilanPDF مشروع من مشاريع BilanDesign.
 
 - **لا تجمع المكتبة أي بيانات شخصية** ولا ترسلها إلى أي خادم من تلقاء نفسها.
 - **ملفات PDF** تبقى حيث يفتحها التطبيق، ولا ترفعها المكتبة.
@@ -17,7 +17,7 @@
 
 ## English
 
-**BilanPDF SDK** is an on-device PDF library embedded in your app; BilanPDF is one of BilanDesgin's projects.
+**BilanPDF SDK** is an on-device PDF library embedded in your app; BilanPDF is one of BilanDesign's projects.
 
 - **The library collects no personal data** and does not send anything to a server on its own.
 - **PDF files** stay where the app opens them; the library never uploads them.

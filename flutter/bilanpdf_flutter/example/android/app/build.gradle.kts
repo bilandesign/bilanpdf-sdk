@@ -16,7 +16,7 @@ val releaseStorePath = keystoreProperties.getProperty("storeFile")
 val hasReleaseSigning = !releaseStorePath.isNullOrBlank()
 
 android {
-    namespace = "com.bilandesgin.bilanpdf_flutter_example"
+    namespace = "com.bilandesign.bilanpdf_flutter_example"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -30,7 +30,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.bilandesgin.bilanpdf_flutter_example"
+        applicationId = "com.bilandesign.bilanpdf_flutter_example"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

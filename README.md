@@ -30,7 +30,7 @@ As mobile and tablet applications evolve, users no longer settle for opening a d
 
 Building this experience, however, confronts developers with multiple challenges. An application needs a page rendering engine, text extraction tools, a search system, document management, optical character recognition components, and editing and export tools. These challenges grow when dealing with Arabic, with its writing direction, letter shaping and text ordering characteristics.
 
-This is where **BilanPDF SDK** comes in: an open-source software ecosystem from BilanDesgin, designed to provide a complete foundation for building PDF applications on Android, with special attention to Arabic, local processing and integration flexibility.
+This is where **BilanPDF SDK** comes in: an open-source software ecosystem from BilanDesign, designed to provide a complete foundation for building PDF applications on Android, with special attention to Arabic, local processing and integration flexibility.
 
 The library brings together a wide range of capabilities in a modular architecture of 15 modules, allowing developers to build a simple reading experience or an advanced document management and processing application according to their project's needs.
 
@@ -841,7 +841,7 @@ The BilanPDF project documents JVM test results and Android tests that require a
 
 Documented test areas include opening documents and rendering pages, lifecycle management, database migrations, search, editing operations, OCR, and the different APIs.
 
-The reviewed support matrix lists **125 JVM tests, 200 device tests, 20 Rust tests and 28 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
+The reviewed support matrix lists **125 JVM tests, 202 device tests, 20 Rust tests and 28 Dart tests**, in addition to the Flutter on-device integration test, all passing in the latest documented run.
 
 These numbers reflect a documented project state at a point in time and may change as modules and tests are updated.
 
@@ -979,7 +979,7 @@ The library's modular organization gives development teams freedom to choose the
 
 Whether the goal is an Arabic book reader, an educational application, a document management tool, or a PDF processing toolkit, BilanPDF SDK offers a set of components that can be used within one architecture.
 
-**BilanPDF SDK from BilanDesgin**
+**BilanPDF SDK from BilanDesign**
 
 An open-source, Arabic-first, multi-capability PDF library designed to give developers a flexible foundation for building integrated reading and document processing experiences on Android, with ongoing development of its capabilities across platforms.
 
@@ -1169,5 +1169,5 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 Third-party components keep their own licenses; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-BilanDesgin is the trademark of its owner; BilanPDF is one of its projects.
+BilanDesign is the trademark of its owner; BilanPDF is one of its projects.
 PDFium, PdfiumAndroid and PDFBox are independent projects.

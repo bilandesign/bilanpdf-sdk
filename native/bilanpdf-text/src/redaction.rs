@@ -88,9 +88,9 @@ pub(crate) fn redact_pdf(
     platform::redact_pdf(input, regions, password)
 }
 
-/// JNI entry point for `com.bilandesgin.bilanpdf.nativebridge.NativeRedaction.redactNative`.
+/// JNI entry point for `com.bilandesign.bilanpdf.nativebridge.NativeRedaction.redactNative`.
 #[no_mangle]
-pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeRedaction_redactNative(
+pub extern "system" fn Java_com_bilandesign_bilanpdf_nativebridge_NativeRedaction_redactNative(
     mut env: JNIEnv,
     _class: JClass,
     input: JByteArray,
@@ -134,7 +134,7 @@ pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeRedactio
 
 /// JNI entry point returning the error code of the last failed call on this thread.
 #[no_mangle]
-pub extern "system" fn Java_com_bilandesgin_bilanpdf_nativebridge_NativeRedaction_lastError(
+pub extern "system" fn Java_com_bilandesign_bilanpdf_nativebridge_NativeRedaction_lastError(
     _env: JNIEnv,
     _class: JClass,
 ) -> jint {

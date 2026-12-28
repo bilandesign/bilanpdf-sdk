@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.bilandesgin.bilanpdf.annotations"
+    namespace = "com.bilandesign.bilanpdf.annotations"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

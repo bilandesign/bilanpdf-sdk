@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.bilandesgin.bilanpdf.ocr"
+    namespace = "com.bilandesign.bilanpdf.ocr"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

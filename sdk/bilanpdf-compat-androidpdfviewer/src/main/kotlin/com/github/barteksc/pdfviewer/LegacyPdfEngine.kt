@@ -3,18 +3,18 @@ package com.github.barteksc.pdfviewer
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
-import com.bilandesgin.bilanpdf.BilanPdfException
-import com.bilandesgin.bilanpdf.DocumentPasswordException
-import com.bilandesgin.bilanpdf.engine.BitmapRenderResult
-import com.bilandesgin.bilanpdf.engine.PdfBookmark
-import com.bilandesgin.bilanpdf.engine.PdfDocumentHandle
-import com.bilandesgin.bilanpdf.engine.PdfEngine
-import com.bilandesgin.bilanpdf.engine.PdfLink
-import com.bilandesgin.bilanpdf.engine.PdfMetadata
-import com.bilandesgin.bilanpdf.engine.PdfPageInfo
-import com.bilandesgin.bilanpdf.engine.RenderOptions
-import com.bilandesgin.bilanpdf.engine.RenderResult
-import com.bilandesgin.bilanpdf.source.DocumentSource as BilanSource
+import com.bilandesign.bilanpdf.BilanPdfException
+import com.bilandesign.bilanpdf.DocumentPasswordException
+import com.bilandesign.bilanpdf.engine.BitmapRenderResult
+import com.bilandesign.bilanpdf.engine.PdfBookmark
+import com.bilandesign.bilanpdf.engine.PdfDocumentHandle
+import com.bilandesign.bilanpdf.engine.PdfEngine
+import com.bilandesign.bilanpdf.engine.PdfLink
+import com.bilandesign.bilanpdf.engine.PdfMetadata
+import com.bilandesign.bilanpdf.engine.PdfPageInfo
+import com.bilandesign.bilanpdf.engine.RenderOptions
+import com.bilandesign.bilanpdf.engine.RenderResult
+import com.bilandesign.bilanpdf.source.DocumentSource as BilanSource
 import com.github.barteksc.pdfviewer.source.DocumentSource as LegacySource
 import com.shockwave.pdfium.PdfDocument
 import com.shockwave.pdfium.PdfPasswordException
