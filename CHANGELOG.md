@@ -93,6 +93,15 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **AndroidPdfViewer public API class parity (source on `main`, not
+  published):** added the remaining public legacy types so Java/Kotlin code
+  compiled against AndroidPdfViewer can switch the dependency without source
+  changes: `model.PagePart`, `listener.Callbacks`, `util.ArrayUtils`,
+  `util.Constants` (with `Cache` and `Pinch`), `util.FileUtils`,
+  `util.MathUtils`, `util.PageSizeCalculator`, `util.SnapEdge`, `util.Util`,
+  and `PDFView.onBitmapRendered(PagePart)`. Verified by 14 compat device tests,
+  including a Java source-compatibility test (`LegacyJavaApiCompatTest`) and
+  Kotlin call-site coverage. Totals: 125 JVM, 194 device.
 - **AndroidPdfViewer horizontal layout parity (source on `main`, not
   published):** horizontal mode now uses the same `PageLayoutCalculator`
   layout as vertical mode (fit modes, `fitEachPage`, `autoSpacing`, `spacing`

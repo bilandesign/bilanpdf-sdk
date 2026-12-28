@@ -1,6 +1,6 @@
 # AndroidPdfViewer compatibility module
 
-**Last updated:** 26 December 2026
+**Last updated:** 28 December 2026
 **Version:** 0.2.0 (published) and unreleased compatibility expansion on `main`
 
 `bilanpdf-compat-androidpdfviewer` provides a compatibility layer over BilanPDF
@@ -114,7 +114,7 @@ must update their build configuration before adding this module.
   defaults are the legacy `1.0..3.0`); `zoomTo`,
   `zoomCenteredTo`, `zoomCenteredRelativeTo` and `zoomWithAnimation` clamp to
   that range. The pivot overloads keep the page content under the given view
-  point when the page is laid out in vertical mode; `jumpTo(page, true)`
+  point when the page is laid out (both display modes); `jumpTo(page, true)`
   scrolls smoothly instead of jumping immediately.
 - View state: `setSwipeEnabled(boolean)` / `isSwipeEnabled()`,
   `isSwipeVertical()`, `setNightMode(boolean)`,
@@ -127,7 +127,9 @@ must update their build configuration before adding this module.
   `isRtlEnabled()`, `getPageFitPolicy()`,
   `isFitEachPage()`, `getSpacingPx()`, `isAutoSpacingEnabled()`,
   `getPageSize(int)`, `documentFitsView()`, `pageFillsScreen()`,
-  `canScrollHorizontally(int)`, `canScrollVertically(int)`.
+  `canScrollHorizontally(int)`, `canScrollVertically(int)`,
+  `onBitmapRendered(PagePart)` (kept for API compatibility; the underlying
+  viewer owns its render/cache pipeline).
 
 `PDFView.Configurator` (returned by the `from*` methods):
 
@@ -176,8 +178,16 @@ Helper types:
 - `link.LinkHandler` and `link.DefaultLinkHandler` (opens non-empty link URIs
   with `ACTION_VIEW`; performs internal destination jumps when the destination
   document page is in the current `pages` list).
-- `model.LinkTapEvent`; `PdfDocument.Meta`, `PdfDocument.Bookmark`,
-  `PdfDocument.Link` and `SizeF` from the provided `pdfium-android`.
+- `model.LinkTapEvent`, `model.PagePart` (legacy rendered-page part type;
+  getters/setters match the original Java class); `PdfDocument.Meta`,
+  `PdfDocument.Bookmark`, `PdfDocument.Link` and `SizeF` from the provided
+  `pdfium-android`.
+- `listener.Callbacks` (legacy callbacks container with all setter/call
+  methods).
+- `util.ArrayUtils`, `util.Constants` (including `Constants.Cache` and
+  `Constants.Pinch`), `util.FileUtils`, `util.MathUtils`,
+  `util.PageSizeCalculator` (WIDTH/HEIGHT/BOTH and `fitEachPage` math),
+  `util.SnapEdge` and `util.Util`.
 - `source.DocumentSource` plus built-in `AssetSource`, `FileSource`,
   `UriSource`, `ByteArraySource`, `InputStreamSource` and additive `UrlSource`. The built-in sources
   map directly to BilanPDF when passed to `fromSource`. Custom
@@ -310,7 +320,9 @@ directly from a ViewModel or coroutine in a Compose app.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
 - The main module is verified by the instrumented test `PDFViewCompatTest` in
-  `bilanpdf-compat-androidpdfviewer` (12 tests on the Android emulator). The
+  `bilanpdf-compat-androidpdfviewer` (14 tests on the Android emulator: 13
+  Kotlin tests in `PDFViewCompatTest` and 1 Java source-compatibility test in
+  `LegacyJavaApiCompatTest`). The
   tests cover the legacy load/listeners, `pages` subset/order, recycle and
   reload, stream/source opening, custom `DocumentSource` bridging (including
   rendering, links, password forwarding and password-error translation),
@@ -323,7 +335,9 @@ directly from a ViewModel or coroutine in a Compose app.
   quality flags, the `midZoom` double-tap cycle and horizontal-mode
   geometry/navigation (`getPageSize`, document offsets, `moveTo`,
   `setPositionOffset`, `fitToWidth`, `zoomCenteredTo` and can-scroll
-  queries). They do not exercise
+  queries), and legacy utility/model types (`PagePart`, `Callbacks`,
+  `Constants`, `ArrayUtils`, `MathUtils`, `PageSizeCalculator`, `Util`). They
+  do not exercise
   every animation/drawing path or compare rendering pixel-for-pixel with
   the original AndroidPdfViewer.
 

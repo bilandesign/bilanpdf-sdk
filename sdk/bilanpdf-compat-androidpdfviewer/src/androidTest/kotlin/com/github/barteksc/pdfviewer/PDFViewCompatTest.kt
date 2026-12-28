@@ -24,15 +24,22 @@ import com.github.barteksc.pdfviewer.listener.OnPageErrorListener
 import com.github.barteksc.pdfviewer.listener.OnPageScrollListener
 import com.github.barteksc.pdfviewer.listener.OnRenderListener
 import com.github.barteksc.pdfviewer.listener.OnTapListener
+import com.github.barteksc.pdfviewer.listener.Callbacks
 import com.github.barteksc.pdfviewer.model.LinkTapEvent
+import com.github.barteksc.pdfviewer.model.PagePart
 import com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle
 import com.github.barteksc.pdfviewer.source.ByteArraySource
 import com.github.barteksc.pdfviewer.source.DocumentSource
 import com.github.barteksc.pdfviewer.source.FileSource
 import com.github.barteksc.pdfviewer.source.InputStreamSource
+import com.github.barteksc.pdfviewer.util.ArrayUtils
+import com.github.barteksc.pdfviewer.util.Constants
 import com.github.barteksc.pdfviewer.util.FitPolicy
+import com.github.barteksc.pdfviewer.util.MathUtils
+import com.github.barteksc.pdfviewer.util.PageSizeCalculator
 import com.shockwave.pdfium.PdfDocument
 import com.shockwave.pdfium.PdfiumCore
+import com.shockwave.pdfium.util.Size
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -1160,6 +1167,36 @@ class PDFViewCompatTest {
             view.recycle()
             assertTrue(view.isRecycled())
         }
+    }
+
+    @Test
+    fun legacyUtilityTypesAreCallableFromKotlin() {
+        val part = PagePart(1, null, RectF(0f, 0f, 2f, 2f), false, 4)
+        assertEquals(1, part.page)
+        assertEquals(4, part.cacheOrder)
+        part.cacheOrder = 5
+        assertEquals(5, part.getCacheOrder())
+        assertTrue(part == PagePart(1, null, RectF(0f, 0f, 2f, 2f), true, 5))
+        assertFalse(part == PagePart(2, null, RectF(0f, 0f, 2f, 2f), true, 5))
+
+        val callbacks = Callbacks()
+        callbacks.setOnError(null)
+        assertNull(callbacks.onError)
+        assertFalse(callbacks.callOnPageError(0, IllegalStateException("x")))
+
+        assertEquals(3, ArrayUtils.deleteDuplicatedPages(intArrayOf(0, 0, 1, 2, 2)).size)
+        assertEquals(2, MathUtils.limit(5, 0, 2))
+        assertEquals(3, MathUtils.ceil(2.1f))
+        assertEquals(120, Constants.Cache.CACHE_SIZE)
+        assertEquals(10f, Constants.Pinch.MAXIMUM_ZOOM, 0.01f)
+        val fitted = PageSizeCalculator(
+            FitPolicy.BOTH,
+            Size(100, 200),
+            Size(200, 100),
+            Size(400, 400),
+            false
+        ).calculate(Size(100, 200))
+        assertTrue(fitted.width > 0f && fitted.height > 0f)
     }
 
     @Test

@@ -30,6 +30,7 @@ import com.github.barteksc.pdfviewer.listener.OnPageScrollListener
 import com.github.barteksc.pdfviewer.listener.OnRenderListener
 import com.github.barteksc.pdfviewer.listener.OnTapListener
 import com.github.barteksc.pdfviewer.model.LinkTapEvent
+import com.github.barteksc.pdfviewer.model.PagePart
 import com.github.barteksc.pdfviewer.scroll.ScrollHandle
 import com.github.barteksc.pdfviewer.source.BilanBackedSource
 import com.github.barteksc.pdfviewer.source.DocumentSource
@@ -523,6 +524,14 @@ class PDFView @JvmOverloads constructor(
 
     fun loadPages() {
         // Pages render lazily in the RecyclerView-backed viewer.
+    }
+
+    /**
+     * Legacy rendering callback kept for API compatibility. BilanPDF's
+     * RecyclerView-backed viewer renders and caches its own page bitmaps.
+     */
+    fun onBitmapRendered(part: PagePart) {
+        // No-op: the underlying viewer owns its cache and rendering pipeline.
     }
 
     fun performPageSnap() {
