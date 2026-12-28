@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bilandesgin.bilanpdf.BilanPdfDocument
 import com.bilandesgin.bilanpdf.BilanPDF
+import com.bilandesgin.bilanpdf.engine.PdfLink
 import com.bilandesgin.bilanpdf.engine.pdfium.PdfiumEngine
 import com.bilandesgin.bilanpdf.source.DocumentSource
 import org.junit.Assert.assertEquals
@@ -273,6 +274,55 @@ class BilanPdfPageViewTest {
 
         instrumentation.waitForIdleSync()
         instrumentation.runOnMainSync { view.release() }
+        document.close()
+        file.delete()
+    }
+
+    @Test
+    fun horizontalLayoutReportsDocumentGeometryAndMoveTo() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-horizontal-layout.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        lateinit var view: BilanPdfPageView
+        val ready = CountDownLatch(1)
+
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDisplayMode(PageDisplayMode.HORIZONTAL)
+            view.setFitMode(PageFitMode.WIDTH)
+            view.setFitEachPage(false)
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("horizontal layout render timed out", ready.await(15, TimeUnit.SECONDS))
+
+        instrumentation.runOnMainSync {
+            relayout(view)
+            val w = view.pageSizeAt(0, 1f).first
+            val h = view.pageSizeAt(0, 1f).second
+            assertTrue("horizontal width $w", w > 0f)
+            assertTrue("horizontal height $h", h > 0f)
+            assertTrue(view.documentLengthAt(1f) >= w)
+
+            val applied = view.moveDocumentTo(-100f, -50f)
+            assertEquals(-100f, applied.first, 2f)
+            assertEquals(-50f, applied.second, 2f)
+            assertEquals(-100f, view.documentOffsetX(), 2f)
+            assertEquals(-50f, view.documentOffsetY(), 2f)
+
+            val origin = view.pageOriginInDocument(0)
+            assertEquals(0f, origin.first, 2f)
+
+            // Cross-axis pan is clamped to the widest page height.
+            val clamped = view.moveDocumentTo(100f, -100000f)
+            assertEquals(0f, clamped.first, 2f)
+            assertTrue(clamped.second <= 0f)
+            assertEquals(clamped.second, view.documentOffsetY(), 2f)
+
+            view.release()
+        }
         document.close()
         file.delete()
     }
@@ -566,8 +616,7 @@ class BilanPdfPageViewTest {
                         style = android.graphics.Paint.Style.FILL
                     }
                     val save = canvas.save()
-                    // Draw in page-local coordinates; the viewer must translate
-                    // to where the letterboxed page is drawn.
+                    // Draw in page-local coordinates; the frame is the page.
                     canvas.drawRect(10f, 10f, 30f, 30f, paint)
                     canvas.restoreToCount(save)
                 }
@@ -579,16 +628,27 @@ class BilanPdfPageViewTest {
         error.get()?.let { throw AssertionError("render failed", it) }
         // Flush the page-metrics rebind (notifyDataSetChanged on a detached
         // view needs an explicit layout pass), then wait until its render has
-        // applied the real bitmap (FIT_CENTER then has a non-identity matrix).
+        // applied the real bitmap.
         instrumentation.runOnMainSync { relayout(view) }
         waitFor(instrumentation) {
             val image = view.imageForTest(0)
-            (image?.drawable?.intrinsicWidth ?: 0) > 100 && !image!!.imageMatrix.isIdentity
+            (image?.drawable?.intrinsicWidth ?: 0) > 100
         }
         instrumentation.waitForIdleSync()
         val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+        var frameTop = 0f
         instrumentation.runOnMainSync {
             relayout(view)
+            val bounds = view.pageViewBoundsForTest(0)
+            assertNotNull(bounds)
+            frameTop = bounds!!.top
+            // sample.pdf page 0 is 595x842. With fitEachPage=true the page is
+            // 1080x1528 and sits at the secondary offset of the tallest page:
+            // (2117 - 1528) / 2 = 294.5 px.
+            assertEquals(1080f, bounds.width(), 2f)
+            assertEquals(1528f, bounds.height(), 3f)
+            assertEquals(294.5f, frameTop, 2f)
+            assertEquals(view.pageOriginInDocument(0).second, frameTop, 2f)
             val canvas = Canvas(bitmap)
             view.draw(canvas)
         }
@@ -596,10 +656,8 @@ class BilanPdfPageViewTest {
         val (w, h) = sizes.first()
         assertEquals(1080f, w, 2f)
         assertEquals(1528f, h, 3f)
-        // sample.pdf page 0 is 595x842 -> fit width 1080x1528, letterboxed
-        // vertically at top = (1920 - 1528) / 2 = 196.
-        val inside = bitmap.getPixel(20, 216)
-        val above = bitmap.getPixel(20, 20)
+        val inside = bitmap.getPixel(20, (frameTop + 20f).toInt())
+        val above = bitmap.getPixel(20, (frameTop - 20f).toInt().coerceAtLeast(0))
         assertTrue("expected red marker inside page, got ${Integer.toHexString(inside)}",
             android.graphics.Color.red(inside) > 200 &&
                 android.graphics.Color.green(inside) < 80 &&
@@ -612,6 +670,439 @@ class BilanPdfPageViewTest {
         instrumentation.runOnMainSync { view.release() }
         document.close()
         file.delete()
+    }
+
+    @Test
+    fun horizontalFitEachPageAndAutoSpacingMatchLegacyLayout() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "mixed-sizes.pdf", "viewer-horizontal-mixed.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDisplayMode(PageDisplayMode.HORIZONTAL)
+            view.setFitMode(PageFitMode.WIDTH)
+            view.setFitEachPage(false)
+            view.setAutoSpacing(false)
+            view.setPageSpacing(0)
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("horizontal render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        waitFor(instrumentation) {
+            val (w, h) = view.pageSizeAt(0, 1f)
+            kotlin.math.abs(w - 540f) < 1f && kotlin.math.abs(h - 1080f) < 1f
+        }
+        val finalReady = CountDownLatch(1)
+        instrumentation.runOnMainSync {
+            view.onPageReady = { page -> if (page == 0) finalReady.countDown() }
+            relayout(view)
+        }
+        assertTrue("horizontal layout render timed out", finalReady.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+
+        instrumentation.runOnMainSync {
+            relayout(view)
+            // fitEachPage=false uses the largest page as reference:
+            // (200x400) -> 540x1080, (400x200) -> 1080x540, (200x200) -> 540x540.
+            assertEquals(540f, view.pageSizeAt(0, 1f).first, 1f)
+            assertEquals(1080f, view.pageSizeAt(0, 1f).second, 1f)
+            assertEquals(1080f, view.pageSizeAt(1, 1f).first, 1f)
+            assertEquals(540f, view.pageSizeAt(1, 1f).second, 1f)
+            assertEquals(540f, view.pageSizeAt(2, 1f).first, 1f)
+            assertEquals(540f, view.pageSizeAt(2, 1f).second, 1f)
+            assertEquals(2160f, view.documentLengthAt(1f), 2f)
+            // Horizontal origin = (offset, secondaryOffset): page 1 and 2 are
+            // vertically centered against the tallest page (1080 - 540) / 2.
+            assertEquals(0f, view.pageOriginInDocument(0).first, 1f)
+            assertEquals(0f, view.pageOriginInDocument(0).second, 1f)
+            assertEquals(540f, view.pageOriginInDocument(1).first, 1f)
+            assertEquals(270f, view.pageOriginInDocument(1).second, 1f)
+            assertEquals(1620f, view.pageOriginInDocument(2).first, 1f)
+            assertEquals(270f, view.pageOriginInDocument(2).second, 1f)
+
+            val bounds0 = view.pageViewBoundsForTest(0)
+            val bounds1 = view.pageViewBoundsForTest(1)
+            assertNotNull(bounds0)
+            assertNotNull(bounds1)
+            // Tallest page is 1080 px in a 1920 px viewport, so the strip is
+            // centered at (1920 - 1080) / 2 = 420.
+            assertEquals(0f, bounds0!!.left, 1f)
+            assertEquals(420f, bounds0.top, 1f)
+            assertEquals(540f, bounds0.width(), 1f)
+            assertEquals(1080f, bounds0.height(), 1f)
+            assertEquals(540f, bounds1!!.left, 1f)
+            assertEquals(690f, bounds1.top, 1f)
+            assertEquals(1080f, bounds1.width(), 1f)
+            assertEquals(540f, bounds1.height(), 1f)
+            assertEquals(1080f, view.maxScrollOffsetPx(), 2f)
+            assertEquals(0f, view.documentOffsetX(), 1f)
+            assertEquals(420f, view.documentOffsetY(), 1f)
+        }
+
+        val autoReady = CountDownLatch(1)
+        instrumentation.runOnMainSync {
+            view.setAutoSpacing(true)
+            view.setPageSpacing(20)
+            view.onPageReady = { page -> if (page == 0) autoReady.countDown() }
+            relayout(view)
+            view.goToPage(0)
+        }
+        assertTrue("horizontal autoSpacing timeout", autoReady.await(15, TimeUnit.SECONDS))
+        instrumentation.runOnMainSync {
+            relayout(view)
+            assertEquals(3280f, view.documentLengthAt(1f), 2f)
+            assertEquals(270f, view.pageOriginInDocument(0).first, 1f)
+            assertEquals(1100f, view.pageOriginInDocument(1).first, 1f)
+            assertEquals(2470f, view.pageOriginInDocument(2).first, 1f)
+            assertEquals(2200f, view.maxScrollOffsetPx(), 2f)
+            val bounds0 = view.pageViewBoundsForTest(0)
+            assertNotNull(bounds0)
+            // Page 0 is horizontally centered in the 1080 px viewport.
+            assertEquals(540f, bounds0!!.centerX(), 1f)
+        }
+
+        val eachReady = CountDownLatch(1)
+        instrumentation.runOnMainSync {
+            view.setAutoSpacing(false)
+            view.setPageSpacing(0)
+            view.setFitEachPage(true)
+            view.onPageReady = { page -> if (page == 0) eachReady.countDown() }
+            relayout(view)
+            view.goToPage(0)
+        }
+        assertTrue("horizontal fitEachPage timeout", eachReady.await(15, TimeUnit.SECONDS))
+        instrumentation.runOnMainSync {
+            relayout(view)
+            assertEquals(1080f, view.pageSizeAt(0, 1f).first, 1f)
+            assertEquals(2160f, view.pageSizeAt(0, 1f).second, 1f)
+            assertEquals(1080f, view.pageSizeAt(1, 1f).first, 1f)
+            assertEquals(540f, view.pageSizeAt(1, 1f).second, 1f)
+            assertEquals(1080f, view.pageSizeAt(2, 1f).first, 1f)
+            assertEquals(1080f, view.pageSizeAt(2, 1f).second, 1f)
+            assertEquals(3240f, view.documentLengthAt(1f), 2f)
+            assertEquals(0f, view.pageOriginInDocument(0).first, 1f)
+            view.release()
+        }
+        document.close()
+        file.delete()
+    }
+
+    @Test
+    fun horizontalZoomAnchorsAndCrossAxisPan() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-horizontal-zoom.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDisplayMode(PageDisplayMode.HORIZONTAL)
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("horizontal zoom render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        waitFor(instrumentation) {
+            val (w, h) = view.pageSizeAt(0, 1f)
+            kotlin.math.abs(w - 1080f) < 1f && kotlin.math.abs(h - 1528f) < 2f
+        }
+        instrumentation.runOnMainSync {
+            relayout(view)
+            // sample.pdf fitEachPage=true: 1080x1528, 1080x1397, 1080x3240.
+            assertEquals(3240f, view.documentLengthAt(1f), 2f)
+            // Tallest page (400x1200 -> 1080x3240? no: fit width 1080x3240)
+            // Hmm secondary uses optimalMaxHeight (2117): (2117 - 1528)/2 = 294.5.
+            assertEquals(294.5f, view.pageOriginInDocument(0).second, 1f)
+            assertEquals(0f, view.documentOffsetX(), 1f)
+            assertEquals(0f, view.documentOffsetY(), 1f)
+            view.setZoomAround(2f, 540f, 1000f)
+        }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            relayout(view)
+            assertEquals(2f, view.zoomLevel, 0.01f)
+            assertEquals(6480f, view.documentLengthAt(), 2f)
+            assertEquals(2160f, view.pageSizeAt(0).first, 1f)
+            assertEquals(3056f, view.pageSizeAt(0).second, 1f)
+            // Zoom is centered on the focus point in document space.
+            assertEquals(-540f, view.documentOffsetX(), 4f)
+            assertEquals(-1000f, view.documentOffsetY(), 4f)
+            assertEquals(5400f, view.maxScrollOffsetPx(), 2f)
+            assertTrue(view.canScrollDocumentHorizontally(-1))
+            assertTrue(view.canScrollDocumentVertically(-1))
+            val clamped = view.moveDocumentTo(0f, -100000f)
+            assertEquals(0f, clamped.first, 2f)
+            assertEquals(-2314f, clamped.second, 6f)
+            assertEquals(-2314f, view.documentOffsetY(), 6f)
+            view.setZoom(1f)
+        }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            relayout(view)
+            assertEquals(1f, view.zoomLevel, 0.01f)
+            assertEquals(3240f, view.documentLengthAt(), 2f)
+            assertEquals(1080f, view.pageSizeAt(0).first, 1f)
+            view.release()
+        }
+        document.close()
+        file.delete()
+    }
+
+    @Test
+    fun horizontalPageSnapAndBoundedFling() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-horizontal-snap.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val intent = Intent(context, TestHostActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as TestHostActivity
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDisplayMode(PageDisplayMode.HORIZONTAL)
+            view.setFitEachPage(false)
+            view.setPageSnapEnabled(true)
+            view.setPageFlingEnabled(false)
+            activity.root.addView(view, FrameLayout.LayoutParams(1080, 1920))
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("horizontal snap render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        waitFor(instrumentation) { view.pageSizeAt(0, 1f).first > 500f }
+        instrumentation.runOnMainSync {
+            relayout(view)
+            view.scrollToContentOffset(1100f)
+            assertTrue(
+                "expected partial scroll, got ${view.contentOffsetPx()}",
+                view.contentOffsetPx() > 900f
+            )
+            view.performPageSnap()
+        }
+        // Page 1 starts at 1050 px and is 1080 px wide, so it snaps to 1050.
+        waitFor(instrumentation) {
+            kotlin.math.abs(view.contentOffsetPx() - 1050f) < 5f
+        }
+
+        instrumentation.runOnMainSync {
+            view.setPageSnapEnabled(false)
+            view.setPageFlingEnabled(true)
+            view.setZoom(2f)
+            view.goToPage(0)
+            relayout(view)
+        }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            relayout(view)
+            view.scrollToContentOffset(500f)
+        }
+        instrumentation.waitForIdleSync()
+        var handled = false
+        instrumentation.runOnMainSync {
+            // Page 0 is 2100 px wide at 2x in a 1080 px viewport and the
+            // viewport is inside it: the fling pans within the page, clamped
+            // to 2100 - 1080 = 1020 px.
+            handled = view.onFlingListener?.onFling(4000, 0) == true
+        }
+        assertTrue("bounded horizontal fling should be handled", handled)
+        waitFor(instrumentation) {
+            kotlin.math.abs(view.contentOffsetPx() - 1020f) < 8f
+        }
+        instrumentation.runOnMainSync {
+            view.release()
+            activity.finish()
+        }
+        instrumentation.waitForIdleSync()
+        document.close()
+        file.delete()
+    }
+
+    @Test
+    fun horizontalRtlOffsetsFollowLogicalOrder() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-horizontal-rtl-offset.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDisplayMode(PageDisplayMode.HORIZONTAL)
+            view.setFitEachPage(false)
+            view.setRtlEnabled(true)
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("horizontal rtl render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        waitFor(instrumentation) {
+            kotlin.math.abs(view.pageSizeAt(0, 1f).first - 1050f) < 1f
+        }
+        instrumentation.runOnMainSync {
+            relayout(view)
+            assertEquals(2835f, view.documentLengthAt(1f), 2f)
+            assertEquals(1050f, view.pageOriginInDocument(1).first, 1f)
+            view.goToPage(1)
+        }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            relayout(view)
+            assertEquals(1, view.currentPage)
+            assertEquals(1050f, view.contentOffsetPx(), 12f)
+            val bounds1 = view.pageViewBoundsForTest(1)
+            assertNotNull(bounds1)
+            assertEquals(0f, bounds1!!.left, 2f)
+            assertEquals(360f, bounds1.top, 1.5f)
+            assertEquals(1080f, bounds1.width(), 2f)
+            assertEquals(1397f, bounds1.height(), 2f)
+            view.goToPage(0)
+        }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            relayout(view)
+            assertEquals(0, view.currentPage)
+            assertEquals(0f, view.contentOffsetPx(), 12f)
+            val bounds0 = view.pageViewBoundsForTest(0)
+            assertNotNull(bounds0)
+            assertEquals(30f, bounds0!!.left, 2f)
+            assertEquals(316f, bounds0.top, 1.5f)
+            assertEquals(1050f, bounds0.width(), 2f)
+            assertEquals(1485f, bounds0.height(), 2f)
+            view.release()
+        }
+        document.close()
+        file.delete()
+    }
+
+    @Test
+    fun horizontalLinkCoordinatesMapToPageSpace() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-horizontal-link.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        val taps = CopyOnWriteArrayList<PageLinkTap>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDisplayMode(PageDisplayMode.HORIZONTAL)
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("horizontal link render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        waitFor(instrumentation) {
+            kotlin.math.abs(view.pageSizeAt(0, 1f).first - 1080f) < 1f
+        }
+        instrumentation.runOnMainSync {
+            view.onLinkTap = { tap -> taps.add(tap) }
+            view.setLinks(
+                0,
+                listOf(PdfLink(0.1f, 0.1f, 0.3f, 0.3f, uri = "https://example.com"))
+            )
+            relayout(view)
+            val bounds = view.pageViewBoundsForTest(0)
+            assertNotNull(bounds)
+            tap(view, bounds!!.left + bounds.width() * 0.2f, bounds.top + bounds.height() * 0.2f)
+        }
+        waitFor(instrumentation) { taps.isNotEmpty() }
+        val event = taps.single()
+        val bounds = view.pageViewBoundsForTest(0)!!
+        assertEquals(0, event.displayPage)
+        assertEquals("https://example.com", event.link.uri)
+        assertEquals(bounds.left, event.pageLeft, 2f)
+        assertEquals(bounds.top, event.pageTop, 2f)
+        assertEquals(bounds.width(), event.pageWidth, 2f)
+        assertEquals(bounds.height(), event.pageHeight, 2f)
+        assertEquals(bounds.left + bounds.width() * 0.1f, event.linkLeft, 2f)
+        assertEquals(bounds.top + bounds.height() * 0.1f, event.linkTop, 2f)
+        assertEquals(bounds.left + bounds.width() * 0.3f, event.linkRight, 2f)
+        assertEquals(bounds.top + bounds.height() * 0.3f, event.linkBottom, 2f)
+        instrumentation.runOnMainSync { view.release() }
+        document.close()
+        file.delete()
+    }
+
+    @Test
+    fun horizontalRotationSwapsPageGeometryAndRenders() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-horizontal-rotation.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDisplayMode(PageDisplayMode.HORIZONTAL)
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("horizontal rotation render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        waitFor(instrumentation) {
+            kotlin.math.abs(view.pageSizeAt(0, 1f).first - 1080f) < 1f
+        }
+        val rotatedReady = CountDownLatch(1)
+        instrumentation.runOnMainSync {
+            view.onPageReady = { page -> if (page == 0) rotatedReady.countDown() }
+            view.setRotation(90)
+            relayout(view)
+        }
+        assertTrue("rotated horizontal render timed out", rotatedReady.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        instrumentation.runOnMainSync {
+            relayout(view)
+            // The 595x842 page rotates to 842x595 pt, then fits the
+            // horizontal viewport width: 1080 x floor(1080 / (842/595)) = 1080x763.
+            assertEquals(1080f, view.pageSizeAt(0, 1f).first, 2f)
+            assertEquals(763f, view.pageSizeAt(0, 1f).second, 2f)
+            val bounds = view.pageViewBoundsForTest(0)
+            assertNotNull(bounds)
+            assertEquals(1080f, bounds!!.width(), 2f)
+            assertEquals(763f, bounds.height(), 2f)
+            assertEquals(960f, bounds.centerY(), 2f)
+            view.release()
+        }
+        document.close()
+        file.delete()
+    }
+
+    private fun tap(view: View, x: Float, y: Float) {
+        val downTime = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0)
+        val up = MotionEvent.obtain(downTime, downTime + 30, MotionEvent.ACTION_UP, x, y, 0)
+        try {
+            view.dispatchTouchEvent(down)
+            view.dispatchTouchEvent(up)
+        } finally {
+            down.recycle()
+            up.recycle()
+        }
     }
 
     private fun openAsset(context: android.content.Context, asset: String, name: String): File {

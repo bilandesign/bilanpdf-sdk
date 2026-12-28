@@ -1,25 +1,27 @@
 # تصميم العارض (Viewer)
 
-**آخر تحديث:** 26 ديسمبر 2026
+**آخر تحديث:** 28 ديسمبر 2026
 
 ## الهدف
 
-عرض مستند PDF كصفحات متتابعة قابلة للتمرير، بأداء مستقر وذاكرة محدودة، دون كسر واجهة `BilanPdfPageView` العامة.
+عرض مستند PDF كصفحات متتابعة قابلة للتمرير عمودياً أو أفقياً، بأداء مستقر وذاكرة محدودة، دون كسر واجهة `BilanPdfPageView` العامة.
 
 ## البنية
 
 ```text
 BilanPdfPageView : RecyclerView
-├── LinearLayoutManager        ← تمرير عمودي
+├── LinearLayoutManager/GridLayoutManager ← تمرير عمودي أو أفقي (مع RTL)
 ├── PageAdapter
-│   └── PageHolder (HorizontalScrollView + TiledImageView)
+│   └── PageHolder (FrameLayout + FrameLayout للصفحة + TiledImageView + AnnotationOverlayView)
 ├── LruCache<Int, Bitmap>       ← مفاتيح: رقم الصفحة
 └── ExecutorService (خيط واحد) ← رسم متسلسل
 ```
 
-الواجهة العامة: `setDocument`، `goToPage(page)` و`goToPage(page, smooth)`، `setZoom`، `setZoomAround`، `setZoomBounds`، `minZoomLevel`/`maxZoomLevel`، `zoomLevel`، `setFitMode`، `setDisplayMode`، `setDoublePage`، `setSnapEnabled`، `setPageOrder`، `documentPageAt`، `displayPositionForDocumentPage`، `setPageSpacing`، `setAnnotationRendering`، `setDoubleTapEnabled`، `setSwipeEnabled`، `setLongPressEnabled`، `setRotation`، `setAnnotations`، `setLinks`، `setPageNightMode`، `setTextRuns`، `setSelectionMode`، `onDrawPage`، `onLinkTapped`، `onLinkTap`، `onTap`، `onLongPress`، `onPageReady`، `onPageError`، `onPageScrolled`، `pageCount`، `currentPage`، `onPageRendered`، `onTextSelected`، `onError`، `release`.
+الواجهة العامة: `setDocument`، `goToPage(page)` و`goToPage(page, smooth)`، `setZoom`، `setZoomAround`، `setZoomBounds`، `minZoomLevel`/`maxZoomLevel`، `zoomLevel`، `setFitMode`، `setDisplayMode`، `setDoublePage`، `setSnapEnabled`، `setPageOrder`، `documentPageAt`، `displayPositionForDocumentPage`، `setPageSpacing`، `setAnnotationRendering`، `setDoubleTapEnabled`، `setSwipeEnabled`، `setLongPressEnabled`، `setRotation`، `setAnnotations`، `setLinks`، `setPageNightMode`، `setTextRuns`، `setSelectionMode`، `documentOffsetX`/`documentOffsetY`، `moveDocumentTo`، `loadPageByOffset`، `canScrollDocumentHorizontally`/`canScrollDocumentVertically`، `onDrawPage`، `onLinkTapped`، `onLinkTap`، `onTap`، `onLongPress`، `onPageReady`، `onPageError`، `onPageScrolled`، `pageCount`، `currentPage`، `onPageRendered`، `onTextSelected`، `onError`، `release`.
 
-`currentPage` هي الصفحة الواقعة عند منتصف إطار العرض (`findChildViewUnder(width/2, height/2)`)، لا أول صفحة ظاهرة؛ حتى لا تُبلَّغ الصفحة السابقة عندما تكون الصفحة الأخيرة أقصر من الشاشة.
+`currentPage` هي الصفحة الواقعة عند منتصف إطار العرض (محسوبة من `PageLayoutCalculator` عند توفر المقاسات، أو `findChildViewUnder(width/2, height/2)` قبلها)، لا أول صفحة ظاهرة؛ حتى لا تُبلَّغ الصفحة السابقة عندما تكون الصفحة الأخيرة أقصر من الشاشة.
+
+كل عنصر RecyclerView هو الصفحة نفسها: `item` بحجم مدى الصفحة (بما فيه الهوامش الأمامية/الخلفية)، و`frame` بحجم الصفحة المعروضة عند التكبير الحالي، ويوضع بترجمة على المحور المتقاطع وفق `secondaryOffset * zoom` وحركة المحور المتقاطع العامة.
 
 ## تدفق الرسم
 
@@ -44,44 +46,43 @@ BilanPdfPageView : RecyclerView
 
 ## الإيماءات
 
-- **pinch:** يضبط مقياس العرض عند انتهاء الإيماءة ويثبّت المحتوى تحت نقطة التركيز؛ مع `setRenderDuringScaleEnabled(true)` يُطبَّق التكبير المعلّق أثناء الإيماءة أيضاً.
+- **pinch:** يضبط مقياس العرض عند انتهاء الإيماءة ويثبّت المحتوى تحت نقطة التركيز في الوضعين؛ مع `setRenderDuringScaleEnabled(true)` يُطبَّق التكبير المعلّق أثناء الإيماءة أيضاً.
 - **النقر المزدوج:** دورة `midZoom`: أقل من الوسطي → الوسطي، أقل من الأقصى → الأقصى، وإلا → الأدنى حول نقطة النقر (`setMidZoom`، الافتراضي 1.75).
-- عند التكبير تصبح الصورة أوسع من الشاشة، ويمكن تحريكها أفقياً داخل `HorizontalScrollView` الخاص بكل صفحة.
+- **التحريك على المحور المتقاطع:** في الوضع العمودي يُحرّك اللمس الأفقي الصفحة أفقياً ضمن أعرض صفحة، وفي الوضع الأفقي يُحرّك اللمس العمودي الصفحة رأسياً ضمن أطول صفحة؛ التمرير على المحور الرئيسي يبقى لـ RecyclerView.
 - التكبير مقيّد بـ `setZoomBounds(min, max)` (الافتراضي في العارض `0.5..4.0`، وفي طبقة التوافق `1.0..3.0`).
 - يتم تعطيل اعتراض التمرير أثناء الإيماءة عبر `requestDisallowInterceptTouchEvent`.
 
 ## أوضاع العرض
 
 - `setDisplayMode(PageDisplayMode.VERTICAL)` (الافتراضي): تمرير عمودي مستمر.
-- `setDisplayMode(PageDisplayMode.HORIZONTAL)`: صفحة واحدة لكل شاشة، ملاءمة كاملة داخل العارض، وقلب أفقي. يُفضّل تفعيل snap.
+- `setDisplayMode(PageDisplayMode.HORIZONTAL)`: ترتيب الصفحات أفقياً باستخدام `PageLayoutCalculator` مع `fitMode` و`fitEachPage` و`autoSpacing` و`spacing`؛ يُفضّل تفعيل snap.
 - `setDoublePage(true)`: صفحتان في صف واحد عبر `GridLayoutManager(2)`. يُلغى تلقائياً في الوضع الأفقي.
-- في الوضع الأفقي لا يُطبّق التكبير؛ يبقى المستوى محفوظاً ويُطبَّق عند العودة إلى الوضع العمودي.
-- `setZoom` يوسّط الصفحة الحالية؛ `setZoomAround(zoom, x, y)` يثبّت المحتوى تحت نقطة التركيز أفقياً داخل `HorizontalScrollView` ورأسياً بضبط موضع العنصر في الوضع العمودي.
+- التكبير يُطبَّق في الوضعين: `setZoom` يغيّر المقياس العام، و`setZoomAround(zoom, x, y)` يثبّت نقطة المستند تحت إحداثي الإطار عبر معادلة `zoomCenteredTo` الرسمية.
 - العارض يبدأ دائماً من ملاءمة 1×؛ التطبيق يستعيد مستوى التكبير المحفوظ لكل مستند عند الفتح.
 
 ## Snap وFling
 
-- `setSnapEnabled(true)` يربط `PagerSnapHelper` فيلتصق التمرير بحدود الصفحة الكاملة عند السكون، و`performPageSnap()` ينفذه يدوياً (لا شئ عند التعطيل). الخيار متوقف افتراضياً ويُحفظ لكل مستند في التطبيق.
-- `setPageFlingEnabled(true)` مستقل عن الـsnap: يقلب صفحة واحدة عند سرعة تتجاوز نصف عرض/ارتفاع الشاشة؛ في الوضع الأفقي المحدود هو no-op موثق.
+- `setSnapEnabled(true)` يجعل `performPageSnap()` يلتصق بحدود الصفحة عند السكون، ويحسب الصفحة البؤرية والحد (بداية/نهاية/وسط) كما في `PDFView.performPageSnap`؛ `performPageSnap()` يطبّقه يدوياً (لا شيء عند التعطيل). الخيار متوقف افتراضياً ويُحفظ لكل مستند في التطبيق.
+- `setPageFlingEnabled(true)` مستقل عن الـsnap: يقلب صفحة واحدة عند سرعة مناسبة، وإذا كانت الصفحة تملأ إطار العرض يكون الـfling محدوداً داخل الصفحة في الوضعين العمودي والأفقي.
 - `setBestQuality(true)` يضاعف ميزانية بكسلات الـbitmap، و`setAntialiasing` يمرر `Paint.FILTER_BITMAP_FLAG` لعروض الصور.
 
 ## طبقة التعليقات
 
 ```text
-HorizontalScrollView
-└── FrameLayout (حجم الصفحة أو الشاشة)
-    ├── ImageView
+FrameLayout (item الصفحة)
+└── FrameLayout (حجم الصفحة المعروضة)
+    ├── TiledImageView
     └── AnnotationOverlayView
 ```
 
 - `setAnnotations(Map<Int, List<PageAnnotationMark>>)`: مستطيلات مطبّعة 0..1 لكل صفحة.
-- `AnnotationOverlayView` يستخدم `ImageView.imageMatrix`، لذا تبقى الإحداثيات صحيحة عند `FIT_CENTER` وعند وجود هوامش.
+- `AnnotationOverlayView` يستخدم `ImageView.imageMatrix`، والإطار مساوٍ للصفحة المعروضة، لذا تبقى الإحداثيات محلية للصفحة في الوضعين وعند التدوير.
 - في وضع التحديد: نقرة على كلمة تحددها، والسحب يوسّع النطاق كلمة كلمة، ومقابض البداية/النهاية تضبط طرفي النطاق؛ يُعاد النطاق إلى `onTextSelected`.
 
 ## الروابط
 
 - `setLinks(page, links)` يخزن روابط كل صفحة (داخلية بـ `pageIndex` أو خارجية بـ `uri`).
-- النقر يمر عبر `handleLinkTap` ويُحوَّل الموقع بـ `imageMatrix` (`PageLinkHitTester`) ليعمل في الوضعين العمودي والأفقي وعند التكبير.
+- النقر يمر عبر `handleLinkTap` ويُحوَّل الموقع بـ `imageMatrix` (`PageLinkHitTester`) ليعمل في الوضعين العمودي والأفقي وعند التكبير والتدوير.
 - الروابط الخارجية تُمرَّر إلى `onLinkTapped`؛ التطبيق يقرر كيف يفتحها (سياسة `LinkPolicy` تقبل `http`/`https`/`mailto` فقط).
 
 ## التحميل المسبق (Preloading)
@@ -94,17 +95,18 @@ HorizontalScrollView
 
 ## الملاءمة
 
-- `setFitMode(PageFitMode.WIDTH)` (الافتراضي): عرض الصفحة يتبع عرض العارض، والارتفاع من نسبة الصفحة.
-- `setFitMode(PageFitMode.HEIGHT)`: ارتفاع الصفحة يتبع ارتفاع العارض، والعرض من نسبة الصفحة. الصفحة الأعرض من الشاشة تُحرَّك أفقياً، والتمرير العمودي يبقى لـ RecyclerView. مفيد للشرائح والصفحات العريضة.
+- `setFitMode(PageFitMode.WIDTH)` (الافتراضي): في الوضع العمودي يتبع عرض الصفحة عرض العارض، وفي الوضع الأفقي يتبع عرض الصفحة عرض العارض (ارتفاعها من النسبة).
+- `setFitMode(PageFitMode.HEIGHT)`: ارتفاع الصفحة يتبع ارتفاع العارض، والعرض من نسبة الصفحة في الوضعين.
+- `setFitMode(PageFitMode.BOTH)`: تلائم الصفحة داخل المحورين مع الحفاظ على النسبة.
 - في الوضعين تُقيَّد الأبعاد بميزانية بكسلات من `maxMemory`.
 - `setFitEachPage(false)` (افتراضي طبقة التوافق): تُحسب كل الصفحات بأبعاد أكبر صفحة (قياس موحد، `PageLayoutCalculator`)؛ `setFitEachPage(true)` يلائم كل صفحة على حدة.
 - `setAutoSpacing(true)`: فجوات بين الصفحات وهوامش طرفية بقيمة `spacing`؛ بدونه تباعد ثابت.
-- `setRtlEnabled(true)`: في الوضع الأفقي يعكس ترتيب مدير التخطيط (RecyclerView يُجبر على LTR لتفادي الانعكاس المزدوج حسب اللغة).
+- `setRtlEnabled(true)`: في الوضع الأفقي يعكس ترتيب مدير التخطيط (RecyclerView يُجبر على LTR لتفادي الانعكاس المزدوج حسب اللغة)، ويحافظ على تطابق الإزاحة المنطقية مع ترتيب الصفحات.
 
 ## القيود الحالية
 
 - Snap اختياري وليس الافتراضي.
-- لا يوجد Pinch-to-pan بمصفوفة كاملة؛ التكبير يعيد ضبط عرض العنصر والتمرير الأفقي في الوضع العمودي.
+- التكبير يعمل في الوضعين، لكن تدوير الصفحات والـtiling يبقيان ضمن الحدود الموثقة في `ANDROIDPDFVIEWER_COMPAT.md`.
 - في وضع الصفحتين تُستخدم ملاءمة العرض دائماً حتى لا تتداخل الصفحتان.
 - الصفحات العملاقة تُعرض من مربعات (Tiles) انظر القسم أدناه؛ الصفحات المجاورة تُحمَّل مسبقاً (صفحة واحدة قبل/بعد) وتُخزن في LRU.
 - ارتفاع مؤقت بنسبة 1.414 قبل وصول الصورة لتقليل القفز.
@@ -115,14 +117,14 @@ HorizontalScrollView
 
 - عندما يتجاوز الحجم الكامل للصفحة (بعد التكبير) ميزانية البكسل، لا تُصغَّر الصفحة؛ تُعرض من مربعات 512×512.
 - كل مربع يُرسم بـ `RenderOptions(width = fullWidth, height = fullHeight, region = RenderRegion(...))`، فيحافظ على مقياس الصفحة الكاملة ويرسم الجزء المطلوب فقط.
-- `TiledImageView` يحتفظ بهندسة الصفحة الكاملة (`VirtualDrawable` + مصفوفة هوية)، لذلك تعمل طبقة التعليقات والروابط وتحديد النص دون تغيير.
-- تُرسل فقط المربعات المرئية (حسب `scrollX` وموضع العنصر في RecyclerView) إلى خيط الرسم، مع كاش LRU ومجموعات لمنع التكرار ومنع إعادة محاولة المربعات الفاشلة.
-- تُحدَّث المربعات عند التمرير الأفقي والعمودي، وعند تغيير التكبير يُبطل الجيل الحالي ويُفرغ الكاش.
+- `TiledImageView` يحتفظ بهندسة الصفحة الكاملة (`VirtualDrawable` + مصفوفة الهوية)، لذلك تعمل طبقة التعليقات والروابط وتحديد النص دون تغيير.
+- تُرسل فقط المربعات المرئية (حسب موضع الإطار والترجمة ومحاور RecyclerView في الوضعين) إلى خيط الرسم، مع كاش LRU ومجموعات لمنع التكرار ومنع إعادة محاولة المربعات الفاشلة.
+- تُحدَّث المربعات عند التمرير على المحورين وعند تغيير التكبير/التحريك المتقاطع، وعند تغيير التكبير يُبطل الجيل الحالي ويُفرغ الكاش.
 - حد الصفحة الأقصى 8192px لتجنب نطاقات تمرير هائلة.
 
 ## التدوير
 
-- `setRotation(degrees)` يقبل 0/90/180/270 ويطبقها على كل الصفحات في أوضاع العرض العمودية.
+- `setRotation(degrees)` يقبل 0/90/180/270 ويطبقها على كل الصفحات في الوضعين.
 - العرض فقط: البتماپ والمستند لا يتغيران، ولا يُعاد الرسم عند التدوير.
 - الصفحة تدور بمصفوفة على `ImageView`: الإطار يتبدل عرضه/ارتفاعه، وطبقة التعليقات والروابط وتحديد النص تتبع المصفوفة نفسها.
 - في وضع Tiles تُرسم المربعات عبر `canvas.concat(imageMatrix)` فتبقى متطابقة.
@@ -130,4 +132,4 @@ HorizontalScrollView
 
 ## التحقق
 
-اختبارات instrumented على محاكي Pixel_9a (Android 16، 16 KB): فتح مستند، عرض الصفحة الأولى، الانتقال إلى الثالثة، `release()`، تحديد النص، النقر على الروابط عبر `imageMatrix`، والصفحة الحالية عند منتصف إطار العرض.
+اختبارات instrumented على محاكي Pixel_10_api_36_3adi (Android 16، x86_64): فتح مستند، عرض الصفحة الأولى، الانتقال إلى الثالثة، `release()`، تحديد النص، النقر على الروابط عبر `imageMatrix`، والصفحة الحالية عند منتصف إطار العرض؛ وتغطي `BilanPdfPageViewTest` (15 اختباراً) التخطيط الأفقي والعمودي، التكبير والتحريك، والتدوير، وRTL، والروابط، وsnap/fling.

@@ -93,6 +93,22 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **AndroidPdfViewer horizontal layout parity (source on `main`, not
+  published):** horizontal mode now uses the same `PageLayoutCalculator`
+  layout as vertical mode (fit modes, `fitEachPage`, `autoSpacing`, `spacing`
+  and RTL) and gives each page its own layout-sized frame without the
+  per-item `HorizontalScrollView`. Cross-axis panning is global, zoom
+  (including document-space anchored `setZoomAround`) works in both modes,
+  page snap and bounded page fling follow AndroidPdfViewer's focus-page/edge
+  rules in both modes, and links, overlays, tiling and rotation map through
+  the page frame in both modes. `BilanPdfPageView` adds `documentOffsetX`/
+  `documentOffsetY`, `moveDocumentTo`, `loadPageByOffset` and
+  `canScrollDocumentHorizontally`/`canScrollDocumentVertically`; compat
+  `PDFView` now reports document offsets and honors `moveTo`, `fitToWidth`,
+  `positionOffset`, `getPageSize` and can-scroll queries in both modes.
+  Verified by 125 JVM tests and 192 device tests, including 15
+  `BilanPdfPageViewTest`, 5 `AnnotationOverlayViewTest`, 2
+  `PageLinkHitTesterTest` and 12 `PDFViewCompatTest` device tests.
 - **Annotation squiggly and HTML/PDF-A/Optimize expansion (source on `main`,
   not published):** PDF annotations now add `SQUIGGLY` standard text markup and
   a device round-trip test; `INK` remains unsupported without stroke geometry
@@ -202,9 +218,10 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   `getPositionOffset`/`setPositionOffset`/`moveTo`, page-local
   `onDraw`/`onDrawAll` (including horizontal letterbox translation) and
   document-space link-tap coordinates that scale with zoom and stay stable
-  under vertical scroll. Horizontal-mode zoom display, bounded horizontal
-  page fling, horizontal page origin, and per-page cross-axis pan remain
-  documented approximations; internal AndroidPdfViewer classes are not
+  under vertical scroll. At that batch, horizontal-mode zoom display, bounded
+  horizontal page fling, horizontal page origin and per-page cross-axis pan
+  remained documented approximations; they were completed in the horizontal
+  layout parity entry above. Internal AndroidPdfViewer classes are not
   reimplemented. Verified by 11 instrumented tests in `PDFViewCompatTest`
   and 15 device + 32 JVM tests in `bilanpdf-viewer`, including custom-source
   bridging, encrypted-password handling, link zoom/scroll coordinates and

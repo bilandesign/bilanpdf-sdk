@@ -202,42 +202,42 @@ Helper types:
   internals will not compile against it.
 - **Approximate layout and coordinate APIs.** The viewer is a
   `RecyclerView`-backed page view, not AndroidPdfViewer's custom canvas.
-  `fitEachPage=false` now uses the legacy largest-page scaling and
-  `autoSpacing` adds the legacy gaps/margins, and in vertical mode
-  `getPageSize`, `documentFitsView`, `pageFillsScreen`,
-  `getPageAtPositionOffset`, `moveTo` and `fitToWidth` follow the same
-  document geometry. Remaining approximations: in horizontal paging mode
-  the viewer always fits each page to the screen (zoom is stored and
-  applied only back in vertical mode, `pageFitPolicy` is not applied
-  there, and `pageOriginInDocument` ignores spacing/RTL); bounded
-  horizontal page fling is a no-op; cross-axis zoom pan is per-page rather
-  than one global strip, so `getCurrentXOffset`/`getCurrentYOffset` report
-  the primary scroll axis only. `getPageSize` is the fitted size at zoom 1,
-  not the zoomed size.
+  Both vertical and horizontal modes use `PageLayoutCalculator`:
+  `fitEachPage`, `pageFitPolicy` (`WIDTH`/`HEIGHT`/`BOTH`), `autoSpacing`,
+  `spacing`, per-page origins, `getPageSize` (base size at zoom 1),
+  `documentFitsView`, `pageFillsScreen`, `getPageAtPositionOffset`,
+  `moveTo`, `fitToWidth` and `canScrollHorizontally`/`canScrollVertically`
+  follow the same document geometry. In horizontal mode each page item is
+  the page frame itself (no per-item `HorizontalScrollView`); the page is
+  positioned by its layout offset and secondary offset, zoom is applied,
+  cross-axis panning is global, and links/overlays/tiling map through the
+  same frame coordinates as vertical mode. `zoomTo` is clamped by
+  `minZoom`/`maxZoom` here (AndroidPdfViewer's `zoomTo` does not clamp);
+  `zoomCenteredTo` uses the official document-space pivot formula.
+  Remaining differences: the viewer does not reimplement AndroidPdfViewer's
+  internal rendering classes, and animations are immediate except
+  `jumpTo(page, true)`.
 - **Display/quality options and remaining zoom/animation differences.**
   `useBestQuality` doubles the pixel budget, `enableRenderDuringScale`
   applies pending zoom during the pinch gesture, `enableAntialiasing` is
   forwarded to the image views, and `midZoom` drives the double-tap cycle
   (below mid → mid, below max → max, otherwise min). `minZoom`/`maxZoom`
   constrain the viewer and clamp API/gesture zoom. Pivot-anchored zoom is
-  applied to vertical mode when the current page is laid out; horizontal
-  mode keeps fitting each page to the screen and stores the zoom for
-  vertical mode. Animations are immediate except `jumpTo(page, true)`,
-  which uses smooth scrolling.
+  applied in both display modes. Animations are immediate except
+  `jumpTo(page, true)`, which uses smooth scrolling.
 - **`pageSnap` and `pageFling` are independent.** Snap runs on scroll idle
-  when enabled; fling is bounded in vertical mode (horizontal bounded
-  fling is a documented no-op). `performPageSnap()` is a no-op when snap
-  is disabled.
+  when enabled and follows AndroidPdfViewer's focus-page/edge rules in both
+  modes; fling is bounded inside the page when the page fills the viewport,
+  in both vertical and horizontal modes. `performPageSnap()` is a no-op
+  when snap is disabled.
 - **Drawing and link-tap coordinates.** `onDraw`/`onDrawAll` receive a
-  page-local canvas translated to the page top-left with the drawn page
-  size (in horizontal mode, translated by the FIT_CENTER image bounds);
-  `onDraw` fires only for the current page and `onDrawAll` for every drawn
-  page. `LinkTapEvent.originalX/Y` are view coordinates, `documentX/Y` and
-  `mappedLinkRect` are document-space pixels that scale with zoom and stay
-  stable under vertical scroll (verified by test), while `getLinks` and
-  `PdfDocument.Link.bounds` stay in PDF points. Cross-axis pan makes the
-  document mapping approximate there. `DefaultLinkHandler` uses only the
-  URI and destination page index.
+  page-local canvas with the drawn page size; in both modes the frame is
+  exactly the zoomed page. `onDraw` fires only for the current page and
+  `onDrawAll` for every drawn page. `LinkTapEvent.originalX/Y` are view
+  coordinates, `documentX/Y` and `mappedLinkRect` are document-space pixels
+  that scale with zoom and stay stable under scrolling (verified by test),
+  while `getLinks` and `PdfDocument.Link.bounds` stay in PDF points.
+  `DefaultLinkHandler` uses only the URI and destination page index.
 - **Password handling is pass-through.** `password(String)` is forwarded to
   BilanPDF. The instrumented test opens an AES-256 encrypted fixture with the
   correct password and checks that a wrong or missing password fails through
@@ -310,7 +310,7 @@ directly from a ViewModel or coroutine in a Compose app.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
 - The main module is verified by the instrumented test `PDFViewCompatTest` in
-  `bilanpdf-compat-androidpdfviewer` (10 tests on the Android emulator). The
+  `bilanpdf-compat-androidpdfviewer` (12 tests on the Android emulator). The
   tests cover the legacy load/listeners, `pages` subset/order, recycle and
   reload, stream/source opening, custom `DocumentSource` bridging (including
   rendering, links, password forwarding and password-error translation),
@@ -320,7 +320,10 @@ directly from a ViewModel or coroutine in a Compose app.
   jumps, link-coordinate scaling with zoom/scroll, `onDraw`/`onDrawAll` with
   continuous position offset, legacy layout options
   (`fitEachPage`/`autoSpacing`/`spacing`/RTL), independent snap/fling,
-  quality flags and the `midZoom` double-tap cycle. They do not exercise
+  quality flags, the `midZoom` double-tap cycle and horizontal-mode
+  geometry/navigation (`getPageSize`, document offsets, `moveTo`,
+  `setPositionOffset`, `fitToWidth`, `zoomCenteredTo` and can-scroll
+  queries). They do not exercise
   every animation/drawing path or compare rendering pixel-for-pixel with
   the original AndroidPdfViewer.
 

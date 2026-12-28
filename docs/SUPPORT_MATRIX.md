@@ -1,6 +1,6 @@
 # Support matrix: what is tested and what is not
 
-**Last updated:** 27 December 2026
+**Last updated:** 28 December 2026
 **Version:** 0.2.0 (published) + unreleased compatibility expansion on `main`
 
 Legend:
@@ -28,14 +28,14 @@ Counts are test methods, not assertions.
 | `bilanpdf-tools` | — | 44 | ✅ 25 operations; PDF attachments (list/add/extract) and embedded Amiri Arabic watermarks; secure + experimental surgical redaction with document-level sanitization; 4-test redaction security corpus (Arabic/English, image, Form XObject, widgets, attachments, Info/XMP, JS/actions, outlines, structure tree, rotation/CropBox, encryption, annotations) |
 | `bilanpdf-signatures` | 15 | 2 | ✅ visible/invisible, timestamp, DSS |
 | `bilanpdf-ocr` | 8 | 8 | ✅ Arabic/English, searchable PDF |
-| `bilanpdf-viewer` | 32 | 15 | ✅ tiles, marker, rotation, zoom bounds and anchored zoom, legacy `fitEachPage`/`autoSpacing`/RTL layout, independent snap/fling, mid-zoom double-tap, best-quality/render-during-scale/antialiasing flags, continuous position offset and horizontal `onDraw` translation |
+| `bilanpdf-viewer` | 34 | 22 | ✅ tiles, marker, rotation in both modes, zoom bounds and document-space anchored zoom, legacy `fitEachPage`/`autoSpacing`/`spacing`/RTL layout in vertical and horizontal modes, direct layout-sized page frames (no inner `HorizontalScrollView`), global cross-axis pan, independent snap/fling with bounded page fling in both modes, mid-zoom double-tap, best-quality/render-during-scale/antialiasing flags, document offsets/move, continuous position offset, horizontal links/`onDraw` and horizontal RTL offsets |
 | `bilanpdf-compose` | — | 13 | ✅ viewer, lifecycle ViewModel/Host, tools/forms/redaction, search/library/reading/backup, OCR, signing, export |
 | `bilanpdf-java` | — | 6 | ✅ Java facades |
 | `bilanpdf-export` | 6 | 4 | ✅ text/Markdown/image/annotations/DOCX |
 | `bilanpdf-native` (Rust) | 20 (Rust) | 19 | ✅ normalization + bidi heuristic/JNI parity; `NativePdfText` (`FPDFText_*`) char boxes normalized to the displayed page (Latin, rotated page, shared Arabic fixture, encrypted/password, malformed/out-of-range), shared `PdfiumCore.lock` (fail-closed), concurrent extraction + `PdfiumCore` open/close, lifecycle after PdfiumCore refcount reaches zero, Rust/PDFium vs PDFBox timing log; redaction lifecycle/concurrency/error codes |
-| `bilanpdf-compat-androidpdfviewer` | — | 11 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; layout/RTL/snap/fling/quality/mid-zoom/onDraw options now applied in the viewer, with documented approximations for horizontal zoom, bounded horizontal fling, cross-axis pan and `getCurrentXOffset`/`getCurrentYOffset`; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
+| `bilanpdf-compat-androidpdfviewer` | — | 12 | 🟡 legacy AndroidPdfViewer API subset (Java/Kotlin Android Views only; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; document offsets/`moveTo`, `fitToWidth`, `positionOffset`, `getPageSize` and can-scroll queries work in vertical and horizontal layout; layout/RTL/snap/fling/quality/mid-zoom/onDraw options applied in the viewer; remaining differences documented in [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)) |
 
-**Totals (SDK):** 123 JVM tests, 184 device tests, 20 Rust tests, 28 Dart tests. All passing.
+**Totals (SDK):** 125 JVM tests, 192 device tests, 20 Rust tests, 28 Dart tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64), on the
 `bilanpdf-native` AAR that packages it, on the `pdfium-android` AAR, and on the
 Android test APK.
@@ -61,7 +61,7 @@ closed if the shared `PdfiumCore.lock` cannot be resolved.
 |---|---|---|
 | **Java** (Android) | ✅ | `bilanpdf-java` instrumented tests (`PdfToolsJavaTest`, 6 tests) |
 | **Jetpack Compose** | ✅ | Broad coverage: `BilanPdfViewer`/state, `BilanPdfDocumentViewModel`/`BilanPdfDocumentHost`, `BilanPdfComposeKit`, `BilanPdfOperationState`, all 25 PDF tools (secure redaction tested; surgical delegates to `PdfTools` and requires the Rust library), forms, search, library/reading/backup, OCR, signing, text/Markdown/page image/annotations/DOCX export; 13 instrumented tests in `bilanpdf-compose`. The legacy AndroidPdfViewer compatibility module is intentionally not wrapped because AndroidPdfViewer is a Java/Kotlin Android Views library with no native Compose or Flutter API (see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md)); `bilanpdf-duplicates` is not in the kit but is callable directly from Kotlin |
-| **Flutter plugin, Android** | 🟡 | Broad coverage: all 25 PDF tools (including secure redaction), forms, OCR, signing, DOCX and library; `flutter analyze` clean, 25 Dart tests (mocked channel), example APK built, and 1 on-device integration test passed on the Android 16 x86_64 emulator (viewer, text/search/TOC/forms, annotations, page tools, watermark, secure redaction, DOCX, OCR, form filling, library, backup, reading data). Surgical redaction is not exercised by that test |
+| **Flutter plugin, Android** | 🟡 | Broad coverage: all 25 PDF tools (including secure redaction), forms, OCR, signing, DOCX and library; `flutter analyze` clean, 28 Dart tests (mocked channel), example APK built, and 1 on-device integration test passed on the Android 16 x86_64 emulator (viewer, text/search/TOC/forms, annotations, page tools, watermark, secure redaction, DOCX, OCR, form filling, library, backup, reading data). Surgical redaction is not exercised by that test |
 | **Flutter plugin, iOS** | 🟡 | Swift/PDFKit implementation written; never compiled (needs macOS/Xcode). Compression, signing and library return `not_implemented` |
 | **iOS standalone SDK** | 🟡 | Same Swift implementation, unverified |
 | **Web / WASM** | 🟡 | Text core, demo (pdf.js render + WASM search), OCR (tesseract.js) and an IndexedDB library verified in headless Chrome. No published npm package or digital signatures yet |
@@ -108,11 +108,10 @@ closed if the shared `PdfiumCore.lock` cannot be resolved.
   AndroidPdfViewer API only. The API expansion on `main` (including custom
   `DocumentSource` bridging, viewer zoom bounds, legacy `fitEachPage`/
   `autoSpacing` layout, RTL, independent snap/fling, quality flags, mid-zoom
-  double-tap and document-space link coordinates) is not yet published in
-  `0.2.0`; horizontal-mode zoom display, bounded horizontal page fling,
-  horizontal page origin and cross-axis pan remain documented
-  approximations, and internal AndroidPdfViewer classes are not
-  reimplemented. See
+  double-tap, document-space link coordinates and horizontal layout/zoom/
+  cross-axis pan) is not yet published in `0.2.0`; internal AndroidPdfViewer
+  classes are not reimplemented, and animations are immediate except
+  `jumpTo(page, true)`. See
   [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md). It also requires
   `compileSdk 37.1` and `minSdk 23`.
 

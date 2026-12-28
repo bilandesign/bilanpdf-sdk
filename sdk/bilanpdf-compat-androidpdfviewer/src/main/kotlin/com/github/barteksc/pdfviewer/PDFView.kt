@@ -172,13 +172,13 @@ class PDFView @JvmOverloads constructor(
 
     @get:JvmName("currentXOffsetValue")
     val currentXOffset: Float
-        get() = if (inner.isHorizontal) -inner.computeHorizontalScrollOffset().toFloat() else 0f
+        get() = inner.documentOffsetX()
 
     fun getCurrentXOffset(): Float = currentXOffset
 
     @get:JvmName("currentYOffsetValue")
     val currentYOffset: Float
-        get() = if (!inner.isHorizontal) -inner.computeVerticalScrollOffset().toFloat() else 0f
+        get() = inner.documentOffsetY()
 
     fun getCurrentYOffset(): Float = currentYOffset
 
@@ -329,10 +329,10 @@ class PDFView @JvmOverloads constructor(
     fun isRecycled(): Boolean = isRecycledFlag
 
     override fun canScrollHorizontally(direction: Int): Boolean =
-        inner.canScrollHorizontally(direction)
+        inner.canScrollDocumentHorizontally(direction)
 
     override fun canScrollVertically(direction: Int): Boolean =
-        inner.canScrollVertically(direction)
+        inner.canScrollDocumentVertically(direction)
 
     fun toRealScale(size: Float): Float = size / getZoom()
 
@@ -391,7 +391,9 @@ class PDFView @JvmOverloads constructor(
     // ---------------------------------------------------------------- navigation and state
 
     fun jumpTo(page: Int, animate: Boolean) {
-        inner.goToPage(page, animate)
+        if (pageCount <= 0) return
+        val target = page.coerceIn(0, pageCount - 1)
+        inner.goToPage(target, animate)
     }
 
     fun jumpTo(page: Int) {
@@ -448,11 +450,14 @@ class PDFView @JvmOverloads constructor(
     }
 
     fun zoomCenteredTo(zoom: Float, pivot: PointF) {
-        inner.setZoomAround(zoom, pivot.x, pivot.y)
+        val target = zoom.takeIf { it.isFinite() }?.coerceIn(minZoom, maxZoom) ?: minZoom
+        inner.setZoomAround(target, pivot.x, pivot.y)
     }
 
     fun zoomCenteredRelativeTo(dzoom: Float, pivot: PointF) {
-        zoomCenteredTo(getZoom() * dzoom, pivot)
+        val relative = dzoom.takeIf { it.isFinite() && it > 0f } ?: 1f
+        val target = (getZoom() * relative).coerceIn(minZoom, maxZoom)
+        zoomCenteredTo(target, pivot)
     }
 
     fun resetZoom() {
@@ -472,10 +477,9 @@ class PDFView @JvmOverloads constructor(
     }
 
     fun fitToWidth(page: Int) {
-        inner.setFitMode(PageFitMode.WIDTH)
-        fitPolicyValue = FitPolicy.WIDTH
-        val pageWidth = if (page in 0 until pageCount) {
-            inner.pageSizeAt(page, 1f).first
+        val target = page.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+        val pageWidth = if (target in 0 until pageCount) {
+            inner.pageSizeAt(target, 1f).first
         } else {
             0f
         }
@@ -485,7 +489,7 @@ class PDFView @JvmOverloads constructor(
         } else {
             inner.setZoom(1f)
         }
-        inner.goToPage(page)
+        inner.goToPage(target)
     }
 
     fun moveTo(offsetX: Float, offsetY: Float) {
@@ -493,11 +497,8 @@ class PDFView @JvmOverloads constructor(
     }
 
     fun moveTo(offsetX: Float, offsetY: Float, moveHandle: Boolean) {
-        if (inner.isHorizontal) {
-            inner.scrollToContentOffset(-offsetX)
-        } else {
-            inner.scrollToContentOffset(-offsetY)
-        }
+        inner.moveDocumentTo(offsetX, offsetY)
+        inner.loadPageByOffset()
         if (moveHandle) scrollHandle?.setScroll(getPositionOffset())
     }
 

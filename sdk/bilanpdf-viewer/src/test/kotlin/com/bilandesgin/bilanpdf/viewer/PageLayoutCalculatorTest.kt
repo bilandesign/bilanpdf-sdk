@@ -234,6 +234,59 @@ class PageLayoutCalculatorTest {
     }
 
     @Test
+    fun `horizontal fitEachPage true fits every page width and centers heights`() {
+        val layout = PageLayoutCalculator.calculate(
+            sizes = sizes,
+            viewportWidth = 360f,
+            viewportHeight = 640f,
+            fitMode = PageFitMode.WIDTH,
+            fitEachPage = true,
+            autoSpacing = false,
+            spacingPx = 0f,
+            vertical = false
+        )
+
+        assertEquals(360f, layout.pages[0].width, 0.01f)
+        assertEquals(720f, layout.pages[0].height, 0.01f)
+        assertEquals(360f, layout.pages[1].width, 0.01f)
+        assertEquals(180f, layout.pages[1].height, 0.01f)
+        assertEquals(360f, layout.pages[2].width, 0.01f)
+        assertEquals(360f, layout.pages[2].height, 0.01f)
+        assertEquals(0f, layout.pages[0].offset, 0.01f)
+        assertEquals(360f, layout.pages[1].offset, 0.01f)
+        assertEquals(720f, layout.pages[2].offset, 0.01f)
+        assertEquals(1080f, layout.documentLength, 0.01f)
+        // Optimal max height is 360 px, so taller pages get a negative offset
+        // and shorter pages are centered like AndroidPdfViewer's PdfFile.
+        assertEquals(-180f, layout.pages[0].secondaryOffset, 0.01f)
+        assertEquals(90f, layout.pages[1].secondaryOffset, 0.01f)
+        assertEquals(0f, layout.pages[2].secondaryOffset, 0.01f)
+    }
+
+    @Test
+    fun `horizontal autoSpacing adds slack between pages`() {
+        val layout = PageLayoutCalculator.calculate(
+            sizes = sizes,
+            viewportWidth = 360f,
+            viewportHeight = 640f,
+            fitMode = PageFitMode.WIDTH,
+            fitEachPage = true,
+            autoSpacing = true,
+            spacingPx = 40f,
+            vertical = false
+        )
+
+        assertEquals(1160f, layout.documentLength, 0.01f)
+        assertEquals(0f, layout.pages[0].offset, 0.01f)
+        assertEquals(400f, layout.pages[1].offset, 0.01f)
+        assertEquals(800f, layout.pages[2].offset, 0.01f)
+        assertEquals(0f, layout.pages[0].leadingMargin, 0.01f)
+        assertEquals(40f, layout.pages[1].leadingMargin, 0.01f)
+        assertEquals(40f, layout.pages[2].leadingMargin, 0.01f)
+        assertEquals(0f, layout.pages[2].trailingMargin, 0.01f)
+    }
+
+    @Test
     fun `invalid page sizes produce zero-sized geometry without crashing`() {
         val layout = PageLayoutCalculator.calculate(
             sizes = listOf(

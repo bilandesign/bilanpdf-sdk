@@ -394,7 +394,10 @@ class PDFViewCompatTest {
             assertTrue(view.isZooming)
             assertEquals(20f, view.toCurrentScale(10f), 0.001f)
             assertEquals(10f, view.toRealScale(20f), 0.001f)
-            assertTrue(view.canScrollHorizontally(-1) || !view.canScrollHorizontally(1))
+            assertFalse(view.canScrollHorizontally(-1))
+            assertTrue(view.canScrollHorizontally(1))
+            assertFalse(view.canScrollVertically(-1))
+            assertTrue(view.canScrollVertically(1))
             view.resetZoom()
             assertEquals(PDFView.DEFAULT_MIN_SCALE, view.getZoom(), 0.001f)
             view.setMinZoom(0.75f)
@@ -1105,13 +1108,13 @@ class PDFViewCompatTest {
         var tapY = 0f
         instrumentation.runOnMainSync {
             // Re-layout after the metrics pass; locate the drawn page frame
-            // because a zoomed page can be panned horizontally.
+            // because a zoomed page can be panned on both axes. The item root
+            // holds the page frame directly (no inner scroll container).
             layout(view)
-            val scroll = view.inner.getChildAt(0) as android.widget.HorizontalScrollView
-            val container = scroll.getChildAt(0) as ViewGroup
-            val frame = container.getChildAt(0) as ViewGroup
-            val pageLeft = scroll.left + container.left + frame.left - scroll.scrollX
-            val pageTop = scroll.top + container.top + frame.top - scroll.scrollY
+            val item = view.inner.getChildAt(0) as ViewGroup
+            val frame = item.getChildAt(0) as ViewGroup
+            val pageLeft = item.left + frame.left + frame.translationX
+            val pageTop = item.top + frame.top + frame.translationY
             // Link bounds are (50,122)-(150,142) on a 595x842 pt page; tap the
             // link centre. At zoom 2 that page frame is 2100x2970 px.
             assertEquals(2100f, frame.width.toFloat(), 1f)
@@ -1154,6 +1157,94 @@ class PDFViewCompatTest {
         assertEquals(first.mappedLinkRect.bottom, second.mappedLinkRect.bottom, 1f)
 
         instrumentation.runOnMainSync {
+            view.recycle()
+            assertTrue(view.isRecycled())
+        }
+    }
+
+    @Test
+    fun horizontalLegacyGeometryAndNavigation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val loaded = CountDownLatch(1)
+        val rendered = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            view.fromAsset("mixed-sizes.pdf")
+                .swipeHorizontal(true)
+                .pageFitPolicy(FitPolicy.WIDTH)
+                .fitEachPage(false)
+                .autoSpacing(false)
+                .spacing(0)
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        loaded.countDown()
+                        rendered.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        loaded.countDown()
+                    }
+                })
+                .onRender(object : OnRenderListener {
+                    override fun onInitiallyRendered(nbPages: Int) {
+                        rendered.countDown()
+                    }
+                })
+                .load()
+        }
+        assertTrue("horizontal load timed out: ${error.get()}", loaded.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        instrumentation.runOnMainSync { layout(view) }
+        assertTrue("horizontal render timed out: ${error.get()}", rendered.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+
+        instrumentation.runOnMainSync {
+            layout(view)
+            assertFalse(view.isSwipeVertical())
+            // mixed-sizes.pdf pages are 200x400, 400x200, 200x200.
+            assertEquals(540f, view.getPageSize(0).width, 1f)
+            assertEquals(1080f, view.getPageSize(0).height, 1f)
+            assertEquals(1080f, view.getPageSize(1).width, 1f)
+            assertEquals(540f, view.getPageSize(1).height, 1f)
+            assertEquals(540f, view.getPageSize(2).width, 1f)
+            assertEquals(540f, view.getPageSize(2).height, 1f)
+            assertEquals(0f, view.getPositionOffset(), 0.01f)
+            assertEquals(0, view.currentPage)
+            assertTrue(view.canScrollHorizontally(1))
+            assertFalse(view.canScrollHorizontally(-1))
+            assertFalse(view.canScrollVertically(1))
+            assertFalse(view.canScrollVertically(-1))
+            assertEquals(0f, view.getCurrentXOffset(), 1f)
+            // The tallest page is 1080 px in a 1920 px viewport.
+            assertEquals(420f, view.getCurrentYOffset(), 1f)
+
+            view.moveTo(-540f, 0f)
+            assertEquals(-540f, view.getCurrentXOffset(), 2f)
+            assertEquals(420f, view.getCurrentYOffset(), 2f)
+            assertEquals(0.5f, view.getPositionOffset(), 0.02f)
+
+            view.setPositionOffset(0f, false)
+            assertEquals(0, view.currentPage)
+            assertEquals(0f, view.getPositionOffset(), 0.02f)
+            view.setPositionOffset(0.5f, false)
+            assertEquals(0.5f, view.getPositionOffset(), 0.02f)
+            assertEquals(1, view.currentPage)
+            view.setPositionOffset(0f, false)
+
+            // fitToWidth changes only the zoom, not the fit policy, and keeps
+            // getPageSize at zoom 1.
+            view.fitToWidth(0)
+            assertEquals(2f, view.getZoom(), 0.01f)
+            assertEquals(FitPolicy.WIDTH, view.getPageFitPolicy())
+            assertEquals(0, view.currentPage)
+            assertEquals(540f, view.getPageSize(0).width, 1f)
+            view.zoomCenteredTo(1.5f, android.graphics.PointF(100f, 100f))
+            assertEquals(1.5f, view.getZoom(), 0.01f)
             view.recycle()
             assertTrue(view.isRecycled())
         }

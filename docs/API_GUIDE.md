@@ -504,6 +504,10 @@ view.onHighlightRemoved = { page, mark -> }
 val undone = view.undoLastHighlight()
 PdfTextClipboard.copy(context, selectedRuns)
 view.setRotation(90)                 // 0/90/180/270، عرض فقط
+view.setZoomAround(2f, 540f, 300f)   // يركز التكبير حول نقطة المستند
+val (x, y) = view.moveDocumentTo(-100f, -50f) // offsets بنمط AndroidPdfViewer مع clamp المحورين
+val offsetX = view.documentOffsetX()
+val canScrollForward = view.canScrollDocumentHorizontally(1)
 
 view.onPageRendered = { page -> }
 view.onError = { error -> }
@@ -516,6 +520,10 @@ document.close()
 
 - `PageDisplayMode.VERTICAL/HORIZONTAL`.
 - `PageFitMode.WIDTH/HEIGHT`.
+- الوضعان العمودي والأفقي يستخدمان `PageLayoutCalculator` (fitEachPage مسبقاً، `autoSpacing`، `spacing`، التدوير) مع إطار صفحة بحجمها المعروض وتمرير متقاطع عام.
+- `documentOffsetX()`/`documentOffsetY()` يتبعان `PDFView.moveTo` (سالب أثناء تجاوز المستند للعارض، وموجب للتوسيط عندما يكون أصغر).
+- `moveDocumentTo(offsetX, offsetY)` يطبق offset المحورين مع clamp ويعيد القيم المطبقة؛ `loadPageByOffset()` يحدّث الصفحة الحالية من منتصف إطار العرض.
+- `canScrollDocumentHorizontally(direction)`/`canScrollDocumentVertically(direction)` يطبقان قواعد AndroidPdfViewer للتمرير.
 - الصفحات تُرسم على خيط واحد، مع كاش LRU بميزانية `maxMemory/8`.
 - الصفحات المفتوحة في PDFium تبقى حتى إغلاق المستند.
 - `release()` لا تغلق المستند.
