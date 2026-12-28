@@ -11,7 +11,7 @@ import com.github.barteksc.pdfviewer.model.LinkTapEvent
  * this type is kept for source/binary compatibility with code that refers to
  * `com.github.barteksc.pdfviewer.listener.Callbacks`.
  */
-class Callbacks {
+open class Callbacks {
     @get:JvmName("onErrorValue")
     @set:JvmName("onErrorSetValue")
     var onError: OnErrorListener? = null

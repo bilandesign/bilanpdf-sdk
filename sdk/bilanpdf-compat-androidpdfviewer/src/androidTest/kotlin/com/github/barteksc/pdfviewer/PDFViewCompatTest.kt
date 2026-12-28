@@ -1200,6 +1200,67 @@ class PDFViewCompatTest {
     }
 
     @Test
+    fun zoomWithAnimationAnimatesOnAttachedView() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val intent = android.content.Intent(context, CompatTestHostActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as CompatTestHostActivity
+        val loaded = CountDownLatch(1)
+        val rendered = CountDownLatch(1)
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            activity.root.addView(view, ViewGroup.LayoutParams(1080, 1920))
+            view.fromAsset("sample.pdf")
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        loaded.countDown()
+                    }
+                })
+                .onRender(object : OnRenderListener {
+                    override fun onInitiallyRendered(nbPages: Int) {
+                        rendered.countDown()
+                    }
+                })
+                .load()
+        }
+        assertTrue("animation fixture load timed out", loaded.await(20, TimeUnit.SECONDS))
+        assertTrue("animation fixture render timed out", rendered.await(20, TimeUnit.SECONDS))
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            view.zoomTo(1f)
+            view.zoomWithAnimation(2f)
+        }
+        waitForZoom(instrumentation, view, 2f)
+        instrumentation.runOnMainSync { view.resetZoomWithAnimation() }
+        waitForZoom(instrumentation, view, 1f)
+        instrumentation.runOnMainSync {
+            view.recycle()
+            activity.finish()
+        }
+        instrumentation.waitForIdleSync()
+    }
+
+    private fun waitForZoom(
+        instrumentation: android.app.Instrumentation,
+        view: PDFView,
+        expected: Float,
+        timeoutMs: Long = 10000
+    ) {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (true) {
+            var z = 0f
+            instrumentation.runOnMainSync { z = view.getZoom() }
+            if (kotlin.math.abs(z - expected) < 0.02f) return
+            if (SystemClock.uptimeMillis() > deadline) {
+                throw AssertionError("zoom animation timed out: expected $expected, was $z")
+            }
+            Thread.sleep(20)
+        }
+    }
+
+    @Test
     fun horizontalLegacyGeometryAndNavigation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

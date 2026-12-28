@@ -11,7 +11,7 @@ import com.shockwave.pdfium.PdfDocument
  * (`-currentOffset + tap`), and [mappedLinkRect] is the tapped link's bounds
  * in that same document coordinate space, as in AndroidPdfViewer.
  */
-class LinkTapEvent(
+open class LinkTapEvent(
     @get:JvmName("originalXValue") val originalX: Float,
     @get:JvmName("originalYValue") val originalY: Float,
     @get:JvmName("documentXValue") val documentX: Float,

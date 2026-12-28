@@ -23,6 +23,7 @@ import com.github.barteksc.pdfviewer.util.FitPolicy;
 import com.github.barteksc.pdfviewer.util.MathUtils;
 import com.github.barteksc.pdfviewer.util.PageSizeCalculator;
 import com.github.barteksc.pdfviewer.util.Util;
+import com.bilandesgin.bilanpdf.compat.androidpdfviewer.R;
 import com.shockwave.pdfium.util.Size;
 import com.shockwave.pdfium.util.SizeF;
 
@@ -70,6 +71,14 @@ public class LegacyJavaApiCompatTest {
         assertEquals(7f, MathUtils.min(7f, 5f), 0.001f);
         assertEquals(2, MathUtils.floor(2.9f));
         assertEquals(3, MathUtils.ceil(2.1f));
+
+        assertTrue(R.drawable.default_scroll_handle_left != 0);
+        assertTrue(R.drawable.default_scroll_handle_right != 0);
+        assertTrue(R.drawable.default_scroll_handle_top != 0);
+        assertTrue(R.drawable.default_scroll_handle_bottom != 0);
+        assertTrue(R.color.handle_bg != 0);
+        assertTrue(R.color.handle_stroke != 0);
+        assertEquals(4, R.styleable.ScrollBar.length);
 
         assertEquals(20, Constants.PRELOAD_OFFSET);
         assertEquals(256f, Constants.PART_SIZE, 0.001f);

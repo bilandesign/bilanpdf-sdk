@@ -61,6 +61,13 @@
 
 بناءً عليه، وحدة `bilanpdf-compat-androidpdfviewer` تعيد واجهة AndroidPdfViewer القديمة لتطبيقات Java/Kotlin ذات XML/Views فقط ولا تُغلف في `bilanpdf-compose` (تطبيقات Compose تستخدم `BilanPdfViewer` مباشرة). التفاصيل في المستودع العام: `docs/ANDROIDPDFVIEWER_COMPAT.md`.
 
+## 2.3 فحص عيوب PDFium والحل الاختياري (28 ديسمبر 2026)
+
+- `io.github.oothp:pdfium-android:1.9.5-beta01` ما زال أحدث إصدار على Maven Central، وبانر `libmodpng.so` هو ‏libpng 1.6.44.
+- `libmodpdfium.so` يحتوي `/system/fonts` و`FPDF_GetDefaultSystemFontInfo` و`FPDF_SetSystemFontInfo`، لكن `libjniPdfium.so` لا يستدعي `FPDF_SetSystemFontInfo`؛ ومدير الخطوط في PDFium Android يفحص `/system/fonts` فقط (وفق Chromium issue 350526066)، وجهاز الاختبار يحوي خطوط Noto العربية وCJK وRoboto/DroidSans.
+- لا يمكن إصلاح انهيارات PDFium الأصلية داخل نفس العملية لأنها `SIGSEGV`؛ ولا يمكن تعديل `libmodpdfium`/`libmodpng` دون Fork وإعادة بناء أصلية. لهذا يبقى `PdfiumEngine` الافتراضي، مع توثيق حدود الخطوط/الملفات التالفة/CVEs كمشكلة upstream.
+- أُضيف `AndroidPdfRendererEngine` اختياريًا في `bilanpdf-engine-pdfium` يستخدم `android.graphics.pdf.PdfRenderer` (PDFium الخاص بنظام Android) للرسم وPDFBox للبيانات الوصفية والروابط والفهرس وفك التشفير عند الحاجة؛ هذا يتجنب مكتبات `pdfium-android` المضمّنة على مسار الرسم، ومختبَر بـ3 اختبارات جهاز (عرض، روابط، مستند مشفر). لا يغيّر المحرك الافتراضي أو طبقة التوافق.
+
 ## 3. القرار المؤقت
 
 ```text
@@ -96,3 +103,4 @@
 | التاريخ | القرار | الأسباب | من اعتمد |
 |---|---|---|---|
 | 2026-12-19 | اعتماد oothp مؤقتاً + طبقة عرض خاصة | تحليل المستودعات والتراخيص | — |
+| 2026-12-28 | الإبقاء على `PdfiumEngine` افتراضيًا مع إضافة `AndroidPdfRendererEngine` اختياري | أحدث pdfium-android = 1.9.5-beta01؛ PdfRenderer يستخدم PDFium النظام ويجنّب المكتبات المضمّنة | — |

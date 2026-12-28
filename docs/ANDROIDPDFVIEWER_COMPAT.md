@@ -201,6 +201,36 @@ Helper types:
   return a fresh document and not reuse it after handing it over.
   `InputStreamSource` reads its stream once and is not reusable.
 - `exception.PageRenderingException` and `exception.FileNotFoundException`.
+- Legacy resources are provided under the same names as AndroidPdfViewer:
+  `drawable/default_scroll_handle_{left,right,top,bottom}`,
+  `color/handle_bg`, `color/handle_stroke` (including `values-night`), and the
+  `ScrollBar` styleable (`sb_handlerColor`, `sb_indicatorColor`,
+  `sb_indicatorTextColor`, `sb_horizontal`). The public `PDFView`,
+  `Configurator`, `DefaultScrollHandle`, `DefaultLinkHandler`, `LinkTapEvent`,
+  `PagePart`, `Callbacks` and `PageSizeCalculator` classes are open like the
+  original Java classes.
+
+### Fixes and differences compared with AndroidPdfViewer
+
+- `recycle()` is idempotent and recycles on detach; calling `load()` again
+  recycles the previous document first instead of leaking it.
+- `minZoom`/`maxZoom` are enforced for `zoomTo`, `zoomCenteredTo`,
+  `zoomWithAnimation` and pinch zoom; the original `zoomTo` did not clamp and
+  its pinch clamp computed both limits with `Math.min`.
+- Both vertical and horizontal modes use the same document layout
+  (`PageLayoutCalculator`), with horizontal RTL order/logical offsets,
+  document-space anchored zoom, independent `pageSnap`/`pageFling`, bounded
+  fling inside a page, and page-local draw/link coordinates.
+- Memory is bounded by an LRU page/tile cache on one render thread; each page
+  index is opened once per document and `recycle()` closes the document.
+- `defaultPage` is applied only after the page point-size pass, avoiding a
+  first-render race with placeholder geometry.
+- `fromUrl(String)` / `UrlSource` are additive, non-legacy entry points.
+- `AndroidPdfRendererEngine` in `bilanpdf-engine-pdfium` is an opt-in
+  `PdfEngine` using Android's built-in `android.graphics.pdf.PdfRenderer`
+  (OS PDFium) with PDFBox for metadata, links, outline and decryption; it
+  avoids the bundled `pdfium-android` native artifacts. The default and the
+  compatibility `PDFView` still use `PdfiumEngine`.
 
 ### Known limitations and behavioral differences
 
@@ -225,16 +255,19 @@ Helper types:
   `minZoom`/`maxZoom` here (AndroidPdfViewer's `zoomTo` does not clamp);
   `zoomCenteredTo` uses the official document-space pivot formula.
   Remaining differences: the viewer does not reimplement AndroidPdfViewer's
-  internal rendering classes, and animations are immediate except
-  `jumpTo(page, true)`.
-- **Display/quality options and remaining zoom/animation differences.**
+  package-private internal rendering classes (they are not part of the
+  library's public API).
+- **Display/quality options and zoom/animation behavior.**
   `useBestQuality` doubles the pixel budget, `enableRenderDuringScale`
   applies pending zoom during the pinch gesture, `enableAntialiasing` is
   forwarded to the image views, and `midZoom` drives the double-tap cycle
   (below mid → mid, below max → max, otherwise min). `minZoom`/`maxZoom`
   constrain the viewer and clamp API/gesture zoom. Pivot-anchored zoom is
-  applied in both display modes. Animations are immediate except
-  `jumpTo(page, true)`, which uses smooth scrolling.
+  applied in both display modes. `zoomWithAnimation(...)` and
+  `resetZoomWithAnimation()` use a `ValueAnimator` (400 ms,
+  `DecelerateInterpolator`) when the view is attached, matching
+  AndroidPdfViewer's `AnimationManager`; on a detached/unlaid-out view they
+  apply immediately. `jumpTo(page, true)` uses smooth scrolling.
 - **`pageSnap` and `pageFling` are independent.** Snap runs on scroll idle
   when enabled and follows AndroidPdfViewer's focus-page/edge rules in both
   modes; fling is bounded inside the page when the page fills the viewport,
@@ -320,7 +353,7 @@ directly from a ViewModel or coroutine in a Compose app.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
 - The main module is verified by the instrumented test `PDFViewCompatTest` in
-  `bilanpdf-compat-androidpdfviewer` (14 tests on the Android emulator: 13
+  `bilanpdf-compat-androidpdfviewer` (15 tests on the Android emulator: 14
   Kotlin tests in `PDFViewCompatTest` and 1 Java source-compatibility test in
   `LegacyJavaApiCompatTest`). The
   tests cover the legacy load/listeners, `pages` subset/order, recycle and
@@ -335,8 +368,10 @@ directly from a ViewModel or coroutine in a Compose app.
   quality flags, the `midZoom` double-tap cycle and horizontal-mode
   geometry/navigation (`getPageSize`, document offsets, `moveTo`,
   `setPositionOffset`, `fitToWidth`, `zoomCenteredTo` and can-scroll
-  queries), and legacy utility/model types (`PagePart`, `Callbacks`,
-  `Constants`, `ArrayUtils`, `MathUtils`, `PageSizeCalculator`, `Util`). They
+  queries), legacy utility/model types (`PagePart`, `Callbacks`,
+  `Constants`, `ArrayUtils`, `MathUtils`, `PageSizeCalculator`, `Util`),
+  `ValueAnimator` zoom animation on an attached view, and the legacy
+  drawable/color/styleable resources. They
   do not exercise
   every animation/drawing path or compare rendering pixel-for-pixel with
   the original AndroidPdfViewer.

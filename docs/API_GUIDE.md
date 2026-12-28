@@ -88,6 +88,7 @@ val engine: PdfEngine = PdfiumEngine(context)
 
 - `open(source, password): PdfDocumentHandle`
 - المحرك يحمل `applicationContext` فقط.
+- `PdfiumEngine` هو المحرك الافتراضي (مبني على `pdfium-android`). يتوفر أيضاً `AndroidPdfRendererEngine` اختياري يستخدم `android.graphics.pdf.PdfRenderer` الخاص بنظام Android لرسم الصفحات مع PDFBox للبيانات الوصفية والروابط والفهرس وفك التشفير عند الحاجة، لتفادي الأخطاء الأصلية في مكتبات PDFium المضمّنة.
 
 أخطاء معروفة:
 - `DocumentPasswordException` لكلمة مرور ناقصة أو خاطئة.

@@ -9,20 +9,21 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.RelativeLayout
 import android.widget.TextView
+import com.bilandesgin.bilanpdf.compat.androidpdfviewer.R
 import com.github.barteksc.pdfviewer.PDFView
 
 /**
  * Legacy-style scroll handle. It shows the current page number and can be
  * dragged to change the document position.
  */
-class DefaultScrollHandle @JvmOverloads constructor(
+open class DefaultScrollHandle @JvmOverloads constructor(
     context: Context,
     private val inverted: Boolean = false
 ) : RelativeLayout(context), ScrollHandle {
 
     private val textView = TextView(context).apply {
-        setTextColor(Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
+        setTextColor(Color.BLACK)
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
     }
     private val handler = Handler(Looper.getMainLooper())
     private val hideRunnable = Runnable { hide() }
@@ -30,7 +31,6 @@ class DefaultScrollHandle @JvmOverloads constructor(
 
     init {
         visibility = INVISIBLE
-        setBackgroundColor(Color.argb(200, 66, 66, 66))
         addView(
             textView,
             LayoutParams(
@@ -49,6 +49,14 @@ class DefaultScrollHandle @JvmOverloads constructor(
         val vertical = pdfView.isSwipeVertical
         val width = dp(if (vertical) 65 else 40)
         val height = dp(if (vertical) 40 else 65)
+        val backgroundRes = if (vertical) {
+            if (inverted) R.drawable.default_scroll_handle_left
+            else R.drawable.default_scroll_handle_right
+        } else {
+            if (inverted) R.drawable.default_scroll_handle_top
+            else R.drawable.default_scroll_handle_bottom
+        }
+        setBackgroundResource(backgroundRes)
         val lp = LayoutParams(width, height).apply {
             if (vertical) {
                 addRule(if (inverted) ALIGN_PARENT_LEFT else ALIGN_PARENT_RIGHT, TRUE)

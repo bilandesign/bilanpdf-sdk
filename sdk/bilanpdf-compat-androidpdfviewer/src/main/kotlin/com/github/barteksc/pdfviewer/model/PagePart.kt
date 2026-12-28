@@ -11,7 +11,7 @@ import android.graphics.RectF
  * legacy `PagePart` type. Kotlin callers can use either the property syntax
  * (`part.page`) or the original Java-style methods (`part.getPage()`).
  */
-class PagePart(
+open class PagePart(
     @get:JvmName("pageValue") val page: Int,
     @get:JvmName("renderedBitmapValue") val renderedBitmap: Bitmap?,
     @get:JvmName("pageRelativeBoundsValue") val pageRelativeBounds: RectF?,

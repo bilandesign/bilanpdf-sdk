@@ -9,7 +9,7 @@ import com.github.barteksc.pdfviewer.model.LinkTapEvent
  * Default legacy link handler: opens external URIs with an ACTION_VIEW intent
  * and jumps to internal destination pages.
  */
-class DefaultLinkHandler(private val pdfView: PDFView) : LinkHandler {
+open class DefaultLinkHandler(private val pdfView: PDFView) : LinkHandler {
 
     override fun handleLinkEvent(event: LinkTapEvent) {
         val uri = event.link.uri

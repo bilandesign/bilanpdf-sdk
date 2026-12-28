@@ -10,7 +10,7 @@ import kotlin.math.floor
  * Kept for source/binary compatibility; its math follows the original
  * WIDTH/HEIGHT/BOTH and fitEachPage rules.
  */
-class PageSizeCalculator(
+open class PageSizeCalculator(
     private val fitPolicy: FitPolicy,
     private val originalMaxWidthPageSize: Size,
     private val originalMaxHeightPageSize: Size,

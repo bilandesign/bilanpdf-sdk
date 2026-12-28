@@ -93,6 +93,26 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **AndroidPdfViewer resources, animations and drop-in public API parity
+  (source on `main`, not published):** added the legacy resources
+  (`default_scroll_handle_{left,right,top,bottom}`, `handle_bg`,
+  `handle_stroke`, `ScrollBar` styleable and `values-night`), made the public
+  compatibility classes open like the original Java classes, implemented
+  `zoomWithAnimation`/`resetZoomWithAnimation` with a 400 ms `ValueAnimator`
+  + `DecelerateInterpolator` when attached, and wired `DefaultScrollHandle`
+  to the legacy drawables. Added `AndroidPdfRendererEngine` (opt-in
+  `PdfEngine` using Android's `android.graphics.pdf.PdfRenderer` / OS PDFium
+  with PDFBox for metadata, links, outline and decryption), addressing
+  bundled-PDFium font/CVE/crash exposure on the rendering path; the default
+  engine and compatibility `PDFView` remain on `PdfiumEngine`. Upstream check:
+  `io.github.oothp:pdfium-android:1.9.5-beta01` is still the latest Maven
+  Central release (libpng 1.6.44); the bundled `libmodpdfium.so` contains
+  `/system/fonts` and `FPDF_GetDefaultSystemFontInfo`/`FPDF_SetSystemFontInfo`,
+  while `libjniPdfium.so` does not call `FPDF_SetSystemFontInfo`. Android
+  PDFium's system font manager scans `/system/fonts` only (upstream Chromium
+  issue 350526066). Verified by 125 JVM tests and 198 device tests (engine 12,
+  viewer 22, compat 15), including 3 `AndroidPdfRendererEngineTest` tests and
+  an attached-view zoom animation test.
 - **AndroidPdfViewer public API class parity (source on `main`, not
   published):** added the remaining public legacy types so Java/Kotlin code
   compiled against AndroidPdfViewer can switch the dependency without source
@@ -101,7 +121,7 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   `util.MathUtils`, `util.PageSizeCalculator`, `util.SnapEdge`, `util.Util`,
   and `PDFView.onBitmapRendered(PagePart)`. Verified by 14 compat device tests,
   including a Java source-compatibility test (`LegacyJavaApiCompatTest`) and
-  Kotlin call-site coverage. Totals: 125 JVM, 194 device.
+  Kotlin call-site coverage. Totals at that batch: 125 JVM, 194 device.
 - **AndroidPdfViewer horizontal layout parity (source on `main`, not
   published):** horizontal mode now uses the same `PageLayoutCalculator`
   layout as vertical mode (fit modes, `fitEachPage`, `autoSpacing`, `spacing`
@@ -117,7 +137,7 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   `positionOffset`, `getPageSize` and can-scroll queries in both modes.
   Verified by 125 JVM tests and 192 device tests, including 15
   `BilanPdfPageViewTest`, 5 `AnnotationOverlayViewTest`, 2
-  `PageLinkHitTesterTest` and 12 `PDFViewCompatTest` device tests.
+  `PageLinkHitTesterTest` and 12 `PDFViewCompatTest` device tests at that batch.
 - **Annotation squiggly and HTML/PDF-A/Optimize expansion (source on `main`,
   not published):** PDF annotations now add `SQUIGGLY` standard text markup and
   a device round-trip test; `INK` remains unsupported without stroke geometry

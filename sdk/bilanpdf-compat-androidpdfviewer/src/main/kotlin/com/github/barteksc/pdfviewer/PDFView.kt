@@ -1,5 +1,8 @@
 package com.github.barteksc.pdfviewer
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.PointF
 import android.graphics.RectF
@@ -7,6 +10,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
+import android.view.animation.DecelerateInterpolator
 import android.widget.RelativeLayout
 import androidx.recyclerview.widget.RecyclerView
 import com.bilandesgin.bilanpdf.BilanPDF
@@ -51,7 +55,7 @@ import kotlin.math.roundToInt
  * Remove the original AndroidPdfViewer dependency before adding this module:
  * both define the `com.github.barteksc.pdfviewer` package.
  */
-class PDFView @JvmOverloads constructor(
+open class PDFView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
@@ -61,6 +65,7 @@ class PDFView @JvmOverloads constructor(
     internal var inner = BilanPdfPageView(context)
     private var loader = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var zoomAnimator: ValueAnimator? = null
 
     /** Document opened by this view. Closed by [recycle] and before reloading. */
     @Volatile
@@ -466,15 +471,45 @@ class PDFView @JvmOverloads constructor(
     }
 
     fun resetZoomWithAnimation() {
-        resetZoom()
+        zoomWithAnimation(minZoom)
     }
 
     fun zoomWithAnimation(scale: Float) {
-        inner.setZoomAround(scale, width / 2f, height / 2f)
+        zoomWithAnimation(width / 2f, height / 2f, scale)
     }
 
     fun zoomWithAnimation(centerX: Float, centerY: Float, scale: Float) {
-        inner.setZoomAround(scale, centerX, centerY)
+        val target = scale.takeIf { it.isFinite() }?.coerceIn(minZoom, maxZoom) ?: return
+        val from = getZoom()
+        if (!isAttachedToWindow || width <= 0 || height <= 0) {
+            zoomCenteredTo(target, PointF(centerX, centerY))
+            loadPages()
+            inner.performPageSnap()
+            scrollHandle?.hideDelayed()
+            return
+        }
+        zoomAnimator?.cancel()
+        zoomAnimator = ValueAnimator.ofFloat(from, target).apply {
+            duration = ZOOM_ANIMATION_DURATION
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                val value = animator.animatedValue as Float
+                zoomCenteredTo(value, PointF(centerX, centerY))
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    loadPages()
+                    inner.performPageSnap()
+                    scrollHandle?.hideDelayed()
+                }
+
+                override fun onAnimationCancel(animation: Animator) {
+                    loadPages()
+                    scrollHandle?.hideDelayed()
+                }
+            })
+            start()
+        }
     }
 
     fun fitToWidth(page: Int) {
@@ -621,6 +656,8 @@ class PDFView @JvmOverloads constructor(
      * later `load()`. Safe to call more than once.
      */
     fun recycle() {
+        zoomAnimator?.cancel()
+        zoomAnimator = null
         loadGeneration++
         errorCallback = null
         pageErrorListener = null
@@ -891,6 +928,7 @@ class PDFView @JvmOverloads constructor(
         const val DEFAULT_MID_SCALE = 1.75f
         const val DEFAULT_MAX_SCALE = 3.0f
         const val PLACEHOLDER_ASPECT = 1.414f
+        private const val ZOOM_ANIMATION_DURATION = 400L
 
         fun toPageFitMode(policy: FitPolicy): PageFitMode = when (policy) {
             FitPolicy.WIDTH -> PageFitMode.WIDTH
@@ -903,7 +941,7 @@ class PDFView @JvmOverloads constructor(
      * Legacy builder returned by `fromAsset`, `fromFile`, `fromUri`, `fromBytes`,
      * `fromStream` and `fromSource`.
      */
-    class Configurator internal constructor(
+    open class Configurator internal constructor(
         private val view: PDFView,
         internal val legacySource: DocumentSource? = null,
         internal val sourceFactory: (Context) -> BilanSource

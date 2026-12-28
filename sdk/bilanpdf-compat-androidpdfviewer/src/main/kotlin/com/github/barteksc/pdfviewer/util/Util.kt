@@ -7,7 +7,7 @@ import java.io.IOException
 import java.io.InputStream
 
 /** Legacy AndroidPdfViewer utility functions. */
-class Util private constructor() {
+open class Util {
     companion object {
         private const val DEFAULT_BUFFER_SIZE = 1024 * 4
 
