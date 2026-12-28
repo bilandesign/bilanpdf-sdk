@@ -558,15 +558,21 @@ open class PDFView @JvmOverloads constructor(
     }
 
     open fun loadPages() {
-        // Pages render lazily in the RecyclerView-backed viewer.
+        if (isRecycledFlag || pageCount <= 0) return
+        inner.adapter?.notifyDataSetChanged()
+        inner.requestLayout()
+        inner.invalidate()
     }
 
     /**
      * Legacy rendering callback kept for API compatibility. BilanPDF's
-     * RecyclerView-backed viewer renders and caches its own page bitmaps.
+     * RecyclerView-backed viewer renders and caches its own page bitmaps, so
+     * this only requests a relayout/redraw of the visible pages.
      */
     open fun onBitmapRendered(part: PagePart) {
-        // No-op: the underlying viewer owns its cache and rendering pipeline.
+        if (isRecycledFlag) return
+        inner.requestLayout()
+        inner.invalidate()
     }
 
     open fun performPageSnap() {

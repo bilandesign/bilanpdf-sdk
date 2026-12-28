@@ -110,8 +110,6 @@ class DatabaseBackup(context: Context) {
      */
     fun applyPendingRestore(): Boolean {
         val pending = pendingFile()
-        if (!pending.isFile) return false
-
         val target = appContext.getDatabasePath(BilanPdfDatabase.DEFAULT_NAME)
         target.parentFile?.mkdirs()
         val targetWal = File("${target.path}-wal")
@@ -119,17 +117,36 @@ class DatabaseBackup(context: Context) {
         val previous = File(target.parentFile, "${target.name}.pre-restore")
         val previousWal = File("${previous.path}-wal")
         val previousShm = File("${previous.path}-shm")
-        previous.delete()
-        previousWal.delete()
-        previousShm.delete()
+
+        if (!pending.isFile) {
+            if (previous.exists() && !target.exists()) {
+                // The process died after moving the old database away and before
+                // installing the restore: roll back to the previous database.
+                rollbackRestore(target, targetWal, targetShm, previous, previousWal, previousShm)
+            } else if (target.exists()) {
+                // A completed restore left a stale rollback copy; clean it up.
+                previous.delete()
+                previousWal.delete()
+                previousShm.delete()
+            }
+            return false
+        }
 
         if (target.exists()) {
-            if (!target.renameTo(previous)) return false
-            if (!moveOptional(targetWal, previousWal) ||
-                !moveOptional(targetShm, previousShm)
-            ) {
-                rollbackRestore(target, targetWal, targetShm, previous, previousWal, previousShm)
-                return false
+            if (!previous.exists()) {
+                if (!target.renameTo(previous)) return false
+                if (!moveOptional(targetWal, previousWal) ||
+                    !moveOptional(targetShm, previousShm)
+                ) {
+                    rollbackRestore(target, targetWal, targetShm, previous, previousWal, previousShm)
+                    return false
+                }
+            } else {
+                // Keep the previous rollback copy intact and try installing the
+                // pending file over the current target.
+                target.delete()
+                targetWal.delete()
+                targetShm.delete()
             }
         }
 

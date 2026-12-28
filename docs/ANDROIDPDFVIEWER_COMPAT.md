@@ -128,7 +128,8 @@ must update their build configuration before adding this module.
   `isFitEachPage()`, `getSpacingPx()`, `isAutoSpacingEnabled()`,
   `getPageSize(int)`, `documentFitsView()`, `pageFillsScreen()`,
   `canScrollHorizontally(int)`, `canScrollVertically(int)`,
-  `onBitmapRendered(PagePart)` (kept for API compatibility; the underlying
+  `loadPages()` (rebinds the adapter and refreshes visible pages) and
+  `onBitmapRendered(PagePart)` (requests relayout/redraw; the underlying
   viewer owns its render/cache pipeline).
 
 `PDFView.Configurator` (returned by the `from*` methods):
@@ -213,10 +214,9 @@ Helper types:
 
 ### Fixes and differences compared with AndroidPdfViewer
 
-- The SDK package prefix is `com.bilandesign.bilanpdf` (renamed from the
-  misspelled `com.bilandesgin.bilanpdf` used by the published `0.2.0`) and the
-  correct brand name is **BilanDesign**. The legacy AndroidPdfViewer API itself
-  remains in `com.github.barteksc.pdfviewer`.
+- The SDK package prefix is `com.bilandesign.bilanpdf` and the correct brand
+  name is **BilanDesign**. The legacy AndroidPdfViewer API itself remains in
+  `com.github.barteksc.pdfviewer`.
 - `recycle()` is idempotent and recycles on detach; calling `load()` again
   recycles the previous document first instead of leaking it.
 - `minZoom`/`maxZoom` are enforced for `zoomTo`, `zoomCenteredTo`,

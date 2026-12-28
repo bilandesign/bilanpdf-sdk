@@ -8,14 +8,12 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Changed
 
-- **BREAKING (pre-0.3.0, source on `main`, not published):** renamed the
-  Java/Kotlin package prefix from the misspelled `com.bilandesgin` to
-  `com.bilandesign`, including source directories, Android namespaces and
-  applicationId, JNI symbols and documentation. Update imports from
-  `com.bilandesgin.bilanpdf.*` to `com.bilandesign.bilanpdf.*`; the published
-  `0.2.0` artifact keeps the old package. The correct brand name is
-  **BilanDesign** (previously misspelled BilanDesgin in NOTICE, READMEs, the
-  POM developer name and the Flutter podspec author).
+- **Package and brand identity for 0.3.0 (source on `main`, not published):**
+  the SDK now uses the official package prefix `com.bilandesign.bilanpdf`
+  (source directories, Android namespaces/applicationId, JNI symbols, Room
+  schemas and docs) and the brand name **BilanDesign**. `0.2.0` remains the
+  earlier published spelling; since there are no active 0.2.0 users, `0.3.0`
+  starts the official identity.
 
 ### Security
 
@@ -112,7 +110,7 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   restore fails instead of deleting the live database first; the Flutter
   package `LICENSE` replaces the `TODO` placeholder with Apache-2.0.
   Verified by the extended `RedactionSecurityTest` and two new
-  `DatabaseBackupTest` cases.
+  `DatabaseBackupTest` cases. Totals: 125 JVM, 204 device.
 - **Full audit follow-up fixes (source on `main`, not published):** documented the
   full project audit (`BilanPDFProject/docs/AUDIT_2026_12_28_FULL.md`) and fixed:
   Compose `rememberBilanPdfDocument` now closes the previous document on source

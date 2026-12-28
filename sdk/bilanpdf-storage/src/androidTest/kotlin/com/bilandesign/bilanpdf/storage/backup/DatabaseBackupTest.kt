@@ -158,4 +158,50 @@ class DatabaseBackupTest {
         assertTrue(!backup.applyPendingRestore())
         assertEquals("keep-this-database", target.readText())
     }
+
+    @Test
+    fun interruptedRestoreWithMissingPendingRestoresPreviousDatabase() {
+        val target = context.getDatabasePath(BilanPdfDatabase.DEFAULT_NAME)
+        target.parentFile?.mkdirs()
+        val previous = File(target.parentFile, "${target.name}.pre-restore")
+        previous.writeBytes("previous-database".toByteArray())
+        assertTrue(!target.exists())
+
+        assertTrue(!backup.applyPendingRestore())
+        assertEquals("previous-database", target.readText())
+        assertTrue(!previous.exists())
+    }
+
+    @Test
+    fun interruptedRestoreWithPendingCompletesAndCleansPrevious() = runBlocking {
+        addOneDocument()
+        val destination = File(root, "backup.db")
+        backup.export(database, Uri.fromFile(destination))
+        assertNotNull(backup.prepareRestore(database, Uri.fromFile(destination)))
+        assertTrue(backup.commitPendingRestore())
+
+        val target = context.getDatabasePath(BilanPdfDatabase.DEFAULT_NAME)
+        target.parentFile?.mkdirs()
+        val previous = File(target.parentFile, "${target.name}.pre-restore")
+        previous.writeBytes("previous-database".toByteArray())
+        assertTrue(!target.exists())
+
+        assertTrue(backup.applyPendingRestore())
+        assertTrue(target.isFile)
+        assertTrue(!previous.exists())
+        assertTrue(!backup.hasPendingRestore())
+        val restored = android.database.sqlite.SQLiteDatabase.openDatabase(
+            target.path,
+            null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READONLY
+        )
+        try {
+            restored.rawQuery("SELECT COUNT(*) FROM documents", null).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(1, cursor.getInt(0))
+            }
+        } finally {
+            restored.close()
+        }
+    }
 }

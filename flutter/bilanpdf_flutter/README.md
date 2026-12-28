@@ -57,7 +57,7 @@ cd example\android
 - تحديد النص (`setSelectionMode` + `selections`)، القلم (`setMarkerMode`)، واسترجاع آخر تظليل (`undoLastHighlight`)، وإنشاء التظليلات بـ `addAnnotation`/`setAnnotations`/`clearAnnotations`.
 - البحث داخل المستند `search(query)`، واستخراج النص `extractText()`، والضغط `compress()`.
 - النماذج: قراءة `formFields()`، تعبئة `fillForm(values)`، إنشاء الحقول (`addTextField`/`addCheckBox`/`addChoiceField`/`addRadioGroup`)، وتسطيح `flattenForm`.
-- أدوات PDF الـ25: الاستخراج/الحذف/إعادة الترتيب/الدوران/القص/الدمج/الإدراج/العلامة المائية/أرقام الصفحات/كلمة المرور/البيانات الوصفية/الصور/OCR/الحجب `redact` (آمن `secure` أو جراحي `surgical`)/التصدير DOCX.
+- أدوات PDF الـ32: الاستخراج/الحذف/إعادة الترتيب/الدوران/القص/الدمج/الإدراج/العلامة المائية/أرقام الصفحات/كلمة المرور/البيانات الوصفية/الصور/OCR/الحجب `redact` (آمن `secure` أو جراحي `surgical`)/التصدير DOCX/HTML/المرفقات/N-up/المقارنة/PDF-A/Optimize.
 - التعليقات: `exportAnnotations()` و`importAnnotations(path)`.
 - المكتبة: `BilanPdfLibrary` (إضافة، مفضلة، وسوم، مجلدات، حذف مواقع، نسخ احتياطي/استعادة، إحصاءات).
 - بيانات القراءة: `BilanPdfReading` (الإشارات، التقدم، الملاحظات والبحث فيها، الاقتباسات).
