@@ -41,9 +41,10 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 - **Digital signatures:** AcroForm signature-field support
   (`PdfSignatureOptions.signatureFieldName`,
   `PdfSignatureVerifier.signatureFields`), DocMDP certification signatures
-  (`certificationPermission`), `docMdpPermission` and `fieldMdpAction` in
-  `PdfSignatureInfo`, plus existing RFC 3161 timestamps, DSS/VRI validation
-  material, OCSP/CRL retrieval and PAdES-LTA archive timestamps.
+  (`certificationPermission`), FieldMDP restrictions (`PdfFieldMdp`,
+  `fieldMdp`), `docMdpPermission`, `fieldMdpAction` and `fieldMdpFields` in
+  `PdfSignatureInfo`, plus RFC 3161 timestamps, DSS/VRI validation material,
+  OCSP/CRL retrieval and PAdES-LTA archive timestamps.
 - **Engine:** optional `AndroidPdfRendererEngine` backed by the OS
   `android.graphics.pdf.PdfRenderer`, with PDFBox for metadata, links, outline
   and decryption; `PdfiumEngine` remains the default.

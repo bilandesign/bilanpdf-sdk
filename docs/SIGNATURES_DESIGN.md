@@ -23,10 +23,11 @@ data class PdfSignatureOptions(
     name, reason, location, contactInfo, signingTime,
     reservedBytes, signatureAlgorithm, password,
     visibleSignature: PdfVisibleSignature?, timestampSource: TimestampSource?,
-    signatureFieldName?: String, certificationPermission?: Int
+    signatureFieldName?: String, certificationPermission?: Int, fieldMdp?: PdfFieldMdp
 )
 
 PdfVisibleSignature(image: ByteArray, pageIndex, x, y, width, height, fieldName?: String)
+PdfFieldMdp(action: "All" | "Include" | "Exclude", fields: List<String> = emptyList())
 
 PdfSigner.sign(input, output, credentials, options): PdfSignatureInfo
 PdfSignatureVerifier.verifyAll(pdf, trustedRoots): List<PdfSignatureInfo>
@@ -59,6 +60,13 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 - يُكتب `/Reference` مع `/TransformMethod /DocMDP` و`/TransformParams` و`/Perms /DocMDP` في الكتالوج.
 - يُرفض إنشاء شهادة DocMDP إذا كان المستند يحتوي توقيعًا سابقًا.
 - `PdfSignatureInfo.docMdpPermission` و`fieldMdpAction` يعرضان ما وُجد في التوقيع؛ `coversWholeDocument=false` يشير إلى بايتات مضافة بعد التوقيع.
+
+### قيود FieldMDP
+
+- `PdfSignatureOptions.fieldMdp = PdfFieldMdp(action, fields)` يضيف `/Reference` ثانيًا مع `/TransformMethod /FieldMDP` و`/TransformParams` تحتوي `/Action` (`All` أو `Include` أو `Exclude`) و`/Fields` عند الحاجة.
+- يُرفض `Include`/`Exclude` بدون أسماء حقول، وتُرفض أسماء الحقول الفارغة والأفعال غير المعروفة.
+- يمكن الجمع بين DocMDP وFieldMDP في التوقيع نفسه.
+- `PdfSignatureInfo.fieldMdpAction` و`fieldMdpFields` يعرضان القيود المقروءة من التوقيع.
 
 ## خطوات التحقق
 
@@ -96,12 +104,12 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 ## حدود معروفة
 
 - توقيع واحد لكل عملية (قيود PDFBox)، لكن يمكن إجراء عمليات متتابعة على الملف الناتج.
-- دعم حقول AcroForm Signature متاح عبر `signatureFieldName`، وDocMDP مدعوم عند التوقيع والقراءة، بينما قراءة FieldMDP متاحة ولا توجد واجهة لإنشاء قيود FieldMDP بعد، ولا توجد واجهة لتوقيع أسماء متعددة في القارئ.
+- دعم حقول AcroForm Signature متاح عبر `signatureFieldName`، وDocMDP وFieldMDP مدعومان عند التوقيع والقراءة، ولا توجد واجهة لتوقيع أسماء متعددة في القارئ.
 - التوقيع يحمي البايتات فقط؛ ما يُعرض للمستخدم هو مسؤولية العارض.
 - التوقيع غير المرئي داخل حقل موجود يضبط مستطيل الـwidget إلى صفر حسب سلوك PDFBox القياسي.
 - التصنيف الكامل لما يُسمح به بعد التوقيع وفق DocMDP (تحليل كل تحديث تزايدي) غير منفذ؛ المتاح هو مستوى DocMDP و`coversWholeDocument`.
 
 ## التحقق
 
-- 23 اختبار JVM: التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12، طابع RFC 3161، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL والتحقق من الاستجابات، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، قائمة حقول التوقيع، وإنشاء والتحقق من توقيع DocMDP وكشف التغييرات اللاحقة ورفضه بعد توقيع سابق.
+- 26 اختبار JVM: التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12، طابع RFC 3161، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL والتحقق من الاستجابات، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، قائمة حقول التوقيع، وإنشاء والتحقق من توقيع DocMDP وكشف التغييرات اللاحقة ورفضه بعد توقيع سابق، وFieldMDP (Include/All/رفض الخيارات غير الصالحة).
 - اختبارا جهاز على محاكي 16 KB: توقيع غير مرئي وتحقق/ثقة/كشف تعديل، وتوقيع مرئي مع التحقق من مستطيل الـ widget.

@@ -50,7 +50,9 @@ data class PdfSignatureInfo(
     /** DocMDP certification permission (1..3), or null when not a certification signature. */
     val docMdpPermission: Int? = null,
     /** FieldMDP transform action (e.g. `All`, `Include`, `Exclude`), or null. */
-    val fieldMdpAction: String? = null
+    val fieldMdpAction: String? = null,
+    /** Field names listed by a FieldMDP `Include`/`Exclude` transform. */
+    val fieldMdpFields: List<String> = emptyList()
 ) {
     val valid: Boolean get() = signatureValid && digestMatches
 }
@@ -236,7 +238,9 @@ object PdfSignatureVerifier {
         } else {
             chainTrusted(leaf, allCertificates, trustedRoots)
         }
-        val (docMdpPermission, fieldMdpAction) = signatureConstraints(signature)
+        val constraints = signatureConstraints(signature)
+        val docMdpPermission = constraints.docMdpPermission
+        val fieldMdpAction = constraints.fieldMdpAction
 
         return PdfSignatureInfo(
             signerName = leaf?.let { commonName(it.subjectX500Principal.name) },
@@ -253,21 +257,29 @@ object PdfSignatureVerifier {
             signatureValid = allSignaturesValid,
             digestMatches = allDigestsMatch,
             chainTrusted = chainTrusted,
-            docMdpPermission = docMdpPermission,
-            fieldMdpAction = fieldMdpAction
+            docMdpPermission = constraints.docMdpPermission,
+            fieldMdpAction = constraints.fieldMdpAction,
+            fieldMdpFields = constraints.fieldMdpFields
         )
     }
 
+    private data class SignatureConstraints(
+        val docMdpPermission: Int?,
+        val fieldMdpAction: String?,
+        val fieldMdpFields: List<String>
+    )
+
     /**
-     * Reads the DocMDP certification level and FieldMDP action from the
+     * Reads the DocMDP certification level and FieldMDP action/fields from the
      * signature `/Reference` array.
      */
-    private fun signatureConstraints(signature: PDSignature): Pair<Int?, String?> {
+    private fun signatureConstraints(signature: PDSignature): SignatureConstraints {
         val references = signature.cosObject
             .getDictionaryObject(COSName.REFERENCE) as? COSArray
-            ?: return null to null
+            ?: return SignatureConstraints(null, null, emptyList())
         var docMdp: Int? = null
         var fieldMdp: String? = null
+        var fieldMdpFields: List<String> = emptyList()
         for (index in 0 until references.size()) {
             val reference = references.getObject(index) as? COSDictionary ?: continue
             val params = reference
@@ -279,12 +291,30 @@ object PdfSignatureVerifier {
                     if (permission in 1..3) docMdp = permission
                 }
                 "FieldMDP" -> {
-                    val action = params.getString(COSName.getPDFName("Action"))
+                    val action = when (
+                        val base = params.getDictionaryObject(COSName.getPDFName("Action"))
+                    ) {
+                        is COSName -> base.name
+                        is com.tom_roush.pdfbox.cos.COSString -> base.string
+                        else -> null
+                    }
                     if (!action.isNullOrBlank()) fieldMdp = action
+                    val fields = params
+                        .getDictionaryObject(COSName.FIELDS) as? COSArray
+                    fieldMdpFields = fields?.let { array ->
+                        (0 until array.size()).mapNotNull { i ->
+                            val item = array.getObject(i)
+                            when (item) {
+                                is com.tom_roush.pdfbox.cos.COSString -> item.string
+                                is COSName -> item.name
+                                else -> null
+                            }
+                        }
+                    }.orEmpty()
                 }
             }
         }
-        return docMdp to fieldMdp
+        return SignatureConstraints(docMdp, fieldMdp, fieldMdpFields)
     }
 
     private fun isDocumentTimestamp(signature: PDSignature): Boolean {

@@ -407,6 +407,7 @@ val fields = PdfSignatureVerifier.signatureFields(pdfBytes)
 - `PdfVisibleSignature` يرسم توقيعاً مرئياً (صورة PNG/JPEG + مستطيل بنقاط PDF من أسفل يسار الصفحة).
 - `signatureFieldName` يوقّع حقل توقيع AcroForm موجوداً وفارغاً بهذا الاسم، أو ينشئ حقلًا بهذا الاسم إذا لم يوجد؛ `PdfSignatureVerifier.signatureFields(pdf)` يعيد قائمة الحقول وحالتها وصفحتها ومستطيلها.
 - `certificationPermission` (1..3) يضيف توقيع اعتماد DocMDP (`/Reference /DocMDP` و`/Perms /DocMDP`)؛ و`PdfSignatureInfo.docMdpPermission`/`fieldMdpAction` يعرضان القيود المستخرجة.
+- `fieldMdp = PdfFieldMdp("Include", listOf("Amount"))` (أو `All`/`Exclude`) يضيف قيود FieldMDP؛ `PdfSignatureInfo.fieldMdpFields` يعرض أسماء الحقول المقيدة.
 - `timestampSource = HttpTimestampSource("https://tsa.example/rfc3161")` يضيف طابعاً زمنياً RFC 3161 (PAdES-B-T).
 - `PdfLtv.addValidationInfo(signedPdf, LtvMaterial(certificates, ocspResponses, crls))` يضيف قاموس DSS وVRI كتحديث تزايدي للتحقق طويل الأمد (PAdES-B-LT) دون كسر التوقيع.
 - `HttpRevocationSource()` تجلب OCSP (من امتداد AIA) وCRL (من نقاط التوزيع) عبر HTTP، ويمكن تمرير `transport` مخصص؛ فشل الشبكة يعيد `null` ولا يكسر التوقيع.

@@ -143,6 +143,8 @@ class HttpTimestampSource @JvmOverloads constructor(
  * [certificationPermission] turns the signature into a DocMDP certification
  * signature: 1 = no changes allowed, 2 = form filling and signing allowed,
  * 3 = form filling, signing and annotations allowed.
+ *
+ * [fieldMdp] restricts which form fields later updates may change.
  */
 data class PdfSignatureOptions @JvmOverloads constructor(
     val name: String? = null,
@@ -159,13 +161,38 @@ data class PdfSignatureOptions @JvmOverloads constructor(
     /** AcroForm signature field to sign in place, or to create with this name. */
     val signatureFieldName: String? = null,
     /** DocMDP certification permission (1..3), or null for an approval signature. */
-    val certificationPermission: Int? = null
+    val certificationPermission: Int? = null,
+    /** FieldMDP restriction to write into the signature's `/Reference` array. */
+    val fieldMdp: PdfFieldMdp? = null
 ) {
     init {
         require(reservedBytes >= 1024) { "reservedBytes must be at least 1024" }
         require(
             certificationPermission == null || certificationPermission in 1..3
         ) { "certificationPermission must be 1, 2 or 3" }
+    }
+}
+
+/**
+ * FieldMDP transform: [action] is `All`, `Include` or `Exclude`. [fields]
+ * lists the affected field names and is required for `Include`/`Exclude`.
+ */
+data class PdfFieldMdp(
+    val action: String,
+    val fields: List<String> = emptyList()
+) {
+    init {
+        require(action in ACTIONS) {
+            "FieldMDP action must be one of $ACTIONS"
+        }
+        require(fields.all { it.isNotBlank() }) { "FieldMDP field names must not be blank" }
+        if (action != "All") {
+            require(fields.isNotEmpty()) { "FieldMDP $action requires field names" }
+        }
+    }
+
+    companion object {
+        private val ACTIONS = listOf("All", "Include", "Exclude")
     }
 }
 
@@ -257,35 +284,67 @@ object PdfSigner {
                 val requestedFieldName = options.signatureFieldName
                     ?: options.visibleSignature?.fieldName
                 prepareSignatureField(document, signature, requestedFieldName)
+                val references = COSArray()
                 options.certificationPermission?.let { permission ->
                     if (document.signatureDictionaries.isNotEmpty()) {
                         throw PdfSignatureException(
                             "A certification signature must be the first signature"
                         )
                     }
-                    signature.cosObject.setItem(
-                        COSName.REFERENCE,
-                        COSArray().apply {
-                            add(COSDictionary().apply {
-                                setItem(COSName.TYPE, COSName.SIG_REF)
+                    references.add(COSDictionary().apply {
+                        setItem(COSName.TYPE, COSName.SIG_REF)
+                        setItem(
+                            COSName.TRANSFORM_METHOD,
+                            COSName.getPDFName("DocMDP")
+                        )
+                        setItem(
+                            COSName.TRANSFORM_PARAMS,
+                            COSDictionary().apply {
                                 setItem(
-                                    COSName.TRANSFORM_METHOD,
-                                    COSName.getPDFName("DocMDP")
+                                    COSName.TYPE,
+                                    COSName.getPDFName("TransformParams")
                                 )
+                                setInt(COSName.getPDFName("P"), permission)
+                                setName(COSName.getPDFName("V"), "1.2")
+                            }
+                        )
+                    })
+                }
+                options.fieldMdp?.let { fieldMdp ->
+                    references.add(COSDictionary().apply {
+                        setItem(COSName.TYPE, COSName.SIG_REF)
+                        setItem(
+                            COSName.TRANSFORM_METHOD,
+                            COSName.getPDFName("FieldMDP")
+                        )
+                        setItem(
+                            COSName.TRANSFORM_PARAMS,
+                            COSDictionary().apply {
                                 setItem(
-                                    COSName.TRANSFORM_PARAMS,
-                                    COSDictionary().apply {
-                                        setItem(
-                                            COSName.TYPE,
-                                            COSName.getPDFName("TransformParams")
-                                        )
-                                        setInt(COSName.getPDFName("P"), permission)
-                                        setName(COSName.getPDFName("V"), "1.2")
-                                    }
+                                    COSName.TYPE,
+                                    COSName.getPDFName("TransformParams")
                                 )
-                            })
-                        }
-                    )
+                                setName(COSName.getPDFName("Action"), fieldMdp.action)
+                                if (fieldMdp.action != "All") {
+                                    setItem(
+                                        COSName.FIELDS,
+                                        COSArray().apply {
+                                            for (field in fieldMdp.fields) {
+                                                add(
+                                                    com.tom_roush.pdfbox.cos.COSString(
+                                                        field
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        )
+                    })
+                }
+                if (references.size() > 0) {
+                    signature.cosObject.setItem(COSName.REFERENCE, references)
                 }
 
                 val signer = SignatureInterface { content ->

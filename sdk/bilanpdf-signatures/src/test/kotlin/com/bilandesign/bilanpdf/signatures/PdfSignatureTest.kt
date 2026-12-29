@@ -577,4 +577,79 @@ class PdfSignatureTest {
     fun `rejects an invalid DocMDP permission`() {
         PdfSignatureOptions(certificationPermission = 4)
     }
+
+    private fun samplePdfWithTextField(name: String): ByteArray {
+        PDDocument().use { document ->
+            document.addPage(PDPage(PDRectangle.A4))
+            val acroForm = PDAcroForm(document)
+            document.documentCatalog.acroForm = acroForm
+            acroForm.fields.add(
+                com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField(acroForm).apply {
+                    partialName = name
+                }
+            )
+            val out = ByteArrayOutputStream()
+            document.save(out)
+            return out.toByteArray()
+        }
+    }
+
+    @Test
+    fun `writes and verifies FieldMDP restrictions`() {
+        val identity = newIdentity("Field Restrictor")
+        val input = samplePdfWithTextField("Amount")
+        val out = ByteArrayOutputStream()
+        val info = PdfSigner.sign(
+            ByteArrayInputStream(input),
+            out,
+            identity.credentials,
+            PdfSignatureOptions(
+                certificationPermission = 2,
+                fieldMdp = PdfFieldMdp("Include", listOf("Amount"))
+            )
+        )
+        assertTrue(info.valid)
+        assertEquals(2, info.docMdpPermission)
+        assertEquals("Include", info.fieldMdpAction)
+        assertEquals(listOf("Amount"), info.fieldMdpFields)
+
+        val verified = PdfSignatureVerifier.verifyLast(out.toByteArray())
+        assertTrue(verified.valid)
+        assertEquals(2, verified.docMdpPermission)
+        assertEquals("Include", verified.fieldMdpAction)
+        assertEquals(listOf("Amount"), verified.fieldMdpFields)
+    }
+
+    @Test
+    fun `writes FieldMDP All without a field list`() {
+        val identity = newIdentity("All Fields")
+        val signed = sign(
+            samplePdf(),
+            identity,
+            PdfSignatureOptions(fieldMdp = PdfFieldMdp("All"))
+        )
+        val info = PdfSignatureVerifier.verifyLast(signed)
+        assertTrue(info.valid)
+        assertEquals("All", info.fieldMdpAction)
+        assertTrue(info.fieldMdpFields.isEmpty())
+    }
+
+    @Test
+    fun `rejects invalid FieldMDP options`() {
+        try {
+            PdfFieldMdp("Include")
+            fail("expected IllegalArgumentException")
+        } catch (_: IllegalArgumentException) {
+        }
+        try {
+            PdfFieldMdp("Other", listOf("A"))
+            fail("expected IllegalArgumentException")
+        } catch (_: IllegalArgumentException) {
+        }
+        try {
+            PdfFieldMdp("Exclude", listOf(" "))
+            fail("expected IllegalArgumentException")
+        } catch (_: IllegalArgumentException) {
+        }
+    }
 }
