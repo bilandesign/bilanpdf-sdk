@@ -1,6 +1,9 @@
 package com.bilandesign.bilanpdf.signatures
 
 import com.bilandesign.bilanpdf.BilanPdfException
+import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterface
@@ -136,6 +139,10 @@ class HttpTimestampSource @JvmOverloads constructor(
  * name exists and is unsigned, it is signed in place; if it does not exist it is
  * created. When null, an existing invisible field named by
  * [PdfVisibleSignature.fieldName] is used, or PDFBox's default field is created.
+ *
+ * [certificationPermission] turns the signature into a DocMDP certification
+ * signature: 1 = no changes allowed, 2 = form filling and signing allowed,
+ * 3 = form filling, signing and annotations allowed.
  */
 data class PdfSignatureOptions @JvmOverloads constructor(
     val name: String? = null,
@@ -150,10 +157,15 @@ data class PdfSignatureOptions @JvmOverloads constructor(
     /** When set, the CMS signature gets an RFC 3161 timestamp token. */
     val timestampSource: TimestampSource? = null,
     /** AcroForm signature field to sign in place, or to create with this name. */
-    val signatureFieldName: String? = null
+    val signatureFieldName: String? = null,
+    /** DocMDP certification permission (1..3), or null for an approval signature. */
+    val certificationPermission: Int? = null
 ) {
     init {
         require(reservedBytes >= 1024) { "reservedBytes must be at least 1024" }
+        require(
+            certificationPermission == null || certificationPermission in 1..3
+        ) { "certificationPermission must be 1, 2 or 3" }
     }
 }
 
@@ -245,6 +257,36 @@ object PdfSigner {
                 val requestedFieldName = options.signatureFieldName
                     ?: options.visibleSignature?.fieldName
                 prepareSignatureField(document, signature, requestedFieldName)
+                options.certificationPermission?.let { permission ->
+                    if (document.signatureDictionaries.isNotEmpty()) {
+                        throw PdfSignatureException(
+                            "A certification signature must be the first signature"
+                        )
+                    }
+                    signature.cosObject.setItem(
+                        COSName.REFERENCE,
+                        COSArray().apply {
+                            add(COSDictionary().apply {
+                                setItem(COSName.TYPE, COSName.SIG_REF)
+                                setItem(
+                                    COSName.TRANSFORM_METHOD,
+                                    COSName.getPDFName("DocMDP")
+                                )
+                                setItem(
+                                    COSName.TRANSFORM_PARAMS,
+                                    COSDictionary().apply {
+                                        setItem(
+                                            COSName.TYPE,
+                                            COSName.getPDFName("TransformParams")
+                                        )
+                                        setInt(COSName.getPDFName("P"), permission)
+                                        setName(COSName.getPDFName("V"), "1.2")
+                                    }
+                                )
+                            })
+                        }
+                    )
+                }
 
                 val signer = SignatureInterface { content ->
                     val data = content.readBytes()
@@ -301,6 +343,16 @@ object PdfSigner {
                         signatureOptions.setVisualSignature(properties)
                     }
                     document.addSignature(signature, signer, signatureOptions)
+                    options.certificationPermission?.let {
+                        val perms = document.documentCatalog.cosObject
+                            .getDictionaryObject(COSName.PERMS) as? COSDictionary
+                            ?: COSDictionary()
+                        perms.setItem(COSName.getPDFName("DocMDP"), signature.cosObject)
+                        document.documentCatalog.cosObject.setItem(COSName.PERMS, perms)
+                        document.documentCatalog.cosObject.setNeedToBeUpdated(true)
+                        perms.setNeedToBeUpdated(true)
+                        signature.cosObject.setNeedToBeUpdated(true)
+                    }
                     // The options own the appearance COSDocument: they must stay
                     // open until the incremental update is written.
                     document.saveIncremental(signedBytes)

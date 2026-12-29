@@ -1,5 +1,7 @@
 package com.bilandesign.bilanpdf.signatures
 
+import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
@@ -44,7 +46,11 @@ data class PdfSignatureInfo(
     val digestMatches: Boolean,
     val chainTrusted: Boolean?,
     /** True for a PAdES-LTA archive timestamp (`/Type /DocTimeStamp`). */
-    val isDocumentTimestamp: Boolean = false
+    val isDocumentTimestamp: Boolean = false,
+    /** DocMDP certification permission (1..3), or null when not a certification signature. */
+    val docMdpPermission: Int? = null,
+    /** FieldMDP transform action (e.g. `All`, `Include`, `Exclude`), or null. */
+    val fieldMdpAction: String? = null
 ) {
     val valid: Boolean get() = signatureValid && digestMatches
 }
@@ -230,6 +236,7 @@ object PdfSignatureVerifier {
         } else {
             chainTrusted(leaf, allCertificates, trustedRoots)
         }
+        val (docMdpPermission, fieldMdpAction) = signatureConstraints(signature)
 
         return PdfSignatureInfo(
             signerName = leaf?.let { commonName(it.subjectX500Principal.name) },
@@ -245,8 +252,39 @@ object PdfSignatureVerifier {
             coversWholeDocument = coversWholeDocument,
             signatureValid = allSignaturesValid,
             digestMatches = allDigestsMatch,
-            chainTrusted = chainTrusted
+            chainTrusted = chainTrusted,
+            docMdpPermission = docMdpPermission,
+            fieldMdpAction = fieldMdpAction
         )
+    }
+
+    /**
+     * Reads the DocMDP certification level and FieldMDP action from the
+     * signature `/Reference` array.
+     */
+    private fun signatureConstraints(signature: PDSignature): Pair<Int?, String?> {
+        val references = signature.cosObject
+            .getDictionaryObject(COSName.REFERENCE) as? COSArray
+            ?: return null to null
+        var docMdp: Int? = null
+        var fieldMdp: String? = null
+        for (index in 0 until references.size()) {
+            val reference = references.getObject(index) as? COSDictionary ?: continue
+            val params = reference
+                .getDictionaryObject(COSName.TRANSFORM_PARAMS) as? COSDictionary
+                ?: continue
+            when (reference.getNameAsString(COSName.TRANSFORM_METHOD)) {
+                "DocMDP" -> {
+                    val permission = params.getInt(COSName.getPDFName("P"), 0)
+                    if (permission in 1..3) docMdp = permission
+                }
+                "FieldMDP" -> {
+                    val action = params.getString(COSName.getPDFName("Action"))
+                    if (!action.isNullOrBlank()) fieldMdp = action
+                }
+            }
+        }
+        return docMdp to fieldMdp
     }
 
     private fun isDocumentTimestamp(signature: PDSignature): Boolean {

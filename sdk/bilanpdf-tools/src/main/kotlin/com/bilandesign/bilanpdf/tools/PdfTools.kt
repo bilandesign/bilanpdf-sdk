@@ -90,6 +90,7 @@ class PdfTools(context: Context) {
         password: String? = null
     ): PdfAPreparationResult = operation {
         load(source, password).use { document ->
+            if (document.isEncrypted) document.setAllSecurityToBeRemoved(true)
             val info = document.documentInformation
             title?.takeIf { it.isNotBlank() }?.let { info.title = it }
 
@@ -132,6 +133,7 @@ class PdfTools(context: Context) {
         require(maxImageDimension in 1..4096) { "maxImageDimension must be in 1..4096" }
         require(jpegQuality in 1..100) { "jpegQuality must be in 1..100" }
         load(source, password).use { document ->
+            if (document.isEncrypted) document.setAllSecurityToBeRemoved(true)
             var replaced = 0
             val seen: MutableSet<COSBase> = Collections.newSetFromMap(IdentityHashMap())
             for (page in document.pages) {
@@ -278,6 +280,7 @@ class PdfTools(context: Context) {
         require(options.gutterPoints >= 0f) { "gutterPoints must not be negative" }
 
         load(source, password).use { input ->
+            if (input.isEncrypted) input.setAllSecurityToBeRemoved(true)
             val perPage = options.columns * options.rows
             val renderer = PDFRenderer(input)
             PDDocument().use { output ->
@@ -344,7 +347,7 @@ class PdfTools(context: Context) {
         }
     }
 
-    /** Compares extracted text on corresponding pages using a character-level ratio. */
+    /** Compares extracted text on corresponding pages using a common-prefix/suffix similarity. */
     suspend fun compareText(
         left: Uri,
         right: Uri,
@@ -580,6 +583,7 @@ class PdfTools(context: Context) {
         }
 
         load(source, password).use { document ->
+            if (document.isEncrypted) document.setAllSecurityToBeRemoved(true)
             val catalog = document.documentCatalog
             val nameDictionary = catalog.names
                 ?: PDDocumentNameDictionary(catalog).also { catalog.names = it }
@@ -1794,6 +1798,11 @@ class PdfTools(context: Context) {
             input.use {
                 PDDocument.load(it, password, MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY))
             }
+        } catch (e: InvalidPasswordException) {
+            throw DocumentPasswordException(
+                "The document requires a password or the password is incorrect",
+                e
+            )
         } catch (e: Exception) {
             throw BilanPdfException("Failed to load PDF from $uri", e)
         }

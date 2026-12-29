@@ -230,7 +230,7 @@ interface LibraryDao {
     @Query("SELECT * FROM documents WHERE id = :documentId")
     suspend fun documentWithLocations(documentId: Long): DocumentWithLocations?
 
-    /** Matches the title or one of the document's tag names. */
+    /** Matches the document title or one of its location display names. */
     @Transaction
     @Query(
         "SELECT * FROM documents " +

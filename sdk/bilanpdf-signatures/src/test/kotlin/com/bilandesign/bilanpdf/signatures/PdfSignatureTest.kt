@@ -512,4 +512,69 @@ class PdfSignatureTest {
             )
         }
     }
+
+    @Test
+    fun `creates and verifies a DocMDP certification signature`() {
+        val identity = newIdentity("Certifier")
+        val out = ByteArrayOutputStream()
+        val info = PdfSigner.sign(
+            ByteArrayInputStream(samplePdf()),
+            out,
+            identity.credentials,
+            PdfSignatureOptions(reason = "Certified", certificationPermission = 1)
+        )
+        assertTrue(info.valid)
+        assertEquals(1, info.docMdpPermission)
+        assertNull(info.fieldMdpAction)
+        assertTrue(info.coversWholeDocument)
+
+        val signed = out.toByteArray()
+        val all = PdfSignatureVerifier.verifyAll(signed)
+        assertEquals(1, all.size)
+        assertEquals(1, all[0].docMdpPermission)
+        PDDocument.load(signed).use { document ->
+            val perms = document.documentCatalog.cosObject
+                .getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.PERMS)
+                as com.tom_roush.pdfbox.cos.COSDictionary
+            val docMdp = perms
+                .getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.getPDFName("DocMDP"))
+                as com.tom_roush.pdfbox.cos.COSDictionary
+            assertTrue(docMdp.containsKey(com.tom_roush.pdfbox.cos.COSName.CONTENTS))
+            assertTrue(
+                docMdp.containsKey(com.tom_roush.pdfbox.cos.COSName.getPDFName("ByteRange"))
+            )
+        }
+    }
+
+    @Test
+    fun `rejects a DocMDP certification signature after an existing signature`() {
+        val identity = newIdentity("First Signer")
+        val first = sign(samplePdf(), identity, PdfSignatureOptions())
+        try {
+            sign(first, identity, PdfSignatureOptions(certificationPermission = 1))
+            fail("expected PdfSignatureException")
+        } catch (expected: PdfSignatureException) {
+            assertTrue(expected.message.orEmpty().contains("first signature"))
+        }
+    }
+
+    @Test
+    fun `reports later changes against a DocMDP signature`() {
+        val identity = newIdentity("Certifier")
+        val certified = sign(
+            samplePdf(),
+            identity,
+            PdfSignatureOptions(certificationPermission = 2)
+        )
+        val appended = certified + "\n% later change\n".toByteArray()
+        val info = PdfSignatureVerifier.verifyLast(appended)
+        assertTrue(info.valid)
+        assertFalse(info.coversWholeDocument)
+        assertEquals(2, info.docMdpPermission)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects an invalid DocMDP permission`() {
+        PdfSignatureOptions(certificationPermission = 4)
+    }
 }

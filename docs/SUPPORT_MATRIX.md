@@ -25,8 +25,8 @@ Counts are test methods, not assertions.
 | `bilanpdf-duplicates` | — | 10 | ✅ byte-verified groups |
 | `bilanpdf-search` | 31 | 2 | ✅ BM25, Latin/Arabic normalization, shared visual-to-logical heuristic corpus with documented limits |
 | `bilanpdf-annotations` | — | 6 | ✅ |
-| `bilanpdf-tools` | 8 | 44 | ✅ 32 operations; PDF attachments (list/add/extract) and embedded Amiri Arabic watermarks; N-up, text comparison, PDF/A preparation and optimization; secure + experimental surgical redaction with document-level sanitization; 4-test redaction security corpus (Arabic/English, image, Form XObject, widgets, attachments, Info/XMP, JS/actions, outlines, structure tree, rotation/CropBox, encryption, annotations) |
-| `bilanpdf-signatures` | 19 | 2 | ✅ visible/invisible, timestamp, DSS |
+| `bilanpdf-tools` | 8 | 45 | ✅ 32 operations; PDF attachments (list/add/extract) and embedded Amiri Arabic watermarks; N-up, text comparison, PDF/A preparation and optimization; secure + experimental surgical redaction with document-level sanitization; 4-test redaction security corpus (Arabic/English, image, Form XObject, widgets, attachments, Info/XMP, JS/actions, outlines, structure tree, rotation/CropBox, encryption, annotations) |
+| `bilanpdf-signatures` | 23 | 2 | ✅ visible/invisible, timestamp, DSS |
 | `bilanpdf-ocr` | 8 | 8 | ✅ Arabic/English, searchable PDF |
 | `bilanpdf-viewer` | 34 | 22 | ✅ tiles, marker, rotation in both modes, zoom bounds and document-space anchored zoom, legacy `fitEachPage`/`autoSpacing`/`spacing`/RTL layout in vertical and horizontal modes, direct layout-sized page frames (no inner `HorizontalScrollView`), global cross-axis pan, independent snap/fling with bounded page fling in both modes, mid-zoom double-tap, best-quality/render-during-scale/antialiasing flags, document offsets/move, continuous position offset, horizontal links/`onDraw` and horizontal RTL offsets |
 | `bilanpdf-compose` | — | 14 | ✅ viewer, lifecycle ViewModel/Host, remembered-document switching, tools/forms/redaction, search/library/reading/backup, OCR, signing, export |
@@ -35,7 +35,7 @@ Counts are test methods, not assertions.
 | `bilanpdf-native` (Rust) | 20 (Rust) | 19 | ✅ normalization + bidi heuristic/JNI parity; `NativePdfText` (`FPDFText_*`) char boxes normalized to the displayed page (Latin, rotated page, shared Arabic fixture, encrypted/password, malformed/out-of-range), shared `PdfiumCore.lock` (fail-closed), concurrent extraction + `PdfiumCore` open/close, lifecycle after PdfiumCore refcount reaches zero, Rust/PDFium vs PDFBox timing log; redaction lifecycle/concurrency/error codes |
 | `bilanpdf-compat-androidpdfviewer` | — | 16 | 🟡 legacy AndroidPdfViewer API replacement (Java/Kotlin Android Views only): `PDFView`/`Configurator` surface plus public `PagePart`, `Callbacks`, `util.*` classes, legacy drawable/color/styleable resources, `ValueAnimator` zoom animations and Java source-compatibility coverage; expanded sources/`pages`/listeners/scroll/link/zoom APIs on `main`, not yet in published 0.2.0; custom `DocumentSource` bridging, encrypted-password and link-fixture coverage included; document offsets/`moveTo`, `fitToWidth`, `positionOffset`, `getPageSize` and can-scroll queries work in vertical and horizontal layout; layout/RTL/snap/fling/quality/mid-zoom/onDraw options applied in the viewer; remaining differences documented in [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md) |
 
-**Totals (SDK):** 129 JVM tests, 204 device tests, 20 Rust tests, 28 Dart tests. All passing.
+**Totals (SDK):** 133 JVM tests, 205 device tests, 20 Rust tests, 28 Dart tests. All passing.
 The 16 KB check passes on `libbilanpdf_text.so` (arm64-v8a and x86_64), on the
 `bilanpdf-native` AAR that packages it, on the `pdfium-android` AAR, and on the
 Android test APK.

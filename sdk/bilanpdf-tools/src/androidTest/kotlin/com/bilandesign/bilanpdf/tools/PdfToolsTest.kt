@@ -325,6 +325,31 @@ class PdfToolsTest {
     }
 
     @Test
+    fun wrongPasswordIsReportedAsDocumentPasswordException() = runBlocking {
+        val protectedUri = output("protected-password-error.pdf")
+        tools.protectWithPassword(Uri.fromFile(source), protectedUri, "secret")
+        assertThrows(DocumentPasswordException::class.java) {
+            runBlocking {
+                tools.preparePdfA(
+                    protectedUri,
+                    output("password-error.pdf"),
+                    PdfAProfile.PDF_A_2B,
+                    null,
+                    "wrong"
+                )
+            }
+        }
+        val prepared = tools.preparePdfA(
+            protectedUri,
+            output("password-ok.pdf"),
+            PdfAProfile.PDF_A_2B,
+            null,
+            "secret"
+        )
+        assertTrue(prepared.xmpWritten)
+    }
+
+    @Test
     fun imagesToPdfCreatesOnePagePerImage() = runBlocking {
         val first = File(outputDir, "first.png").apply {
             val bitmap = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888)

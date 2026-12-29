@@ -23,7 +23,7 @@ data class PdfSignatureOptions(
     name, reason, location, contactInfo, signingTime,
     reservedBytes, signatureAlgorithm, password,
     visibleSignature: PdfVisibleSignature?, timestampSource: TimestampSource?,
-    signatureFieldName?: String
+    signatureFieldName?: String, certificationPermission?: Int
 )
 
 PdfVisibleSignature(image: ByteArray, pageIndex, x, y, width, height, fieldName?: String)
@@ -49,6 +49,16 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
   - إذا كان الحقل موقّعاً مسبقاً أو كان الاسم تابعاً لحقل نموذج من نوع آخر، تُرمى `PdfSignatureException`.
 - `PdfVisibleSignature.fieldName` يُستخدم كاسم الحقل إذا لم يُحدد `signatureFieldName`.
 - `PdfSignatureVerifier.signatureFields(pdf)` يعيد `PdfSignatureFieldInfo(name, signed, pageIndex, left, bottom, width, height)` لكل حقل توقيع في المستند.
+
+### شهادة DocMDP
+
+- `PdfSignatureOptions.certificationPermission` (1..3) تحول التوقيع إلى توقيع اعتماد (certification):
+  - 1: لا يُسمح بأي تغيير.
+  - 2: يُسمح بتعبئة النماذج والتوقيع.
+  - 3: يُسمح أيضًا بالتعليقات.
+- يُكتب `/Reference` مع `/TransformMethod /DocMDP` و`/TransformParams` و`/Perms /DocMDP` في الكتالوج.
+- يُرفض إنشاء شهادة DocMDP إذا كان المستند يحتوي توقيعًا سابقًا.
+- `PdfSignatureInfo.docMdpPermission` و`fieldMdpAction` يعرضان ما وُجد في التوقيع؛ `coversWholeDocument=false` يشير إلى بايتات مضافة بعد التوقيع.
 
 ## خطوات التحقق
 
@@ -86,11 +96,12 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 ## حدود معروفة
 
 - توقيع واحد لكل عملية (قيود PDFBox)، لكن يمكن إجراء عمليات متتابعة على الملف الناتج.
-- دعم حقول AcroForm Signature متاح عبر `signatureFieldName`، لكن شهادات DocMDP وFieldMDP غير مدعومة بعد، ولا توجد واجهة لتوقيع أسماء متعددة في القارئ.
+- دعم حقول AcroForm Signature متاح عبر `signatureFieldName`، وDocMDP مدعوم عند التوقيع والقراءة، بينما قراءة FieldMDP متاحة ولا توجد واجهة لإنشاء قيود FieldMDP بعد، ولا توجد واجهة لتوقيع أسماء متعددة في القارئ.
 - التوقيع يحمي البايتات فقط؛ ما يُعرض للمستخدم هو مسؤولية العارض.
 - التوقيع غير المرئي داخل حقل موجود يضبط مستطيل الـwidget إلى صفر حسب سلوك PDFBox القياسي.
+- التصنيف الكامل لما يُسمح به بعد التوقيع وفق DocMDP (تحليل كل تحديث تزايدي) غير منفذ؛ المتاح هو مستوى DocMDP و`coversWholeDocument`.
 
 ## التحقق
 
-- 19 اختبار JVM: التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12، طابع RFC 3161، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL والتحقق من الاستجابات، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، وقائمة حقول التوقيع.
+- 23 اختبار JVM: التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12، طابع RFC 3161، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL والتحقق من الاستجابات، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، قائمة حقول التوقيع، وإنشاء والتحقق من توقيع DocMDP وكشف التغييرات اللاحقة ورفضه بعد توقيع سابق.
 - اختبارا جهاز على محاكي 16 KB: توقيع غير مرئي وتحقق/ثقة/كشف تعديل، وتوقيع مرئي مع التحقق من مستطيل الـ widget.

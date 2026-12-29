@@ -102,6 +102,17 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Certification (DocMDP) signatures and encrypted-input tools (source on
+  `main`, not published):** `PdfSignatureOptions.certificationPermission`
+  (1..3) writes a `/Reference` DocMDP transform and catalog `/Perms /DocMDP`,
+  rejects certification after an existing signature, and
+  `PdfSignatureInfo` now exposes `docMdpPermission` and `fieldMdpAction`.
+  `PdfTools.preparePdfA`, `optimizePdf`, `nUp` and `addAttachments` now
+  remove encryption before writing when an encrypted document is opened with
+  `password`, instead of failing in `PDDocument.save`; `PdfTools.load` maps
+  `InvalidPasswordException` to `DocumentPasswordException` for all tools.
+  Added 4 DocMDP tests in `PdfSignatureTest` and a protected-document tools
+  test. Totals: 133 JVM, 205 device, 20 Rust, 28 Dart.
 - **AcroForm signature-field support (source on `main`, not published):**
   `PdfSignatureOptions.signatureFieldName` signs an existing unsigned AcroForm
   signature field in place or creates a new named signature field;
@@ -109,8 +120,7 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   `signatureFieldName` is null; already-signed fields and names belonging to
   non-signature form fields are rejected. `PdfSignatureVerifier.signatureFields(pdf)`
   returns `PdfSignatureFieldInfo` entries (name, signed state, page index,
-  widget rectangle). Added 4 JVM tests in `PdfSignatureTest` (signatures 19,
-  total 129 JVM; 204 device).
+  widget rectangle). Added 4 JVM tests in `PdfSignatureTest`.
 - **Stronger Redaction and Java listener verification (source on `main`, not
   published):** `RedactionSecurityTest` now reopens the redacted output, runs
   `PDFTextStripper` and asserts that no secret marker is recoverable, verifies
