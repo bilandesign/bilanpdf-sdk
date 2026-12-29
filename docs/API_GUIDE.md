@@ -373,7 +373,24 @@ val tools = PdfTools(context)
 - العلامة المائية تستخدم Helvetica للنص اللاتيني (Latin-1)، وللعربية تُضمّن خط Amiri الموجود مع أشكال سياقية محدودة (وليست تشكيل OpenType كاملًا).
 - الصور تُفكّ مع subsampling بحد 2048px.
 - التوقيع البصري لا يغني عن التوقيع الرقمي بالشهادات (`bilanpdf-signatures`).
-- `RedactionMode.SECURE` هو الافتراضي ويعيد رسم الصفحة؛ `SURGICAL` تجريبي ويتطلب مكتبة Rust/PDFium، ويحذف الكائنات المتقاطعة فقط. يطبّق الوضعان تطهيراً بنيوياً لمستوى المستند بعد الحجب: `/Info` وXMP (الكتالوج/الصفحات/الموارد وForm XObjects) و`/AcroForm` وwidgets وتعليقات الملفات والملفات المدمجة وJavaScript (`OpenAction`/`/AA`/شجرة الأسماء/أفعال التعليقات) وOutlines وStructTreeRoot وMarkInfo، مع إزالة `/Metadata` و`/AA` و`/AF` من الصفحات. هذا تطهير بنيوي وليس ضماناً شكلياً ضد كل بنية مخفية، والوضع الجراحي لم يخضع لمدقق خارجي؛ راجع الحدود في [PDF_TOOLS.md](PDF_TOOLS.md) قبل الاعتماد عليهما لحجب عالي الضمان.
+- `RedactionMode.SECURE` هو الافتراضي ويعيد رسم الصفحة؛ `SURGICAL` تجريبي ويتطلب مكتبة Rust/PDFium، ويحذف الكائنات المتقاطعة فقط. يطبّق الوضعان تطهيراً بنيوياً لمستوى المستند بعد الحجب: `/Info` وXMP (الكتالوج/الصفحات/الموارد وForm XObjects) و`/Thumb` و`/PieceInfo` و`/LastModified` و`/AcroForm` وwidgets وتعليقات الملفات والملفات المدمجة وJavaScript (`OpenAction`/`/AA`/شجرة الأسماء/أفعال التعليقات) وOutlines وStructTreeRoot وMarkInfo، مع إزالة `/Metadata` و`/AA` و`/AF` من الصفحات. هذا تطهير بنيوي وليس ضماناً شكلياً ضد كل بنية مخفية، والوضع الجراحي لم يخضع لمدقق خارجي؛ راجع الحدود في [PDF_TOOLS.md](PDF_TOOLS.md) قبل الاعتماد عليهما لحجب عالي الضمان.
+
+### فحص Preflight البنيوي
+
+```kotlin
+val report = tools.preflight(source, password = null)
+println(report.pageCount)
+println(report.pdfAIdentification)   // مثال: PDF/A-2B إن وجد في XMP
+report.fonts.forEach { font -> println("${font.name} embedded=${font.embedded} pages=${font.pageIndices}") }
+report.findings.forEach { finding -> println("${finding.code}: ${finding.message}") }
+```
+
+يعيد `PdfPreflightReport` يحتوي:
+- `pageCount`, `encrypted`, `hasXmpMetadata`, `pdfAIdentification`, `imageCount`.
+- `fonts`: اسم الخط ونوعه وهل هو مضمّن وصفحاته (بما في ذلك داخل Form XObjects).
+- `findings`: رموز مثل `ENCRYPTED`, `MISSING_XMP_METADATA`, `ACTIVE_CONTENT_OPEN_ACTION`, `ACTIVE_CONTENT_AA`, `JAVASCRIPT_NAME_TREE`, `ACROFORM_PRESENT`, `EMBEDDED_FILES`, `INVALID_PAGE_BOX`, `INVALID_PAGE_ROTATION`, `PAGE_ADDITIONAL_ACTIONS`, `TRANSPARENCY`, `FONT_NOT_EMBEDDED`، وكل منها له `severity` (`INFO`/`WARNING`/`ERROR`) و`message` و`pageIndex?`.
+
+هذا فحص على شجرة كائنات PDF وليس إثبات توافق PDF/A أو PDF/UA؛ استخدم veraPDF أو أداة معادلة للاعتماد الرسمي. الواجهة متاحة أيضاً في `PdfToolsJava.preflight` و`BilanPdfComposeTools.preflight`.
 
 ---
 

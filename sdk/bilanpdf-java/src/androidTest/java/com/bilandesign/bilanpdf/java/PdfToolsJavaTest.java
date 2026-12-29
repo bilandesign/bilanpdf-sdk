@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.graphics.RectF;
 import android.net.Uri;
 
 import androidx.room.Room;
@@ -20,6 +21,9 @@ import com.bilandesign.bilanpdf.storage.repository.AddDocumentResult;
 import com.bilandesign.bilanpdf.annotations.PdfAnnotation;
 import com.bilandesign.bilanpdf.signatures.PdfSignatureInfo;
 import com.bilandesign.bilanpdf.signatures.PdfSignatureOptions;
+import com.bilandesign.bilanpdf.tools.PdfCropMargins;
+import com.bilandesign.bilanpdf.tools.PdfFormField;
+import com.bilandesign.bilanpdf.tools.PdfRadioGroupWidget;
 import com.bilandesign.bilanpdf.viewer.BilanPdfPageView;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
@@ -237,6 +241,67 @@ public class PdfToolsJavaTest {
         java.util.List<PdfAnnotation> imported = annotations.importAnnotations(Uri.fromFile(destination));
         assertEquals(1, imported.size());
         assertEquals("annotation-1", imported.get(0).getId());
+    }
+
+    @Test
+    public void newToolFacadesRoundTrip() throws Exception {
+        File first = new File(directory, "insert-first.pdf");
+        File second = new File(directory, "insert-second.pdf");
+        createPdf(first, "First page");
+        createPdf(second, "Second page");
+        PdfToolsJava tools = new PdfToolsJava(context);
+
+        File inserted = new File(directory, "inserted.pdf");
+        tools.insertPages(Uri.fromFile(first), Uri.fromFile(second), 1, Uri.fromFile(inserted));
+        try (PDDocument document = PDDocument.load(inserted)) {
+            assertEquals(2, document.getNumberOfPages());
+        }
+
+        File cropped = new File(directory, "cropped.pdf");
+        tools.cropPages(
+                Uri.fromFile(first),
+                Arrays.asList(0),
+                new PdfCropMargins(0.1f, 0.1f, 0.1f, 0.1f),
+                Uri.fromFile(cropped)
+        );
+        try (PDDocument document = PDDocument.load(cropped)) {
+            assertTrue(document.getPage(0).getCropBox().getWidth() < PDRectangle.A4.getWidth());
+        }
+
+        File metadata = new File(directory, "metadata.pdf");
+        tools.setMetadata(
+                Uri.fromFile(first),
+                Uri.fromFile(metadata),
+                "Java title",
+                "Java author",
+                null,
+                null,
+                null,
+                null
+        );
+        try (PDDocument document = PDDocument.load(metadata)) {
+            assertEquals("Java title", document.getDocumentInformation().getTitle());
+            assertEquals("Java author", document.getDocumentInformation().getAuthor());
+        }
+
+        File radio = new File(directory, "radio.pdf");
+        tools.addRadioGroup(
+                Uri.fromFile(first),
+                new PdfRadioGroupWidget(
+                        0, "choice", 50f, 50f, 12f, 12f, Arrays.asList("A", "B"), null, 6f
+                ),
+                Uri.fromFile(radio)
+        );
+        java.util.List<PdfFormField> fields = tools.formFields(Uri.fromFile(radio));
+        assertEquals(1, fields.size());
+        assertEquals("choice", fields.get(0).getName());
+
+        File redacted = new File(directory, "redacted.pdf");
+        java.util.Map<Integer, java.util.List<RectF>> regions = new java.util.HashMap<>();
+        regions.put(0, Arrays.asList(new RectF(0.1f, 0.1f, 0.6f, 0.6f)));
+        tools.redact(Uri.fromFile(first), regions, Uri.fromFile(redacted));
+        assertTrue(redacted.length() > 0);
+        assertTrue(tools.extractText(Uri.fromFile(redacted)).trim().isEmpty());
     }
 
     @Test

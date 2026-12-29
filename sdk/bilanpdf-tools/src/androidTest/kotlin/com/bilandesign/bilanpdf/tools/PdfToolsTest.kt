@@ -20,12 +20,15 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
+import com.tom_roush.pdfbox.pdmodel.common.PDMetadata
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionJavaScript
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
@@ -35,6 +38,7 @@ import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -42,6 +46,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
@@ -564,6 +569,66 @@ class PdfToolsTest {
         assertEquals(48, extracted.single().slot.height)
         assertEquals("Im0", extracted.single().slot.name)
         assertTrue(File(extracted.single().destination.path!!).length() > 0)
+    }
+
+    @Test
+    fun preflightReportsFontsImagesXmpActiveContentAndEncryption() = runBlocking {
+        val input = File(outputDir, "preflight.pdf")
+        val imageBitmap = Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888)
+        imageBitmap.eraseColor(Color.RED)
+        val imageBytes = ByteArrayOutputStream().use { out ->
+            imageBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            imageBitmap.recycle()
+            out.toByteArray()
+        }
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            val image = PDImageXObject.createFromByteArray(document, imageBytes, "img")
+            PDPageContentStream(document, page).use { stream ->
+                stream.beginText()
+                stream.setFont(PDType1Font.HELVETICA, 12f)
+                stream.newLineAtOffset(50f, 700f)
+                stream.showText("Preflight")
+                stream.endText()
+                stream.drawImage(image, 50f, 500f, 32f, 24f)
+            }
+            val resources = page.resources ?: PDResources().also { page.resources = it }
+            resources.put(
+                COSName.getPDFName("GS0"),
+                PDExtendedGraphicsState().apply { setNonStrokingAlphaConstant(0.5f) }
+            )
+            val xmp = "<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?>" +
+                "<x:xmpmeta xmlns:x='adobe:ns:meta/'>" +
+                "<rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>" +
+                "<rdf:Description rdf:about='' xmlns:pdfaid='http://www.aiim.org/pdfa/ns/id/'>" +
+                "<pdfaid:part>2</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance>" +
+                "</rdf:Description></rdf:RDF></x:xmpmeta>" +
+                "<?xpacket end='w'?>"
+            document.documentCatalog.metadata =
+                PDMetadata(document, xmp.byteInputStream(Charsets.UTF_8))
+            document.documentCatalog.openAction = PDActionJavaScript("app.alert('x')")
+            document.save(input)
+        }
+
+        val report = tools.preflight(Uri.fromFile(input))
+        assertEquals(1, report.pageCount)
+        assertFalse(report.encrypted)
+        assertTrue(report.hasXmpMetadata)
+        assertEquals("PDF/A-2B", report.pdfAIdentification)
+        assertTrue(report.imageCount >= 1)
+        assertTrue(report.fonts.any { !it.embedded })
+        assertTrue(report.findings.any { it.code == "ACTIVE_CONTENT_OPEN_ACTION" })
+        assertTrue(report.findings.any { it.code == "FONT_NOT_EMBEDDED" })
+        assertTrue(report.findings.any { it.code == "TRANSPARENCY" })
+        assertFalse(report.hasErrors)
+
+        val protectedFile = output("preflight-protected.pdf")
+        tools.protectWithPassword(Uri.fromFile(input), protectedFile, "secret")
+        val protectedReport = tools.preflight(protectedFile, "secret")
+        assertTrue(protectedReport.encrypted)
+        assertTrue(protectedReport.findings.any { it.code == "ENCRYPTED" })
+        assertEquals(report.pageCount, protectedReport.pageCount)
     }
 
     @Test

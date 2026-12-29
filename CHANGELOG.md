@@ -18,6 +18,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Structural PDF preflight:** new `PdfTools.preflight(source, password?)` returns
+  `PdfPreflightReport` with page count, encryption state, XMP presence and
+  PDF/A identification, font embedding status (including nested Form XObjects),
+  image count, and findings for active content (OpenAction/AA/JavaScript),
+  AcroForm/embedded files, invalid page boxes/rotation, missing XMP, and
+  transparency/blend modes. Exposed through `PdfToolsJava.preflight` and
+  `BilanPdfComposeTools.preflight`; it is an object-graph inspection, not an
+  ISO PDF/A or PDF/UA conformance decision (use veraPDF or equivalent for that).
 - **Recursive image extraction and compatibility polish:** `PdfTools.extractImages`
   now recurses into Form XObjects (deduplicating by COS object) and reports
   nested images with their page index and resource name; a device test covers an
@@ -91,6 +99,8 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   the viewer instead of being empty.
 - Web `library.mjs`: reading progress is stored per document and
   `removeDocument` deletes its reading data and tag links.
+- Flutter Android `extractAttachment` now returns a filesystem path for
+  `file:` destinations instead of a `file://` URI string.
 
 ## [0.2.0] - 2026-12-25
 

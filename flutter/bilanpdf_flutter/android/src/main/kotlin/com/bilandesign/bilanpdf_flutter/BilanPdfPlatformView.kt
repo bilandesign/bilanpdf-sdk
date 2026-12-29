@@ -708,7 +708,11 @@ class BilanPdfPlatformView(
                 toUri(destinationPath)
             }
             runBlocking { pdfTools.extractAttachment(source, name, destination, password) }
-            if (destination.scheme == null) destination.path else destination.toString()
+            if (destination.scheme == null || destination.scheme == "file") {
+                destination.path ?: destination.toString()
+            } else {
+                destination.toString()
+            }
         }
     }
 

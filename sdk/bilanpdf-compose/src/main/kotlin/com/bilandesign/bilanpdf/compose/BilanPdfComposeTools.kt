@@ -7,6 +7,7 @@ import com.bilandesign.bilanpdf.tools.PdfAttachment
 import com.bilandesign.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesign.bilanpdf.tools.PdfDocumentComparison
 import com.bilandesign.bilanpdf.tools.PdfNupOptions
+import com.bilandesign.bilanpdf.tools.PdfPreflightReport
 import com.bilandesign.bilanpdf.tools.PdfAProfile
 import com.bilandesign.bilanpdf.tools.PdfAPreparationResult
 import com.bilandesign.bilanpdf.tools.PdfCheckBoxWidget
@@ -107,6 +108,9 @@ class BilanPdfComposeTools(context: Context) {
         leftPassword: String? = null,
         rightPassword: String? = null
     ): PdfDocumentComparison = tools.compareText(left, right, leftPassword, rightPassword)
+
+    suspend fun preflight(source: Uri, password: String? = null): PdfPreflightReport =
+        tools.preflight(source, password)
 
     suspend fun addAttachments(
         source: Uri,

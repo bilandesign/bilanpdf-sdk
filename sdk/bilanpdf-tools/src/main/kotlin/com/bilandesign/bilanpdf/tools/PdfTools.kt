@@ -120,6 +120,23 @@ class PdfTools(context: Context) {
     }
 
     /**
+     * Structural preflight of [source]: page count, encryption, XMP/PDF-A
+     * identification, fonts (embedded or not), image count and findings for
+     * active content, transparency and page geometry.
+     *
+     * This is an object-graph inspection, not an ISO PDF/A or PDF/UA
+     * conformance validator; use an external preflight tool for certification.
+     */
+    suspend fun preflight(
+        source: Uri,
+        password: String? = null
+    ): PdfPreflightReport = operation {
+        load(source, password).use { document ->
+            PdfPreflightAnalyzer.analyze(document)
+        }
+    }
+
+    /**
      * Loss-aware optimization pass using the existing image recompression logic.
      * Returns the number of recompressed image resources.
      */
