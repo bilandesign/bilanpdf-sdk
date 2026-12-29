@@ -49,6 +49,17 @@ data class PdfSignatureInfo(
     val valid: Boolean get() = signatureValid && digestMatches
 }
 
+/** One AcroForm signature field and its current signed state. */
+data class PdfSignatureFieldInfo(
+    val name: String?,
+    val signed: Boolean,
+    val pageIndex: Int?,
+    val left: Float,
+    val bottom: Float,
+    val width: Float,
+    val height: Float
+)
+
 /**
  * Verifies cryptographic signatures embedded in a PDF.
  *
@@ -86,6 +97,46 @@ object PdfSignatureVerifier {
     ): PdfSignatureInfo =
         verifyAll(pdf, trustedRoots).lastOrNull()
             ?: throw PdfSignatureException("The PDF has no signatures")
+
+    /**
+     * Lists the AcroForm signature fields in [pdf] with their signed state,
+     * page index and widget rectangle (PDF points, bottom-left origin).
+     */
+    @JvmStatic
+    fun signatureFields(pdf: ByteArray): List<PdfSignatureFieldInfo> {
+        try {
+            PDDocument.load(pdf).use { document ->
+                val pages = document.pages.toList()
+                return document.signatureFields.map { field ->
+                    val widget = field.widgets.firstOrNull()
+                    val rect = widget?.rectangle
+                    val widgetPage = widget?.page
+                    val pageIndex = if (widgetPage == null) {
+                        null
+                    } else {
+                        pages.indexOfFirst { it.cosObject == widgetPage.cosObject }
+                            .takeIf { it >= 0 }
+                    }
+                    PdfSignatureFieldInfo(
+                        name = field.partialName,
+                        signed = field.signature != null,
+                        pageIndex = pageIndex,
+                        left = rect?.lowerLeftX ?: 0f,
+                        bottom = rect?.lowerLeftY ?: 0f,
+                        width = rect?.width ?: 0f,
+                        height = rect?.height ?: 0f
+                    )
+                }
+            }
+        } catch (e: PdfSignatureException) {
+            throw e
+        } catch (t: Throwable) {
+            throw PdfSignatureException(
+                "Failed to read PDF signature fields: ${t.message ?: t.javaClass.simpleName}",
+                t
+            )
+        }
+    }
 
     private fun info(
         signature: PDSignature,

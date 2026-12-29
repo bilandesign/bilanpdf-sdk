@@ -3,6 +3,8 @@ package com.bilandesign.bilanpdf.signatures
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
@@ -13,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -81,6 +84,29 @@ class PdfSignatureTest {
         val out = ByteArrayOutputStream()
         PdfSigner.sign(ByteArrayInputStream(pdf), out, identity.credentials, options)
         return out.toByteArray()
+    }
+
+    private fun samplePdfWithSignatureField(
+        name: String,
+        rectangle: PDRectangle? = null
+    ): ByteArray {
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            val acroForm = PDAcroForm(document)
+            document.documentCatalog.acroForm = acroForm
+            val field = PDSignatureField(acroForm).apply { partialName = name }
+            acroForm.fields.add(field)
+            if (rectangle != null) {
+                val widget = field.widgets[0]
+                widget.page = page
+                widget.rectangle = rectangle
+                page.annotations.add(widget)
+            }
+            val out = ByteArrayOutputStream()
+            document.save(out)
+            return out.toByteArray()
+        }
     }
 
     @Test
@@ -377,5 +403,113 @@ class PdfSignatureTest {
     @Test(expected = PdfSignatureException::class)
     fun `rejects documents without signatures`() {
         PdfSignatureVerifier.verifyLast(samplePdf())
+    }
+
+    @Test
+    fun `lists and signs into an existing empty signature field`() {
+        val identity = newIdentity("Field Signer")
+        val input = samplePdfWithSignatureField(
+            "ApprovalSignature",
+            PDRectangle(50f, 60f, 200f, 80f)
+        )
+        val before = PdfSignatureVerifier.signatureFields(input)
+        assertEquals(1, before.size)
+        assertEquals("ApprovalSignature", before.single().name)
+        assertFalse(before.single().signed)
+        assertEquals(0, before.single().pageIndex)
+        assertEquals(50f, before.single().left, 0.01f)
+        assertEquals(60f, before.single().bottom, 0.01f)
+        assertEquals(200f, before.single().width, 0.01f)
+        assertEquals(80f, before.single().height, 0.01f)
+
+        val out = ByteArrayOutputStream()
+        val info = PdfSigner.sign(
+            ByteArrayInputStream(input),
+            out,
+            identity.credentials,
+            PdfSignatureOptions(
+                signatureFieldName = "ApprovalSignature",
+                reason = "Approved"
+            )
+        )
+        assertTrue(info.valid)
+        assertTrue(info.coversWholeDocument)
+        assertTrue(info.digestMatches)
+
+        val signed = out.toByteArray()
+        val after = PdfSignatureVerifier.signatureFields(signed)
+        assertEquals(1, after.size)
+        assertEquals("ApprovalSignature", after.single().name)
+        assertTrue(after.single().signed)
+        PDDocument.load(signed).use { document ->
+            assertEquals(1, document.signatureDictionaries.size)
+            assertEquals("ApprovalSignature", document.signatureFields.single().partialName)
+        }
+    }
+
+    @Test
+    fun `creates a named signature field when none exists`() {
+        val identity = newIdentity("Named Field Signer")
+        val out = ByteArrayOutputStream()
+        val info = PdfSigner.sign(
+            ByteArrayInputStream(samplePdf()),
+            out,
+            identity.credentials,
+            PdfSignatureOptions(signatureFieldName = "CustomSignature")
+        )
+        assertTrue(info.valid)
+        val fields = PdfSignatureVerifier.signatureFields(out.toByteArray())
+        assertEquals(1, fields.size)
+        assertEquals("CustomSignature", fields.single().name)
+        assertTrue(fields.single().signed)
+    }
+
+    @Test
+    fun `rejects signing a field that is already signed`() {
+        val identity = newIdentity("Already Signed Field")
+        val first = sign(
+            samplePdfWithSignatureField("OnceSignature"),
+            identity,
+            PdfSignatureOptions(signatureFieldName = "OnceSignature")
+        )
+        try {
+            sign(
+                first,
+                identity,
+                PdfSignatureOptions(signatureFieldName = "OnceSignature")
+            )
+            fail("expected PdfSignatureException")
+        } catch (expected: PdfSignatureException) {
+            assertTrue(expected.message.orEmpty().contains("already signed"))
+        }
+    }
+
+    @Test
+    fun `rejects a signature field name that belongs to a non-signature field`() {
+        val document = PDDocument()
+        val bytes = try {
+            document.addPage(PDPage(PDRectangle.A4))
+            val acroForm = PDAcroForm(document)
+            document.documentCatalog.acroForm = acroForm
+            val textField = com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField(acroForm).apply {
+                partialName = "TextField"
+            }
+            acroForm.fields.add(textField)
+            val out = ByteArrayOutputStream()
+            document.save(out)
+            out.toByteArray()
+        } finally {
+            document.close()
+        }
+        val identity = newIdentity("Conflict Signer")
+        try {
+            sign(bytes, identity, PdfSignatureOptions(signatureFieldName = "TextField"))
+            fail("expected PdfSignatureException")
+        } catch (expected: PdfSignatureException) {
+            assertTrue(
+                "unexpected message: ${expected.message}",
+                expected.message.orEmpty().contains("non-signature form field")
+            )
+        }
     }
 }

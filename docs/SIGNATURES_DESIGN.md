@@ -22,7 +22,8 @@ SignerCredentials.fromPkcs12(inputStream, password)
 data class PdfSignatureOptions(
     name, reason, location, contactInfo, signingTime,
     reservedBytes, signatureAlgorithm, password,
-    visibleSignature: PdfVisibleSignature?
+    visibleSignature: PdfVisibleSignature?, timestampSource: TimestampSource?,
+    signatureFieldName?: String
 )
 
 PdfVisibleSignature(image: ByteArray, pageIndex, x, y, width, height, fieldName?: String)
@@ -30,6 +31,7 @@ PdfVisibleSignature(image: ByteArray, pageIndex, x, y, width, height, fieldName?
 PdfSigner.sign(input, output, credentials, options): PdfSignatureInfo
 PdfSignatureVerifier.verifyAll(pdf, trustedRoots): List<PdfSignatureInfo>
 PdfSignatureVerifier.verifyLast(pdf, trustedRoots): PdfSignatureInfo
+PdfSignatureVerifier.signatureFields(pdf): List<PdfSignatureFieldInfo>
 
 PdfLtv.addValidationInfo(pdf, LtvMaterial(certificates, ocspResponses, crls))
 PdfLtv.addArchiveTimestamp(pdf, timestampSource, digestAlgorithm = "SHA-256", reservedBytes = 16 * 1024)
@@ -37,6 +39,16 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 ```
 
 `PdfSignatureInfo` يعرض الموقّع (CN/Subject/Issuer)، وقت التوقيع، السبب/الموقع/الاتصال، نوع التوقيع وخوارزمية البصمة، `coversWholeDocument`، `signatureValid`، `digestMatches`، و`chainTrusted`، مع `valid = signatureValid && digestMatches`.
+
+### حقول توقيع AcroForm
+
+- عند التوقيع دون اسم حقل، ينشئ PDFBox حقل توقيع داخل `AcroForm` تلقائياً (باسم افتراضي مثل `Signature1`).
+- `PdfSignatureOptions.signatureFieldName`:
+  - إذا وُجد حقل توقيع بنفس الاسم وكان فارغاً، يُوقَّع ذلك الحقل مباشرة ويُربط به التوقيع.
+  - إذا لم يوجد، يُنشأ حقل توقيع جديد بهذا الاسم.
+  - إذا كان الحقل موقّعاً مسبقاً أو كان الاسم تابعاً لحقل نموذج من نوع آخر، تُرمى `PdfSignatureException`.
+- `PdfVisibleSignature.fieldName` يُستخدم كاسم الحقل إذا لم يُحدد `signatureFieldName`.
+- `PdfSignatureVerifier.signatureFields(pdf)` يعيد `PdfSignatureFieldInfo(name, signed, pageIndex, left, bottom, width, height)` لكل حقل توقيع في المستند.
 
 ## خطوات التحقق
 
@@ -74,10 +86,11 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 ## حدود معروفة
 
 - توقيع واحد لكل عملية (قيود PDFBox)، لكن يمكن إجراء عمليات متتابعة على الملف الناتج.
-- لا توقيع مرئي داخل حقل نموذج موجود، ولا شهادة DocMDP، ولا توقيع أسماء متعددة في واجهة القارئ بعد.
+- دعم حقول AcroForm Signature متاح عبر `signatureFieldName`، لكن شهادات DocMDP وFieldMDP غير مدعومة بعد، ولا توجد واجهة لتوقيع أسماء متعددة في القارئ.
 - التوقيع يحمي البايتات فقط؛ ما يُعرض للمستخدم هو مسؤولية العارض.
+- التوقيع غير المرئي داخل حقل موجود يضبط مستطيل الـwidget إلى صفر حسب سلوك PDFBox القياسي.
 
 ## التحقق
 
-- 15 اختبار JVM: التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12، طابع RFC 3161، DSS/VRI، طابع الأرشيف LTA، وجلب OCSP/CRL والتحقق من الاستجابات.
+- 19 اختبار JVM: التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12، طابع RFC 3161، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL والتحقق من الاستجابات، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، وقائمة حقول التوقيع.
 - اختبارا جهاز على محاكي 16 KB: توقيع غير مرئي وتحقق/ثقة/كشف تعديل، وتوقيع مرئي مع التحقق من مستطيل الـ widget.

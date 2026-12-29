@@ -7,6 +7,8 @@ import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.SignatureInterf
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.visible.PDVisibleSigProperties
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.visible.PDVisibleSignDesigner
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField
 import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder
 import org.bouncycastle.cms.CMSProcessableByteArray
 import org.bouncycastle.cms.CMSSignedData
@@ -129,6 +131,11 @@ class HttpTimestampSource @JvmOverloads constructor(
  *
  * [visibleSignature] draws a stamp with the signer's name and the signature
  * image on the page; null creates an invisible signature.
+ *
+ * [signatureFieldName] names the AcroForm signature field. If a field with that
+ * name exists and is unsigned, it is signed in place; if it does not exist it is
+ * created. When null, an existing invisible field named by
+ * [PdfVisibleSignature.fieldName] is used, or PDFBox's default field is created.
  */
 data class PdfSignatureOptions @JvmOverloads constructor(
     val name: String? = null,
@@ -141,7 +148,9 @@ data class PdfSignatureOptions @JvmOverloads constructor(
     val password: String? = null,
     val visibleSignature: PdfVisibleSignature? = null,
     /** When set, the CMS signature gets an RFC 3161 timestamp token. */
-    val timestampSource: TimestampSource? = null
+    val timestampSource: TimestampSource? = null,
+    /** AcroForm signature field to sign in place, or to create with this name. */
+    val signatureFieldName: String? = null
 ) {
     init {
         require(reservedBytes >= 1024) { "reservedBytes must be at least 1024" }
@@ -233,6 +242,10 @@ object PdfSigner {
                     signDate = options.signingTime
                 }
 
+                val requestedFieldName = options.signatureFieldName
+                    ?: options.visibleSignature?.fieldName
+                prepareSignatureField(document, signature, requestedFieldName)
+
                 val signer = SignatureInterface { content ->
                     val data = content.readBytes()
                     val generator = CMSSignedDataGenerator()
@@ -311,6 +324,39 @@ object PdfSigner {
         } catch (t: Throwable) {
             throw PdfSignatureException("Failed to sign PDF: ${t.message ?: t.javaClass.simpleName}", t)
         }
+    }
+
+    /**
+     * Selects an existing unsigned AcroForm signature field by [fieldName] or
+     * creates a new signature field with that name and links [signature] to it.
+     */
+    private fun prepareSignatureField(
+        document: PDDocument,
+        signature: PDSignature,
+        fieldName: String?
+    ) {
+        if (fieldName == null) return
+        val existing = document.signatureFields.firstOrNull { it.partialName == fieldName }
+        if (existing != null) {
+            if (existing.signature != null) {
+                throw PdfSignatureException("Signature field '$fieldName' is already signed")
+            }
+            existing.value = signature
+            return
+        }
+        val acroForm = document.documentCatalog.getAcroForm(null) ?: PDAcroForm(document).also {
+            document.documentCatalog.acroForm = it
+        }
+        if (acroForm.fieldTree.toList().any { it.partialName == fieldName }) {
+            throw PdfSignatureException(
+                "A non-signature form field named '$fieldName' already exists"
+            )
+        }
+        val field = PDSignatureField(acroForm).apply {
+            partialName = fieldName
+            value = signature
+        }
+        acroForm.fields.add(field)
     }
 
     /**

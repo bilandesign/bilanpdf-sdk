@@ -102,6 +102,15 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **AcroForm signature-field support (source on `main`, not published):**
+  `PdfSignatureOptions.signatureFieldName` signs an existing unsigned AcroForm
+  signature field in place or creates a new named signature field;
+  `PdfVisibleSignature.fieldName` is honored as the field name when
+  `signatureFieldName` is null; already-signed fields and names belonging to
+  non-signature form fields are rejected. `PdfSignatureVerifier.signatureFields(pdf)`
+  returns `PdfSignatureFieldInfo` entries (name, signed state, page index,
+  widget rectangle). Added 4 JVM tests in `PdfSignatureTest` (signatures 19,
+  total 129 JVM; 204 device).
 - **Stronger Redaction and Java listener verification (source on `main`, not
   published):** `RedactionSecurityTest` now reopens the redacted output, runs
   `PDFTextStripper` and asserts that no secret marker is recoverable, verifies

@@ -387,7 +387,8 @@ val info = PdfSigner.sign(
     options = PdfSignatureOptions(
         reason = "Approval",
         location = "Algiers",
-        visibleSignature = PdfVisibleSignature(stampPng, pageIndex = 0, x = 50f, y = 50f, width = 200f, height = 80f)
+        visibleSignature = PdfVisibleSignature(stampPng, pageIndex = 0, x = 50f, y = 50f, width = 200f, height = 80f),
+        signatureFieldName = "ApprovalSignature"
     )
 )
 println(info.valid)          // التوقيع والبصمة صحيحان
@@ -397,12 +398,14 @@ println(info.chainTrusted)   // null إن لم تُمرَّر جذور ثقة
 val credentials = SignerCredentials.fromPkcs12(keystoreInputStream, password.toCharArray())
 
 val all = PdfSignatureVerifier.verifyAll(pdfBytes, trustedRoots = setOf(root))
+val fields = PdfSignatureVerifier.signatureFields(pdfBytes)
 ```
 
 - التوقيع غير مرئي ويُضاف كتحديث تزايدي (`adbe.pkcs7.detached`، CMS من BouncyCastle).
 - `reservedBytes` (افتراضي 16 KB) يحدد مساحة حقل `/Contents`.
 - `valid` يعني التحقق الرياضي فقط؛ الثقة في هوية الموقّع تتطلب جذور ثقة في `chainTrusted`.
 - `PdfVisibleSignature` يرسم توقيعاً مرئياً (صورة PNG/JPEG + مستطيل بنقاط PDF من أسفل يسار الصفحة).
+- `signatureFieldName` يوقّع حقل توقيع AcroForm موجوداً وفارغاً بهذا الاسم، أو ينشئ حقلًا بهذا الاسم إذا لم يوجد؛ `PdfSignatureVerifier.signatureFields(pdf)` يعيد قائمة الحقول وحالتها وصفحتها ومستطيلها.
 - `timestampSource = HttpTimestampSource("https://tsa.example/rfc3161")` يضيف طابعاً زمنياً RFC 3161 (PAdES-B-T).
 - `PdfLtv.addValidationInfo(signedPdf, LtvMaterial(certificates, ocspResponses, crls))` يضيف قاموس DSS وVRI كتحديث تزايدي للتحقق طويل الأمد (PAdES-B-LT) دون كسر التوقيع.
 - `HttpRevocationSource()` تجلب OCSP (من امتداد AIA) وCRL (من نقاط التوزيع) عبر HTTP، ويمكن تمرير `transport` مخصص؛ فشل الشبكة يعيد `null` ولا يكسر التوقيع.
