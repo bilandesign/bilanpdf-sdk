@@ -102,6 +102,13 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Stronger Redaction and Java listener verification (source on `main`, not
+  published):** `RedactionSecurityTest` now reopens the redacted output, runs
+  `PDFTextStripper` and asserts that no secret marker is recoverable, verifies
+  that the redacted page's resources reference only its replacement raster, and
+  checks `/Thumb` removal on both affected and unaffected pages;
+  `PdfToolsJavaTest` now asserts that the Java listener adapters set and clear
+  each callback.
 - **Hidden page data scrub and rollback-safe database restore (source on
   `main`, not published):** document sanitization for redaction and PDF/A
   preparation now also removes `/Thumb` page thumbnails, `/PieceInfo` and

@@ -2,6 +2,7 @@ package com.bilandesign.bilanpdf.java;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -243,10 +244,19 @@ public class PdfToolsJavaTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             BilanPdfPageView view = new BilanPdfPageView(context);
             JavaPdfViewListeners.onPageRendered(view, page -> { });
+            assertNotNull(view.getOnPageRendered());
             JavaPdfViewListeners.onError(view, error -> { });
+            assertNotNull(view.getOnError());
             JavaPdfViewListeners.onLinkTapped(view, (page, link) -> { });
+            assertNotNull(view.getOnLinkTapped());
             JavaPdfViewListeners.onTextSelected(view, (page, runs) -> { });
+            assertNotNull(view.getOnTextSelected());
             JavaPdfViewListeners.onHighlightAdded(view, (page, mark) -> { });
+            assertNotNull(view.getOnHighlightAdded());
+            JavaPdfViewListeners.onPageRendered(view, null);
+            assertNull(view.getOnPageRendered());
+            JavaPdfViewListeners.onError(view, null);
+            assertNull(view.getOnError());
             view.release();
         });
     }

@@ -353,6 +353,11 @@ class RedactionSecurityTest {
                 COSName.LAST_MODIFIED,
                 COSString("LAST-MODIFIED-SECRET")
             )
+            val page2Thumbnail = document.document.createCOSStream()
+            page2Thumbnail.createOutputStream(COSName.FLATE_DECODE).use {
+                it.write("PAGE2-THUMB-SECRET".toByteArray(Charsets.UTF_8))
+            }
+            page2.cosObject.setItem(COSName.THUMB, page2Thumbnail)
 
             // Page 2 annotations: a kept note with a JS action and a file attachment.
             val note = PDAnnotationText().apply {
@@ -409,6 +414,7 @@ class RedactionSecurityTest {
         "ANNOT-JS-SECRET",
         "OUTLINE-SECRET",
         "THUMB-SECRET",
+        "PAGE2-THUMB-SECRET",
         "PIECEINFO-SECRET",
         "LAST-MODIFIED-SECRET"
     )
@@ -427,6 +433,13 @@ class RedactionSecurityTest {
 
         PDDocument.load(file).use { document ->
             assertFalse("redacted output must be unencrypted", document.isEncrypted)
+            val extractedText = PDFTextStripper().getText(document)
+            for (marker in docLevelSecrets + extraSecrets) {
+                assertFalse(
+                    "'$marker' was recovered by text extraction",
+                    extractedText.contains(marker)
+                )
+            }
             val info = document.documentInformation
             assertTrue("document info keys remain: ${info.metadataKeys}", info.metadataKeys.isEmpty())
             assertNull(info.title)
@@ -529,6 +542,17 @@ class RedactionSecurityTest {
 
         PDDocument.load(file).use { document ->
             assertEquals(2, document.numberOfPages)
+            val page1 = document.pages[0]
+            val page1XObjects = page1.resources?.xObjectNames?.toList().orEmpty()
+            assertEquals(
+                "the redacted page should only reference its replacement raster",
+                1,
+                page1XObjects.size
+            )
+            val replacement = page1.resources?.getXObject(page1XObjects.single())
+            assertTrue(replacement is PDImageXObject)
+            assertTrue((replacement as PDImageXObject).width > 100)
+            assertTrue(replacement.height > 100)
             val page2 = document.pages[1]
             assertEquals(90, page2.rotation)
             assertEquals(460f, page2.cropBox.width, 0.5f)
