@@ -18,6 +18,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Recursive image extraction and compatibility polish:** `PdfTools.extractImages`
+  now recurses into Form XObjects (deduplicating by COS object) and reports
+  nested images with their page index and resource name; a device test covers an
+  image inside a Form XObject. The AndroidPdfViewer compatibility layer now uses
+  the original `DefaultScrollHandle` dimensions (52×38 dp / 38×52 dp), ignores
+  handle touches when the document fits the view, supports pointer events and
+  snaps on release; `PDFView` calls `setWillNotDraw(false)` and still allows
+  panning a zoomed page when `setSwipeEnabled(false)` is used.
 - **Engine parity:** `AndroidPdfRendererEngine` now returns raw PDF date
   strings for `creationDate`/`modificationDate`, matching `PdfiumEngine`, and
   a new instrumented parity test compares both engines on a rotated page with

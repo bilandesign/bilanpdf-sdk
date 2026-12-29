@@ -30,7 +30,7 @@
 | إدراج صفحات | `insertPages(source, other, atIndex, destination)` | كل صفحات PDF آخر في موضع محدد |
 | اقتصاص الصفحات | `cropPages(source, pages, PdfCropMargins, destination)` | هوامش نسبية 0..1 |
 | تعديل البيانات الوصفية | `setMetadata(source, destination, title, author, subject, keywords, creator, producer)` | القيم null تبقى كما هي |
-| استخراج الصور | `extractImages(source) { slot -> uri? }` | يعيد لكل صورة موقعها داخل المستند ويستدعي الـ callback لاختيار وجهة (أو الإسقاط بـ null) |
+| استخراج الصور | `extractImages(source) { slot -> uri? }` | يعيد لكل صورة موقعها داخل المستند (بما فيها الصور داخل Form XObjects) ويستدعي الـ callback لاختيار وجهة (أو الإسقاط بـ null) |
 | ضغط المستند | `compressPdf(source, destination, maxImageDimension, jpegQuality)` | يعيد ترميز الصور فقط إن صارت أصغر، مع تصغيرها أثناء الفك |
 | N-up | `nUp(source, destination, options, password)` | تجميع معاينة صفحية/طباعة مع rasterization، لا يحافظ على text/vector live |
 | مقارنة نصية | `compareText(left, right, passwords)` | يقارن استخراج النص صفحةً بصفحة ويعطي تشابهًا تقريبيًا؛ ليست مقارنة بصريّة أو تخطيطية |

@@ -24,6 +24,8 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
@@ -516,6 +518,52 @@ class PdfToolsTest {
                 }
             } ?: fail("cannot decode ${file.name}")
         }
+    }
+
+    @Test
+    fun extractImagesFindsImagesInsideFormXObjects() = runBlocking {
+        val png = File(outputDir, "form-image.png").apply {
+            val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.MAGENTA)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        val pdf = output("with-form-image.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            val image = PDImageXObject.createFromByteArray(
+                document,
+                png.readBytes(),
+                "form-image"
+            )
+            val form = PDFormXObject(document).apply {
+                setBBox(PDRectangle(64f, 48f))
+                resources = PDResources().apply { put(COSName.getPDFName("Im0"), image) }
+            }
+            PDPageContentStream(
+                document,
+                form,
+                form.contentStream.createOutputStream()
+            ).use { stream ->
+                stream.drawImage(image, 0f, 0f, 64f, 48f)
+            }
+            page.resources = PDResources().apply { put(COSName.getPDFName("Fm0"), form) }
+            PDPageContentStream(document, page).use { stream ->
+                stream.drawForm(form)
+            }
+            document.save(File(pdf.path!!))
+        }
+
+        val extracted = tools.extractImages(pdf) { slot ->
+            Uri.fromFile(File(outputDir, "form-out-${slot.imageIndex}.png"))
+        }
+        assertEquals(1, extracted.size)
+        assertEquals(0, extracted.single().slot.pageIndex)
+        assertEquals(64, extracted.single().slot.width)
+        assertEquals(48, extracted.single().slot.height)
+        assertEquals("Im0", extracted.single().slot.name)
+        assertTrue(File(extracted.single().destination.path!!).length() > 0)
     }
 
     @Test

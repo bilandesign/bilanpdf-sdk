@@ -137,6 +137,7 @@ open class PDFView @JvmOverloads constructor(
     private var rtlOverride: Boolean? = null
 
     init {
+        setWillNotDraw(false)
         addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 

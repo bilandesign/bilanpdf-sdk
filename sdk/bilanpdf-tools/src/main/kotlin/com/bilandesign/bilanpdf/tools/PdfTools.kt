@@ -847,57 +847,72 @@ class PdfTools(context: Context) {
         load(source).use { document ->
             val extracted = mutableListOf<PdfExtractedImage>()
             var imageIndex = 0
+            val seen: MutableSet<COSBase> =
+                Collections.newSetFromMap(IdentityHashMap<COSBase, Boolean>())
 
-            for (pageIndex in 0 until document.numberOfPages) {
-                val resources = document.pages[pageIndex].resources ?: continue
-                for (name in resources.xObjectNames) {
+            fun extractFrom(resources: PDResources?, pageIndex: Int) {
+                if (resources == null) return
+                for (name in resources.xObjectNames.toList()) {
                     val xobject = try {
                         resources.getXObject(name)
                     } catch (_: Exception) {
                         null
-                    }
-                    if (xobject !is PDImageXObject) continue
+                    } ?: continue
+                    if (!seen.add(xobject.cosObject)) continue
 
-                    val format = if (xobject.suffix == "jpg" || xobject.suffix == "jpeg") {
-                        PdfImageFormat.JPEG
-                    } else {
-                        PdfImageFormat.PNG
-                    }
-                    val slot = PdfImageSlot(
-                        pageIndex = pageIndex,
-                        imageIndex = imageIndex++,
-                        name = name.name,
-                        width = xobject.width,
-                        height = xobject.height,
-                        format = format
-                    )
-                    val target = destination(slot) ?: continue
-                    val bitmap = xobject.image
-                        ?: throw BilanPdfException("Cannot decode image ${slot.name} on page $pageIndex")
-
-                    val hasAlpha = bitmap.hasAlpha()
-                    try {
-                        val compressionFormat = if (hasAlpha) {
-                            Bitmap.CompressFormat.PNG
-                        } else {
-                            Bitmap.CompressFormat.JPEG
-                        }
-                        contentResolver.openOutputStream(target, "w")?.use { output ->
-                            if (!bitmap.compress(compressionFormat, JPEG_QUALITY, output)) {
-                                throw BilanPdfException("Cannot encode image ${slot.name} to $target")
+                    when (xobject) {
+                        is PDImageXObject -> {
+                            val format = if (xobject.suffix == "jpg" || xobject.suffix == "jpeg") {
+                                PdfImageFormat.JPEG
+                            } else {
+                                PdfImageFormat.PNG
                             }
-                        } ?: throw BilanPdfException("Cannot open output $target")
-                    } finally {
-                        bitmap.recycle()
-                    }
+                            val slot = PdfImageSlot(
+                                pageIndex = pageIndex,
+                                imageIndex = imageIndex++,
+                                name = name.name,
+                                width = xobject.width,
+                                height = xobject.height,
+                                format = format
+                            )
+                            val target = destination(slot) ?: continue
+                            val bitmap = xobject.image
+                                ?: throw BilanPdfException(
+                                    "Cannot decode image ${slot.name} on page $pageIndex"
+                                )
 
-                    extracted += PdfExtractedImage(
-                        slot = slot.copy(
-                            format = if (hasAlpha) PdfImageFormat.PNG else format
-                        ),
-                        destination = target
-                    )
+                            val hasAlpha = bitmap.hasAlpha()
+                            try {
+                                val compressionFormat = if (hasAlpha) {
+                                    Bitmap.CompressFormat.PNG
+                                } else {
+                                    Bitmap.CompressFormat.JPEG
+                                }
+                                contentResolver.openOutputStream(target, "w")?.use { output ->
+                                    if (!bitmap.compress(compressionFormat, JPEG_QUALITY, output)) {
+                                        throw BilanPdfException(
+                                            "Cannot encode image ${slot.name} to $target"
+                                        )
+                                    }
+                                } ?: throw BilanPdfException("Cannot open output $target")
+                            } finally {
+                                bitmap.recycle()
+                            }
+
+                            extracted += PdfExtractedImage(
+                                slot = slot.copy(
+                                    format = if (hasAlpha) PdfImageFormat.PNG else format
+                                ),
+                                destination = target
+                            )
+                        }
+                        is PDFormXObject -> extractFrom(xobject.resources, pageIndex)
+                    }
                 }
+            }
+
+            for (pageIndex in 0 until document.numberOfPages) {
+                extractFrom(document.pages[pageIndex].resources, pageIndex)
             }
             extracted
         }

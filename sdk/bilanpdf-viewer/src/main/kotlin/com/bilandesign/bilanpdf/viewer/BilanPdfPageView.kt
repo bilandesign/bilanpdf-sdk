@@ -1687,7 +1687,9 @@ class BilanPdfPageView @JvmOverloads constructor(
         // pinch zoom also work while the RecyclerView consumes the pan.
         tapDetector.onTouchEvent(event)
         if (swipeEnabled) scaleDetector.onTouchEvent(event)
-        if (!swipeEnabled) return true
+        // AndroidPdfViewer still allows panning a zoomed page when swipe is
+        // disabled (DragPinchManager.onScroll: isZooming() || isSwipeEnabled()).
+        if (!swipeEnabled && zoom <= minZoom) return true
         return super.dispatchTouchEvent(event)
     }
 

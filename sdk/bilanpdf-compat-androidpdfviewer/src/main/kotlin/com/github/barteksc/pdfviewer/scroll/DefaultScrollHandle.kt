@@ -50,8 +50,8 @@ open class DefaultScrollHandle @JvmOverloads constructor(
         destroyLayout()
         this.pdfView = pdfView
         val vertical = pdfView.isSwipeVertical
-        val width = dp(if (vertical) 65 else 40)
-        val height = dp(if (vertical) 40 else 65)
+        val width = dp(if (vertical) 52 else 38)
+        val height = dp(if (vertical) 38 else 52)
         val backgroundRes = if (vertical) {
             if (inverted) R.drawable.default_scroll_handle_left
             else R.drawable.default_scroll_handle_right
@@ -123,18 +123,21 @@ open class DefaultScrollHandle @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val view = pdfView ?: return super.onTouchEvent(event)
-        if (view.pageCount <= 0) return super.onTouchEvent(event)
+        if (view.pageCount <= 0 || view.documentFitsView()) return super.onTouchEvent(event)
         val vertical = view.isSwipeVertical
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+            MotionEvent.ACTION_DOWN,
+            MotionEvent.ACTION_POINTER_DOWN,
+            MotionEvent.ACTION_MOVE -> {
                 view.stopFling()
                 handler.removeCallbacks(hideRunnable)
+                val pointerIndex = event.actionIndex.coerceIn(0, event.pointerCount - 1)
                 val location = IntArray(2)
                 view.getLocationOnScreen(location)
                 val coordinate = if (vertical) {
-                    event.rawY - location[1]
+                    event.rawY + (event.getY(pointerIndex) - event.getY(0)) - location[1]
                 } else {
-                    event.rawX - location[0]
+                    event.rawX + (event.getX(pointerIndex) - event.getX(0)) - location[0]
                 }
                 val size = if (vertical) view.height else view.width
                 if (size > 0) {
@@ -142,8 +145,11 @@ open class DefaultScrollHandle @JvmOverloads constructor(
                 }
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_POINTER_UP,
+            MotionEvent.ACTION_CANCEL -> {
                 hideDelayed()
+                view.performPageSnap()
                 return true
             }
         }
