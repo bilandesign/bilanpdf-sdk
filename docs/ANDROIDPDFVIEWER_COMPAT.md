@@ -6,7 +6,8 @@
 over BilanPDF for apps that import `com.github.barteksc.pdfviewer.PDFView`.
 It is a dependency-only replacement: remove the original AndroidPdfViewer
 dependency, add this module, and keep existing Java/Kotlin and XML code.
-It is not a reimplementation of AndroidPdfViewer's package-private internals.
+Lightweight compatibility types with the original package-private class names
+are included as well.
 
 > **Release note:** the latest Maven Central release is `0.2.0`; API additions
 > marked below as current source will be included in the next release.
@@ -65,7 +66,7 @@ Consumer requirements:
 
 - `compileSdk 37.1` (the AAR metadata declares `minCompileSdk 37` and
   `minCompileMinorSdk 1`)
-- `minSdk 23` (Android 6.0 or newer)
+- `minSdk 23` (Android 6.0 or newer; required by the current AndroidX/Compose dependency versions)
 - JDK 17+; Kotlin 2.2 is required when the app itself compiles Kotlin
   (the module declares `kotlin-stdlib:2.2.0`)
 
@@ -103,12 +104,13 @@ must update their build configuration before adding this module.
   `zoomWithAnimation(float, float, float)`, `isZooming()`,
   `getMinZoom()`/`setMinZoom(float)`, `getMidZoom()`/`setMidZoom(float)`,
   `getMaxZoom()`/`setMaxZoom(float)`, `toRealScale(float)`,
-  `toCurrentScale(float)`. `minZoom`/`maxZoom` bound the viewer zoom (the
-  defaults are the legacy `1.0..3.0`); `zoomTo`,
-  `zoomCenteredTo`, `zoomCenteredRelativeTo` and `zoomWithAnimation` clamp to
-  that range. The pivot overloads keep the page content under the given view
-  point when the page is laid out (both display modes); `jumpTo(page, true)`
-  scrolls smoothly instead of jumping immediately.
+  `toCurrentScale(float)`. `minZoom`/`maxZoom` default to the legacy
+  `1.0..3.0`. `zoomTo(float)` follows AndroidPdfViewer and does not clamp to
+  those bounds (it requires a positive finite value); `zoomCenteredTo`,
+  `zoomCenteredRelativeTo`, `zoomWithAnimation` and pinch zoom clamp to the
+  range. The pivot overloads keep the page content under the given view point
+  when the page is laid out (both display modes); `jumpTo(page, true)` scrolls
+  smoothly instead of jumping immediately.
 - View state: `setSwipeEnabled(boolean)` / `isSwipeEnabled()`,
   `isSwipeVertical()`, `setNightMode(boolean)`,
   `enableAnnotationRendering(boolean)` / `isAnnotationRendering()`,
@@ -182,6 +184,17 @@ Helper types:
   `Constants.Pinch`), `util.FileUtils`, `util.MathUtils`,
   `util.PageSizeCalculator` (WIDTH/HEIGHT/BOTH and `fitEachPage` math),
   `util.SnapEdge` and `util.Util`.
+- Package-private AndroidPdfViewer types are provided as lightweight
+  compatibility classes with the original names: `AnimationManager`,
+  `CacheManager`, `DecodingAsyncTask`, `DragPinchManager`, `PagesLoader`,
+  `PdfFile` and `RenderingHandler`. The viewer implementation is
+  `BilanPdfPageView`; these types exist for same-package code and reflection
+  compatibility.
+- `util.Constants.PART_SIZE` is passed to the viewer as its tile edge in pixels
+  (default 256 in the compatibility layer). The other legacy `Constants`
+  values (cache size, thumbnail ratio, preload offset, pinch limits) are kept
+  for source compatibility; the viewer uses a heap-budget LRU cache and the
+  document `minZoom`/`maxZoom`.
 - `source.DocumentSource` plus built-in `AssetSource`, `FileSource`,
   `UriSource`, `ByteArraySource`, `InputStreamSource` and additive `UrlSource`. The built-in sources
   map directly to BilanPDF when passed to `fromSource`. Custom
@@ -212,9 +225,13 @@ Helper types:
   `com.github.barteksc.pdfviewer`.
 - `recycle()` is idempotent and recycles on detach; calling `load()` again
   recycles the previous document first instead of leaking it.
-- `minZoom`/`maxZoom` are enforced for `zoomTo`, `zoomCenteredTo`,
-  `zoomWithAnimation` and pinch zoom; the original `zoomTo` did not clamp and
-  its pinch clamp computed both limits with `Math.min`.
+- `zoomTo(float)` follows the original unclamped behavior; `zoomCenteredTo`,
+  `zoomCenteredRelativeTo`, `zoomWithAnimation` and pinch zoom are clamped to
+  `minZoom`/`maxZoom`. The original pinch clamp computed both limits with
+  `Math.min`, which is not repeated here.
+- `AndroidPdfRendererEngine` honors `renderAnnotations=false` by rendering
+  through PDFBox with an annotation filter that rejects all annotations;
+  `renderAnnotations=true` uses the platform `PdfRenderer`.
 - Both vertical and horizontal modes use the same document layout
   (`PageLayoutCalculator`), with horizontal RTL order/logical offsets,
   document-space anchored zoom, independent `pageSnap`/`pageFling`, bounded
@@ -232,14 +249,13 @@ Helper types:
 
 ### Known limitations and behavioral differences
 
-- **Not every internal class is reimplemented.** Every public/public-nested
-  class and member of AndroidPdfViewer is provided (including `PageSizeCalculator`, `PagePart`
-  and `Callbacks`). AndroidPdfViewer's **package-private** implementation
-  classes and hooks (such as `AnimationManager`, `CacheManager`,
+- **Internal class names.** Every public/public-nested class and member of
+  AndroidPdfViewer is provided (including `PageSizeCalculator`, `PagePart` and
+  `Callbacks`). The package-private classes (`AnimationManager`, `CacheManager`,
   `DecodingAsyncTask`, `DragPinchManager`, `PagesLoader`, `PdfFile`,
-  `RenderingHandler`, `PDFView$State` and `PDFView$ScrollDir`) are not
-  public API and are not present; ordinary app code in another package cannot
-  reference them, but same-package code or reflection on them will not work.
+  `RenderingHandler`) are also provided as compatibility types, though the
+  viewer's rendering is done by `BilanPdfPageView`. `PDFView$State` and
+  `PDFView$ScrollDir` were private in AndroidPdfViewer and are not exposed.
 - **Approximate layout and coordinate APIs.** The viewer is a
   `RecyclerView`-backed page view, not AndroidPdfViewer's custom canvas.
   Both vertical and horizontal modes use `PageLayoutCalculator`:
@@ -251,21 +267,20 @@ Helper types:
   the page frame itself (no per-item `HorizontalScrollView`); the page is
   positioned by its layout offset and secondary offset, zoom is applied,
   cross-axis panning is global, and links/overlays/tiling map through the
-  same frame coordinates as vertical mode. `zoomTo` is clamped by
-  `minZoom`/`maxZoom` here (AndroidPdfViewer's `zoomTo` does not clamp);
-  `zoomCenteredTo` uses the official document-space pivot formula.
-  Remaining differences: the viewer does not reimplement AndroidPdfViewer's
-  package-private internal rendering classes (they are not part of the
-  library's public API).
+  same frame coordinates as vertical mode. `zoomTo` follows AndroidPdfViewer
+  and is not clamped by `minZoom`/`maxZoom`; `zoomCenteredTo` uses the official
+  document-space pivot formula and is clamped. Remaining differences: the
+  package-private compatibility types are not the rendering pipeline of the
+  viewer.
 - **Display/quality options and zoom/animation behavior.**
   `useBestQuality` doubles the pixel budget, `enableRenderDuringScale`
   applies pending zoom during the pinch gesture, `enableAntialiasing` is
   forwarded to the image views, and `midZoom` drives the double-tap cycle
   (below mid → mid, below max → max, otherwise min). `minZoom`/`maxZoom`
   constrain the viewer and clamp API/gesture zoom. Pivot-anchored zoom is
-  applied in both display modes. `zoomWithAnimation(...)` and
-  `resetZoomWithAnimation()` use a `ValueAnimator` (400 ms,
-  `DecelerateInterpolator`) when the view is attached, matching
+  applied in both display modes. `zoomWithAnimation(...)`,
+  `resetZoomWithAnimation()` and double-tap zoom use a `ValueAnimator`
+  (400 ms, `DecelerateInterpolator`) when the view is attached, matching
   AndroidPdfViewer's `AnimationManager`; on a detached/unlaid-out view they
   apply immediately. `jumpTo(page, true)` uses smooth scrolling.
 - **`pageSnap` and `pageFling` are independent.** Snap runs on scroll idle

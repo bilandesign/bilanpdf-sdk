@@ -2,7 +2,9 @@ package com.bilandesign.bilanpdf.engine.pdfium
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -33,6 +35,7 @@ import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
+import com.tom_roush.pdfbox.rendering.PDFRenderer
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -261,6 +264,13 @@ private class AndroidPdfRendererHandle(
 
     private var closed = false
 
+    /** Used only when the caller asks to hide annotations (`PdfRenderer` cannot toggle them). */
+    private val noAnnotationsRenderer by lazy {
+        PDFRenderer(pdfDocument).apply {
+            setAnnotationsFilter { false }
+        }
+    }
+
     override val pageCount: Int
         get() = if (closed) 0 else renderer.pageCount
 
@@ -291,35 +301,87 @@ private class AndroidPdfRendererHandle(
         val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
         try {
             bitmap.eraseColor(options.backgroundColor)
-            return withPage(pageIndex) { page ->
-                if (page.width <= 0 || page.height <= 0) {
-                    throw BilanPdfException(
-                        "Invalid geometry for page $pageIndex: ${page.width}x${page.height}"
+            val started = SystemClock.elapsedRealtime()
+            if (options.renderAnnotations) {
+                withPage(pageIndex) { page ->
+                    if (page.width <= 0 || page.height <= 0) {
+                        throw BilanPdfException(
+                            "Invalid geometry for page $pageIndex: ${page.width}x${page.height}"
+                        )
+                    }
+                    val matrix = Matrix()
+                    matrix.setScale(
+                        options.width.toFloat() / page.width.toFloat(),
+                        options.height.toFloat() / page.height.toFloat()
+                    )
+                    matrix.postTranslate(
+                        -(region?.left ?: 0).toFloat(),
+                        -(region?.top ?: 0).toFloat()
+                    )
+                    page.render(
+                        bitmap,
+                        null,
+                        matrix,
+                        PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY
                     )
                 }
-                val started = SystemClock.elapsedRealtime()
-                val matrix = Matrix()
-                matrix.setScale(
-                    options.width.toFloat() / page.width.toFloat(),
-                    options.height.toFloat() / page.height.toFloat()
-                )
-                matrix.postTranslate(
-                    -(region?.left ?: 0).toFloat(),
-                    -(region?.top ?: 0).toFloat()
-                )
-                page.render(
-                    bitmap,
-                    null,
-                    matrix,
-                    PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY
-                )
-                val elapsed = SystemClock.elapsedRealtime() - started
-                BitmapRenderResult(bitmap, elapsed)
+            } else {
+                renderWithoutAnnotations(pageIndex, options, bitmap)
             }
+            return BitmapRenderResult(bitmap, SystemClock.elapsedRealtime() - started)
         } catch (t: Throwable) {
             bitmap.recycle()
             throw t
         }
+    }
+
+    /**
+     * `PdfRenderer` always draws annotations, so `renderAnnotations=false` falls back
+     * to PDFBox's renderer with an annotation filter that rejects every annotation.
+     * CropBox, rotation and region offsets are mapped to the requested bitmap size.
+     */
+    private fun renderWithoutAnnotations(
+        pageIndex: Int,
+        options: RenderOptions,
+        bitmap: Bitmap
+    ) {
+        val page = pdfDocument.getPage(pageIndex)
+        val box = page.cropBox ?: page.mediaBox
+            ?: throw BilanPdfException("Page $pageIndex has no page box")
+        if (box.width <= 0f || box.height <= 0f) {
+            throw BilanPdfException(
+                "Invalid geometry for page $pageIndex: ${box.width}x${box.height}"
+            )
+        }
+        val rotation = ((page.rotation % 360) + 360) % 360
+        val scaleX: Float
+        val scaleY: Float
+        if (rotation == 90 || rotation == 270) {
+            scaleX = options.height.toFloat() / box.width
+            scaleY = options.width.toFloat() / box.height
+        } else {
+            scaleX = options.width.toFloat() / box.width
+            scaleY = options.height.toFloat() / box.height
+        }
+        val region = options.region
+        val canvas = Canvas(bitmap)
+        canvas.translate(
+            -(region?.left ?: 0).toFloat(),
+            -(region?.top ?: 0).toFloat()
+        )
+        val paint = Paint().apply {
+            color = options.backgroundColor
+            style = Paint.Style.FILL
+            isFilterBitmap = true
+            isAntiAlias = true
+        }
+        noAnnotationsRenderer.renderPageToGraphics(
+            pageIndex,
+            paint,
+            canvas,
+            scaleX,
+            scaleY
+        )
     }
 
     override fun metadata(): PdfMetadata {

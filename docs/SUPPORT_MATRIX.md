@@ -73,10 +73,11 @@ in [TESTING.md](../TESTING.md).
   is best-effort and not a formal guarantee against every hidden construct.
   Surgical redaction is experimental and approximate at object boundaries.
 - Real-device ARM64, memory and performance testing is pending.
-- `AndroidPdfRendererEngine` delegates annotation rendering to the platform
-  `PdfRenderer` (it cannot toggle `renderAnnotations`), and `PdfPageInfo.rotation`
-  is reported by `AndroidPdfRendererEngine` only; `pdfium-android` does not
-  expose page rotation for `PdfiumEngine`.
+- `PdfPageInfo.rotation` is reported by `AndroidPdfRendererEngine` only;
+  `pdfium-android` does not expose page rotation for `PdfiumEngine`.
+  `AndroidPdfRendererEngine` honors `renderAnnotations=false` through a PDFBox
+  fallback renderer with an annotation filter, while `true` uses the platform
+  `PdfRenderer`.
 - iOS has no verified build or automated tests.
 - The `bilanpdf-compat-androidpdfviewer` module requires `compileSdk 37.1` and
   `minSdk 23`; the published `0.2.0` artifact contains the earlier subset.

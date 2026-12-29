@@ -420,13 +420,13 @@ class PDFViewCompatTest {
             view.resetZoomWithAnimation()
             assertEquals(0.75f, view.getZoom(), 0.001f)
 
-            // Zoom limits now constrain the viewer.
+            // Legacy zoomTo does not clamp to minZoom/maxZoom; zoomCenteredTo does.
             view.setMaxZoom(2f)
             view.zoomTo(3f)
-            assertEquals(2f, view.getZoom(), 0.001f)
+            assertEquals(3f, view.getZoom(), 0.001f)
             view.setMinZoom(1.25f)
             view.zoomTo(0.5f)
-            assertEquals(1.25f, view.getZoom(), 0.001f)
+            assertEquals(0.5f, view.getZoom(), 0.001f)
             view.zoomCenteredTo(3f, android.graphics.PointF(10f, 10f))
             assertEquals(2f, view.getZoom(), 0.001f)
             view.setMinZoom(0.75f)

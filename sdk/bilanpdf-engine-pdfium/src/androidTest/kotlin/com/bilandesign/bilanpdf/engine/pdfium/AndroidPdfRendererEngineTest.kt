@@ -155,6 +155,23 @@ class AndroidPdfRendererEngineTest {
             assertEquals(100, regionAndroid.height)
             regionPdfium.bitmap.recycle()
             regionAndroid.bitmap.recycle()
+
+            val noAnnotations = android.renderPage(
+                0,
+                RenderOptions(200, 200, renderAnnotations = false)
+            ) as BitmapRenderResult
+            assertEquals(200, noAnnotations.width)
+            assertEquals(200, noAnnotations.height)
+            assertTrue(hasNonWhiteContent(noAnnotations))
+            noAnnotations.bitmap.recycle()
+
+            val noAnnotationsRegion = android.renderPage(
+                0,
+                RenderOptions(200, 200, renderAnnotations = false, region = region)
+            ) as BitmapRenderResult
+            assertEquals(100, noAnnotationsRegion.width)
+            assertEquals(100, noAnnotationsRegion.height)
+            noAnnotationsRegion.bitmap.recycle()
         } finally {
             pdfium.close()
             android.close()

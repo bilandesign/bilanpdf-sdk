@@ -1095,6 +1095,51 @@ class BilanPdfPageViewTest {
         file.delete()
     }
 
+    @Test
+    fun doubleTapAnimatesOnAttachedView() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-doubletap-attached.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val intent = Intent(context, TestHostActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as TestHostActivity
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            activity.root.addView(view, FrameLayout.LayoutParams(1080, 1920))
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("double tap render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        waitFor(instrumentation) { view.pageSizeAt(0, 1f).first > 100f }
+        instrumentation.runOnMainSync {
+            relayout(view)
+            view.setZoomBounds(1f, 3f)
+            view.setMidZoom(1.5f)
+            view.setZoom(1f)
+            view.setDoubleTapEnabled(true)
+            assertTrue(view.isAttachedToWindow)
+            doubleTap(view, 540f, 960f)
+        }
+        waitFor(instrumentation) {
+            kotlin.math.abs(view.zoomLevel - 1.5f) < 0.02f
+        }
+        instrumentation.runOnMainSync {
+            assertEquals(null, error.get())
+            view.release()
+            activity.finish()
+        }
+        instrumentation.waitForIdleSync()
+        document.close()
+        file.delete()
+    }
+
     private fun tap(view: View, x: Float, y: Float) {
         val downTime = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0)

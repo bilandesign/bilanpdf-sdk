@@ -38,6 +38,7 @@ import com.github.barteksc.pdfviewer.model.PagePart
 import com.github.barteksc.pdfviewer.scroll.ScrollHandle
 import com.github.barteksc.pdfviewer.source.BilanBackedSource
 import com.github.barteksc.pdfviewer.source.DocumentSource
+import com.github.barteksc.pdfviewer.util.Constants
 import com.github.barteksc.pdfviewer.util.FitPolicy
 import com.shockwave.pdfium.PdfDocument
 import com.shockwave.pdfium.util.SizeF
@@ -453,7 +454,7 @@ open class PDFView @JvmOverloads constructor(
     }
 
     open fun zoomTo(zoom: Float) {
-        inner.setZoom(zoom)
+        inner.setZoomUnchecked(zoom)
     }
 
     open fun zoomCenteredTo(zoom: Float, pivot: PointF) {
@@ -800,6 +801,7 @@ open class PDFView @JvmOverloads constructor(
         inner.setAntialiasing(antialiasingFlag)
         spacingPxValue = dpToPx(configurator.spacingDp)
         inner.setPageSpacing(spacingPxValue)
+        inner.setTileSize(Constants.PART_SIZE.roundToInt().coerceIn(64, 2048))
         autoSpacingFlag = configurator.autoSpacingEnabled
         inner.setAutoSpacing(autoSpacingFlag)
         fitPolicyValue = configurator.fitPolicy

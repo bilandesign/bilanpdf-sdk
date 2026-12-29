@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.graphics.RectF;
+import android.os.Looper;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -133,6 +134,35 @@ public class LegacyJavaApiCompatTest {
                 DefaultScrollHandle handle = new DefaultScrollHandle(context, false);
                 handle.setPageNum(1);
                 handle.destroyLayout();
+
+                AnimationManager animationManager = new AnimationManager(view);
+                assertFalse(animationManager.isFlinging());
+                animationManager.stopAll();
+
+                CacheManager cacheManager = new CacheManager();
+                cacheManager.cachePart(new PagePart(0, null, new RectF(0f, 0f, 1f, 1f), false, 1));
+                assertEquals(1, cacheManager.getPageParts().size());
+                cacheManager.recycle();
+
+                PagesLoader pagesLoader = new PagesLoader(view);
+                assertTrue(pagesLoader.toString().contains("PagesLoader"));
+
+                RenderingHandler renderingHandler = new RenderingHandler(Looper.getMainLooper(), view);
+                renderingHandler.start();
+                renderingHandler.stop();
+
+                try {
+                    assertNotNull(Class.forName("com.github.barteksc.pdfviewer.AnimationManager"));
+                    assertNotNull(Class.forName("com.github.barteksc.pdfviewer.CacheManager"));
+                    assertNotNull(Class.forName("com.github.barteksc.pdfviewer.DecodingAsyncTask"));
+                    assertNotNull(Class.forName("com.github.barteksc.pdfviewer.DragPinchManager"));
+                    assertNotNull(Class.forName("com.github.barteksc.pdfviewer.PagesLoader"));
+                    assertNotNull(Class.forName("com.github.barteksc.pdfviewer.PdfFile"));
+                    assertNotNull(Class.forName("com.github.barteksc.pdfviewer.RenderingHandler"));
+                } catch (ClassNotFoundException e) {
+                    throw new AssertionError(e);
+                }
+
                 view.recycle();
                 viewChecks[5] = view.isRecycled();
             }

@@ -1,5 +1,8 @@
 package com.bilandesign.bilanpdf.viewer
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.graphics.Bitmap
@@ -18,6 +21,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.recyclerview.widget.GridLayoutManager
@@ -50,6 +54,8 @@ class BilanPdfPageView @JvmOverloads constructor(
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val pageAdapter = PageAdapter()
+    private var doubleTapAnimator: ValueAnimator? = null
+    private var tileSizePx = TILE_SIZE
 
     private val tapDetector = GestureDetector(
         context,
@@ -67,7 +73,11 @@ class BilanPdfPageView @JvmOverloads constructor(
                     zoom < maxZoom -> maxZoom
                     else -> minZoom
                 }
-                setZoomAround(target, e.x, e.y)
+                if (isAttachedToWindow) {
+                    animateZoomTo(target, e.x, e.y)
+                } else {
+                    setZoomAround(target, e.x, e.y)
+                }
                 return true
             }
 
@@ -609,6 +619,15 @@ class BilanPdfPageView @JvmOverloads constructor(
     }
 
     /** Effective per-page bitmap budget; best quality doubles it. */
+    /** Tile edge in pixels for large pages (default 512). */
+    fun setTileSize(sizePx: Int) {
+        require(sizePx in 64..2048) { "tile size must be in 64..2048" }
+        if (tileSizePx == sizePx) return
+        tileSizePx = sizePx
+        invalidateRenders()
+        pageAdapter.notifyDataSetChanged()
+    }
+
     private fun effectiveBitmapPixelBudget(): Long =
         if (bestQualityEnabled) bitmapPixelBudget * 2 else bitmapPixelBudget
 
@@ -1329,6 +1348,18 @@ class BilanPdfPageView @JvmOverloads constructor(
         applyZoom(target)
     }
 
+    /**
+     * Library hook that sets the zoom without clamping to [minZoom]/[maxZoom],
+     * matching the legacy AndroidPdfViewer `zoomTo(float)` semantics. The value
+     * must be positive and finite.
+     */
+    @JvmSynthetic
+    fun setZoomUnchecked(zoom: Float) {
+        require(zoom.isFinite() && zoom > 0f) { "zoom must be positive and finite" }
+        if (zoom == this.zoom) return
+        applyZoom(zoom)
+    }
+
     private fun applyZoom(target: Float) {
         zoom = target
         pendingDocumentOffsets = null
@@ -1337,6 +1368,26 @@ class BilanPdfPageView @JvmOverloads constructor(
         post {
             clampCrossOffsets()
             updateVisibleHolderPositions()
+        }
+    }
+
+    private fun animateZoomTo(target: Float, focusX: Float, focusY: Float) {
+        doubleTapAnimator?.cancel()
+        val from = zoom
+        if (from == target) return
+        doubleTapAnimator = ValueAnimator.ofFloat(from, target).apply {
+            duration = ZOOM_ANIMATION_DURATION
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                val value = animator.animatedValue as Float
+                setZoomAround(value, focusX, focusY)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (doubleTapAnimator === this@apply) doubleTapAnimator = null
+                }
+            })
+            start()
         }
     }
 
@@ -1718,6 +1769,8 @@ class BilanPdfPageView @JvmOverloads constructor(
      */
     fun release() {
         released = true
+        doubleTapAnimator?.cancel()
+        doubleTapAnimator = null
         mainHandler.removeCallbacksAndMessages(null)
         executor.shutdown()
         invalidateRenders()
@@ -2132,13 +2185,13 @@ class BilanPdfPageView @JvmOverloads constructor(
             state.width,
             visibleLeft,
             visibleRight,
-            TILE_SIZE
+            tileSizePx
         )
         val rows = PageTileGrid.visibleRows(
             state.height,
             visibleTop,
             visibleBottom,
-            TILE_SIZE
+            tileSizePx
         )
         if (columns.isEmpty() || rows.isEmpty()) {
             holder.image.clearTiles()
@@ -2151,7 +2204,9 @@ class BilanPdfPageView @JvmOverloads constructor(
                 val key = TileKey(state.generation, state.page, column, row)
                 val bitmap = tileCache.get(key)
                 if (bitmap != null) {
-                    placements.add(TilePlacement(bitmap, column * TILE_SIZE, row * TILE_SIZE))
+                    placements.add(
+                        TilePlacement(bitmap, column * tileSizePx, row * tileSizePx)
+                    )
                 } else {
                     requestTile(key, state.width, state.height)
                 }
@@ -2164,10 +2219,10 @@ class BilanPdfPageView @JvmOverloads constructor(
     private fun requestTile(key: TileKey, fullWidth: Int, fullHeight: Int) {
         if (key in failedTiles || !tilesRendering.add(key)) return
 
-        val left = key.column * TILE_SIZE
-        val top = key.row * TILE_SIZE
-        val tileWidth = PageTileGrid.tileWidth(fullWidth, key.column, TILE_SIZE)
-        val tileHeight = PageTileGrid.tileHeight(fullHeight, key.row, TILE_SIZE)
+        val left = key.column * tileSizePx
+        val top = key.row * tileSizePx
+        val tileWidth = PageTileGrid.tileWidth(fullWidth, key.column, tileSizePx)
+        val tileHeight = PageTileGrid.tileHeight(fullHeight, key.row, tileSizePx)
 
         try {
             executor.execute {
@@ -2329,6 +2384,7 @@ class BilanPdfPageView @JvmOverloads constructor(
         const val MIN_ZOOM = 0.5f
         const val MAX_ZOOM = 4f
         const val DEFAULT_MID_ZOOM = 2f
+        const val ZOOM_ANIMATION_DURATION = 400L
         const val PLACEHOLDER_ASPECT = 1.414f
         const val BYTES_PER_PIXEL = 4
         const val TILE_SIZE = 512
