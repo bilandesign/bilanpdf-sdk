@@ -10,7 +10,7 @@ current pass/fail status by platform is in
 - Android SDK Platform 37.1, Build-Tools 37+, `ANDROID_HOME` set
 - An emulator or device for instrumented tests
   (`ANDROID_SERIAL` selects one when several are connected)
-- Flutter 3.50+ for the plugin tests (optional)
+- Flutter 3.50+ with Dart 3.14.3+ for the plugin tests (optional)
 - Rust + NDK for the native core tests (optional)
 
 ## Android SDK

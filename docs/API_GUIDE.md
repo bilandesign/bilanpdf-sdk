@@ -1,9 +1,9 @@
 # دليل API — BilanPDF SDK
 
-**آخر تحديث:** 28 ديسمبر 2026
+**آخر تحديث:** 29 ديسمبر 2026
 **الحالة:** 0.2.0 منشور (15 وحدة)؛ 0.1.0 (14 وحدة) متاح أيضاً (واجهات قابلة للتغيير قبل 1.0)
 
-**ملاحظة إصدار 0.3.0 (غير منشورة):** الحزمة الرسمية تبدأ بـ`com.bilandesign.bilanpdf`، والعلامة التجارية الصحيحة هي **BilanDesign**.
+**الحزمة:** `com.bilandesign.bilanpdf` — العلامة التجارية: **BilanDesign**.
 
 مرجع عملي لكل وحدات SDK. الأمثلة مبنية على الواجهات الفعلية في الكود.
 
@@ -788,7 +788,8 @@ AddDocumentResult added = blocking(cont -> library.addDocument(uri, null, cont))
 implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
 ```
 
-تتطلب الوحدة `compileSdk 37.1` و`minSdk 23`، وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. تحتوي الحزمة المنشورة `0.2.0` على مجموعة فرعية أولية فقط؛ أما المصدر على `main` (غير منشور بعد) فيضيف `fromStream`/`fromSource` و`pages` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` والمستمعات (`OnErrorListener` و`OnPageErrorListener` و`OnDrawListener` و`OnTapListener` و`OnLongPressListener` وغيرها) وأدوات التكبير/التمرير و`recycle()` القابل لإعادة الاستخدام، مع جسر `DocumentSource` المخصصة والأصناف العامة القديمة `PagePart` و`Callbacks` و`util.*` (`ArrayUtils`، `Constants`، `FileUtils`، `MathUtils`، `PageSizeCalculator`، `SnapEdge`، `Util`) والموارد الأصلية (`default_scroll_handle_*`، `handle_bg`، `handle_stroke`، `ScrollBar` styleable). التخطيط والتكبير والـsnap/fling والروابط والتدوير تعمل في الوضعين العمودي والأفقي، و`zoomWithAnimation`/`resetZoomWithAnimation` تستخدمان `ValueAnimator` (400ms، `DecelerateInterpolator`) عند الالتصاق، و`jumpTo(page, true)` تمرير ناعم. قيود موثقة: الأصناف الداخلية (package-private) لـ AndroidPdfViewer غير معاد تنفيذها، و`zoomTo` مقيّد بالحدود في compat، و`zoomTo`/أبعاد الصفحة تعيد الحجم الأساسي عند zoom 1. AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل وقائمة النطاق الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
+تتطلب الوحدة `compileSdk 37.1` و`minSdk 23`، وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. توفر الوحدة الواجهة العامة القديمة: `fromStream`/`fromSource` و`pages` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` والمستمعات (`OnErrorListener` و`OnPageErrorListener` و`OnDrawListener` و`OnTapListener` و`OnLongPressListener` وغيرها) وأدوات التكبير/التمرير و`recycle()` القابل لإعادة الاستخدام، مع جسر `DocumentSource` المخصصة والأصناف العامة `PagePart` و`Callbacks` و`util.*` (`ArrayUtils`، `Constants`، `FileUtils`، `MathUtils`، `PageSizeCalculator`، `SnapEdge`، `Util`) والموارد الأصلية (`default_scroll_handle_*`، `handle_bg`، `handle_stroke`، `ScrollBar` styleable). التخطيط والتكبير والـsnap/fling والروابط والتدوير تعمل في الوضعين العمودي والأفقي، و`zoomWithAnimation`/`resetZoomWithAnimation` تستخدمان `ValueAnimator` (400ms، `DecelerateInterpolator`) عند الالتصاق، و`jumpTo(page, true)` تمرير ناعم. قيود موثقة: الأصناف الداخلية (package-private) لـ AndroidPdfViewer غير معاد تنفيذها، و`zoomTo` مقيّد بالحدود في compat، و`getPageSize` يعيد الحجم الأساسي عند zoom 1. AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل وقائمة النطاق الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md). أحدث إصدار منشور على Maven Central هو `0.2.0`، وقد لا يتضمن كل الإضافات اللاحقة.
+
 
 ---
 
@@ -823,7 +824,7 @@ plugins {
 - POM يحمل `url`/`scm` إلى المستودع العام `https://github.com/bilandesign/bilanpdf-sdk`، وكذلك وجهة GitHub Packages اليدوية.
 - `.\gradlew.bat verifyReleasePoms -PbilanpdfVersion=0.0.0-pomcheck -PreleaseApproved=true` (أو بإصدار الإصدار الفعلي) يولّد POMs الـ15 ويتحقق آلياً من: SCM/URL العام، ورخصة Apache، و`kotlin-stdlib:2.2.0`، وتطابق إصدارات الوحدات والاعتماديات الداخلية، وغياب SNAPSHOT؛ ويُشغّل في CI. هذا الفحص البنيوي لا ينشر ولا يعتمد إصداراً حقيقياً.
 - `tools\publish\bundle-central.ps1` يفرض `-PbilanpdfRequireNative=true` على الاختبارات والنشر، ويتحقق من POMs الحزمة، ويشغّل فحص 16 KB لـAAR الأصلية والمحرك و`pdfium-android` قبل إنشاء ZIP؛ الرفع ما زال يدوياً من Central Portal.
-- نُشر `0.2.0` (15 وحدة) على Maven Central، والإصدار `0.1.0` (14 وحدة) متاح أيضاً؛ `0.3.0` غير منشور بقرار المستخدم حتى اكتمال العمل وإعادة بناء الحزمة.
+- أحدث إصدار منشور على Maven Central هو `0.2.0` (15 وحدة)، والإصدار `0.1.0` (14 وحدة) متاح أيضاً.
 - Maven Central يحتاج توقيع GPG وDokka javadoc وإصدار غير SNAPSHOT.
 
 ---

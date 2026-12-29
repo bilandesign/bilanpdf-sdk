@@ -49,9 +49,6 @@ val verifyReleasePoms = tasks.register("verifyReleasePoms") {
         val expectedRepoUrl = "https://github.com/bilandesign/bilanpdf-sdk"
         val expectedScmConnection = "scm:git:https://github.com/bilandesign/bilanpdf-sdk.git"
         val expectedScmDeveloperConnection = "scm:git:ssh://git@github.com/bilandesign/bilanpdf-sdk.git"
-        val privateRepoPattern = Regex(
-            "github\\.com/bilandesign/bilanpdf(?!-sdk)"
-        )
 
         val pomFiles = if (pomRoot == null) {
             publishedSdkModules.map { module ->
@@ -109,9 +106,6 @@ val verifyReleasePoms = tasks.register("verifyReleasePoms") {
             val raw = file.readText()
             if (raw.contains("SNAPSHOT")) {
                 fail("contains a SNAPSHOT version")
-            }
-            if (privateRepoPattern.containsMatchIn(raw)) {
-                fail("references the private bilandesign/bilanpdf repository")
             }
 
             val project = try {

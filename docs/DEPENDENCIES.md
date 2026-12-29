@@ -158,7 +158,7 @@ pdfView.jumpTo(page, true);
 pdfView.recycle();
 ```
 
-**مهم:** هذه الطبقة توفر الواجهة العامة لـ AndroidPdfViewer في الحزمة نفسها `com.github.barteksc.pdfviewer` (بما فيها `PDFView`، `Configurator`، المستمعات، `PagePart`، `Callbacks`، `util.*` والموارد الأصلية) فوق BilanPDF. تحتوي الحزمة المنشورة `0.2.0` على المجموعة الأولية فقط؛ أما المصدر على `main` (غير منشور بعد) فيضيف `fromStream`/`fromSource` و`pages(int...)` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` و`onError(OnErrorListener)` و`onPageError` و`onDraw` والمستمعات الأخرى وأدوات التكبير/التمرير وحركات التكبير `ValueAnimator`، ويربط تطبيقات `DocumentSource` المخصصة. توجد فروق سلوكية موثقة (الأصناف الداخلية غير العامة، و`zoomTo` المقيّد، و`minSdk 23`)؛ راجع القائمة الكاملة والنطاق بدقة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md).
+**مهم:** هذه الطبقة توفر الواجهة العامة لـ AndroidPdfViewer في الحزمة نفسها `com.github.barteksc.pdfviewer` (بما فيها `PDFView`، `Configurator`، المستمعات، `PagePart`، `Callbacks`، `util.*` والموارد الأصلية) فوق BilanPDF، مع دعم `fromStream`/`fromSource` و`pages(int...)` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` والمستمعات وأدوات التكبير والتمرير وحركات التكبير `ValueAnimator` وجسر `DocumentSource` المخصصة. توجد فروق سلوكية موثقة (الأصناف الداخلية غير العامة، و`zoomTo` المقيّد، و`minSdk 23`)؛ راجع القائمة الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md). أحدث إصدار منشور على Maven Central هو `0.2.0` وقد يحتوي مجموعة فرعية من الإضافات اللاحقة.
 
 ### 3.5 الوحدات الاختيارية
 
@@ -190,9 +190,9 @@ dependencies {
 | `bilanpdf-signatures` | `io.github.bilandesign:bilanpdf-signatures:0.2.0` | توقيعات PAdES/LTA والتحقق والطوابع الزمنية وDSS/VRI | توقيع المستندات والتحقق منها | — (يعتمد داخلياً على `core` وPDFBox وBouncyCastle) |
 | `bilanpdf-ocr` | `io.github.bilandesign:bilanpdf-ocr:0.2.0` | OCR اختياري بـ Tesseract وإنشاء PDF قابل للبحث | التعرف على النصوص في الصفحات الممسوحة | `tesseract4android` |
 | `bilanpdf-export` | `io.github.bilandesign:bilanpdf-export:0.2.0` | تصدير النص/Markdown/HTML/صور الصفحات/التعليقات/DOCX | تصدير محتوى المستند | `bilanpdf-core` |
-| `bilanpdf-native` | `io.github.bilandesign:bilanpdf-native:0.2.0` | نواة Rust الاختيارية عبر JNI (تطبيع النص + طبقة نص PDFium أصلية `NativePdfText` + الحجب الجراحي) — التوسعة على `main` غير منشورة بعد في `0.2.0` | عند استخدام النواة الأصلية مباشرة (يجلبها `tools` تلقائياً) | — |
+| `bilanpdf-native` | `io.github.bilandesign:bilanpdf-native:0.2.0` | نواة Rust الاختيارية عبر JNI (تطبيع النص + طبقة نص PDFium أصلية `NativePdfText` + الحجب الجراحي) | عند استخدام النواة الأصلية مباشرة (يجلبها `tools` تلقائياً) | — |
 | `bilanpdf-java` | `io.github.bilandesign:bilanpdf-java:0.2.0` | واجهات Java حاجزة ملائمة | مشاريع Java التي تريد استدعاءات متزامنة مبسطة | `core`، `tools`، `signatures`، `export`، `annotations`، `storage`، `viewer` |
-| `bilanpdf-compat-androidpdfviewer` | `io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0` | إعادة توفير حزمة `com.github.barteksc.pdfviewer` لمجموعة فرعية من واجهة AndroidPdfViewer (التوسعة على `main` غير منشورة بعد في `0.2.0`) | فقط عند استبدال AndroidPdfViewer في تطبيق Views قائم | `core`، `viewer`، `engine-pdfium`، `pdfium-android` |
+| `bilanpdf-compat-androidpdfviewer` | `io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0` | إعادة توفير حزمة `com.github.barteksc.pdfviewer` للواجهة العامة لـ AndroidPdfViewer | فقط عند استبدال AndroidPdfViewer في تطبيق Views قائم | `core`، `viewer`، `engine-pdfium`، `pdfium-android` |
 
 ---
 

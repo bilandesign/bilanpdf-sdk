@@ -69,21 +69,6 @@ sdk/bilanpdf-ocr/src/main/assets/tessdata/
 
 حجم كل لغة تقريباً 1–4 MB، لذا تُضاف عند الحاجة لا كلها.
 
-## إضافة ترجمة واجهة
-
-ملفات Android في `app/bilanpdf-reader/src/main/res/`:
-
-```text
-values/      ← العربية (الافتراضية)
-values-en/   ← English
-values-fr/   ← Français
-values-es/   ← Español
-values-pt/   ← Português
-values-de/   ← Deutsch
-```
-
-تُنشأ بتكرار `strings.xml` وترجمته. المفاتيح الناقصة تعود تلقائياً إلى العربية، لذلك يمكن الإضافة تدريجياً دون كسر الواجهة.
-
 ## حالات خاصة
 
 - **العربية:** تطبيع الحروف، إزالة التشكيل، إعادة الترتيب المنطقي التقريبية (`ArabicText.toLogical`، وحدودها أعلاه)، وOCR عربي.

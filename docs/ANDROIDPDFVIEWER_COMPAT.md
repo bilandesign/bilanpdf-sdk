@@ -1,19 +1,15 @@
 # AndroidPdfViewer compatibility module
 
-**Last updated:** 28 December 2026
-**Version:** 0.2.0 (published) and unreleased compatibility expansion on `main`
+**Last updated:** 29 December 2026
 
-`bilanpdf-compat-androidpdfviewer` provides a compatibility layer over BilanPDF
-for apps that use the legacy AndroidPdfViewer package
-(`com.github.barteksc.pdfviewer`). It is a dependency-only replacement for apps
-whose usage stays within the supported API subset listed below. It is **not a
-complete reimplementation** of every AndroidPdfViewer class, internal behavior
-or layout detail.
+`bilanpdf-compat-androidpdfviewer` provides the public AndroidPdfViewer API
+over BilanPDF for apps that import `com.github.barteksc.pdfviewer.PDFView`.
+It is a dependency-only replacement: remove the original AndroidPdfViewer
+dependency, add this module, and keep existing Java/Kotlin and XML code.
+It is not a reimplementation of AndroidPdfViewer's package-private internals.
 
-> **Release status:** the published `0.2.0` artifact on Maven Central contains
-> only the initial, smaller subset (documented in its tag). The API expansion
-> described on this page is in the SDK source on `main` and has **not been
-> published** yet; it will be included in the next release.
+> **Release note:** the latest Maven Central release is `0.2.0`; API additions
+> marked below as current source will be included in the next release.
 
 ## What AndroidPdfViewer supports
 
@@ -54,9 +50,6 @@ dependencies {
 }
 ```
 
-The expanded API below requires the unreleased `main` source build (or the next
-published version) until a release containing it is available.
-
 See [DEPENDENCIES.md](DEPENDENCIES.md) for how this module differs from
 `bilanpdf-viewer`, `bilanpdf-compose` and `bilanpdf-java` and which dependency
 to choose for each app type.
@@ -79,7 +72,7 @@ Consumer requirements:
 Apps still on `compileSdk 36`, `minSdk 21` or an older Android Gradle Plugin
 must update their build configuration before adding this module.
 
-### Implemented legacy API (source on `main`)
+### Implemented legacy API
 
 `com.github.barteksc.pdfviewer.PDFView extends RelativeLayout`:
 
