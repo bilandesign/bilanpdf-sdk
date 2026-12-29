@@ -392,6 +392,29 @@ report.findings.forEach { finding -> println("${finding.code}: ${finding.message
 
 هذا فحص على شجرة كائنات PDF وليس إثبات توافق PDF/A أو PDF/UA؛ استخدم veraPDF أو أداة معادلة للاعتماد الرسمي. الواجهة متاحة أيضاً في `PdfToolsJava.preflight` و`BilanPdfComposeTools.preflight`.
 
+### مقارنة المستندات بصريًا (PDF Visual Diff)
+
+```kotlin
+val diff = tools.visualDiff(
+    left = Uri.fromFile(original),
+    right = Uri.fromFile(modified),
+    options = PdfVisualDiffOptions(maxDimension = 1024, colorTolerance = 16, changeThreshold = 0.0005f)
+)
+println(diff.identical)
+for (page in diff.pages) {
+    println("page ${page.pageIndex}: changed=${page.changed} ratio=${page.differenceRatio}")
+}
+```
+
+- يعيد `PdfDocumentVisualDiff(identical, leftPageCount, rightPageCount, pages)`، وكل صفحة `PdfPageVisualDiff` تحتوي:
+  - `presentInLeft`, `presentInRight`
+  - مقاس الرسم الأيسر/الأيمن بالبكسل
+  - `differenceRatio` بين 0 و1
+  - `changed`
+- الصفحات الموجودة في طرف واحد فقط تُعدّ متغيرة بنسبة 1.0.
+- اختلاف مقاس الصفحة المرسومة يُعدّ متغيرًا بنسبة 1.0.
+- تختلف النتيجة باختلاف دقة الرسم وعتبة الألوان؛ هي مقارنة بصرية تقريبية وليست مقارنة نصية (لذلك استخدم `compareText` عند الحاجة للنص الخام).
+
 ---
 
 ## 10.1 التوقيع الرقمي (Signatures)

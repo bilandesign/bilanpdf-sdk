@@ -18,6 +18,12 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Visual PDF diff:** new `PdfTools.visualDiff(left, right, options, leftPassword?, rightPassword?)`
+  renders corresponding pages with PDFBox (up to `maxDimension`, default 1024),
+  compares pixels with a configurable colour tolerance and change threshold,
+  reports per-page difference ratio and changed state, and flags missing/extra
+  pages. Exposed through `PdfToolsJava.visualDiff` and
+  `BilanPdfComposeTools.visualDiff`.
 - **Structural PDF preflight:** new `PdfTools.preflight(source, password?)` returns
   `PdfPreflightReport` with page count, encryption state, XMP presence and
   PDF/A identification, font embedding status (including nested Form XObjects),

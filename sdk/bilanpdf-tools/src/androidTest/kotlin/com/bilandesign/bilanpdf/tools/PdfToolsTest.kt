@@ -250,6 +250,34 @@ class PdfToolsTest {
     }
 
     @Test
+    fun visualDiffDetectsChangedAndMissingPages() = runBlocking {
+        val same = tools.visualDiff(Uri.fromFile(source), Uri.fromFile(source))
+        assertTrue(same.identical)
+        assertEquals(3, same.leftPageCount)
+        assertEquals(3, same.rightPageCount)
+        assertTrue(same.pages.all { !it.changed && it.differenceRatio == 0f })
+
+        val different = output("visual-different.pdf")
+        tools.addWatermark(Uri.fromFile(source), different, "DIFFERENT", 24f)
+        val changed = tools.visualDiff(Uri.fromFile(source), different)
+        assertFalse(changed.identical)
+        assertTrue(changed.pages.any { it.changed })
+        assertTrue(
+            changed.pages.any { it.presentInLeft && it.presentInRight && it.differenceRatio > 0f }
+        )
+
+        val single = output("visual-single.pdf")
+        tools.extractPages(Uri.fromFile(source), listOf(0), single)
+        val fewer = tools.visualDiff(Uri.fromFile(source), single)
+        assertEquals(3, fewer.leftPageCount)
+        assertEquals(1, fewer.rightPageCount)
+        assertEquals(3, fewer.pages.size)
+        assertFalse(fewer.pages[0].changed)
+        assertTrue(fewer.pages[1].changed)
+        assertFalse(fewer.pages[1].presentInRight)
+    }
+
+    @Test
     fun nUpRejectsInvalidLayout(): Unit = runBlocking {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {

@@ -6,8 +6,10 @@ import android.net.Uri
 import com.bilandesign.bilanpdf.tools.PdfAttachment
 import com.bilandesign.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesign.bilanpdf.tools.PdfDocumentComparison
+import com.bilandesign.bilanpdf.tools.PdfDocumentVisualDiff
 import com.bilandesign.bilanpdf.tools.PdfNupOptions
 import com.bilandesign.bilanpdf.tools.PdfPreflightReport
+import com.bilandesign.bilanpdf.tools.PdfVisualDiffOptions
 import com.bilandesign.bilanpdf.tools.PdfAProfile
 import com.bilandesign.bilanpdf.tools.PdfAPreparationResult
 import com.bilandesign.bilanpdf.tools.PdfCheckBoxWidget
@@ -111,6 +113,15 @@ class BilanPdfComposeTools(context: Context) {
 
     suspend fun preflight(source: Uri, password: String? = null): PdfPreflightReport =
         tools.preflight(source, password)
+
+    suspend fun visualDiff(
+        left: Uri,
+        right: Uri,
+        options: PdfVisualDiffOptions = PdfVisualDiffOptions(),
+        leftPassword: String? = null,
+        rightPassword: String? = null
+    ): PdfDocumentVisualDiff =
+        tools.visualDiff(left, right, options, leftPassword, rightPassword)
 
     suspend fun addAttachments(
         source: Uri,

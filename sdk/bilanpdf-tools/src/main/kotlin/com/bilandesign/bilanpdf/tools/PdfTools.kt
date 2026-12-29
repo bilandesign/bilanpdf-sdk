@@ -394,6 +394,135 @@ class PdfTools(context: Context) {
     }
 
     /**
+     * Compares corresponding pages of two PDFs visually: each page is rendered
+     * up to [PdfVisualDiffOptions.maxDimension] pixels and compared pixel by
+     * pixel. Pages present on only one side, and pages whose rendered size
+     * differs, are reported as changed with ratio 1.0.
+     */
+    suspend fun visualDiff(
+        left: Uri,
+        right: Uri,
+        options: PdfVisualDiffOptions = PdfVisualDiffOptions(),
+        leftPassword: String? = null,
+        rightPassword: String? = null
+    ): PdfDocumentVisualDiff = operation {
+        load(left, leftPassword).use { leftDocument ->
+            load(right, rightPassword).use { rightDocument ->
+                val leftCount = leftDocument.numberOfPages
+                val rightCount = rightDocument.numberOfPages
+                val count = maxOf(leftCount, rightCount)
+                val leftRenderer = PDFRenderer(leftDocument)
+                val rightRenderer = PDFRenderer(rightDocument)
+                val pages = ArrayList<PdfPageVisualDiff>(count)
+                for (index in 0 until count) {
+                    val inLeft = index < leftCount
+                    val inRight = index < rightCount
+                    if (!inLeft || !inRight) {
+                        pages += PdfPageVisualDiff(
+                            pageIndex = index,
+                            presentInLeft = inLeft,
+                            presentInRight = inRight,
+                            leftWidth = 0,
+                            leftHeight = 0,
+                            rightWidth = 0,
+                            rightHeight = 0,
+                            differenceRatio = 1f,
+                            changed = true
+                        )
+                        continue
+                    }
+                    val leftBitmap = renderForVisualDiff(
+                        leftRenderer,
+                        leftDocument,
+                        index,
+                        options.maxDimension
+                    )
+                    val rightBitmap = renderForVisualDiff(
+                        rightRenderer,
+                        rightDocument,
+                        index,
+                        options.maxDimension
+                    )
+                    try {
+                        val ratio = compareBitmaps(
+                            leftBitmap,
+                            rightBitmap,
+                            options.colorTolerance
+                        )
+                        pages += PdfPageVisualDiff(
+                            pageIndex = index,
+                            presentInLeft = true,
+                            presentInRight = true,
+                            leftWidth = leftBitmap.width,
+                            leftHeight = leftBitmap.height,
+                            rightWidth = rightBitmap.width,
+                            rightHeight = rightBitmap.height,
+                            differenceRatio = ratio,
+                            changed = ratio > options.changeThreshold
+                        )
+                    } finally {
+                        leftBitmap.recycle()
+                        rightBitmap.recycle()
+                    }
+                }
+                PdfDocumentVisualDiff(
+                    identical = pages.all { !it.changed },
+                    leftPageCount = leftCount,
+                    rightPageCount = rightCount,
+                    pages = pages
+                )
+            }
+        }
+    }
+
+    private fun renderForVisualDiff(
+        renderer: PDFRenderer,
+        document: PDDocument,
+        pageIndex: Int,
+        maxDimension: Int
+    ): Bitmap {
+        val page = document.pages[pageIndex]
+        val box = page.cropBox ?: page.mediaBox
+        val rotated = page.rotation % 180 != 0
+        val width = if (rotated) box.height else box.width
+        val height = if (rotated) box.width else box.height
+        val longest = maxOf(width, height).coerceAtLeast(1f)
+        val scale = (maxDimension.toFloat() / longest).coerceAtMost(1f)
+        return renderer.renderImage(
+            pageIndex,
+            scale,
+            com.tom_roush.pdfbox.rendering.ImageType.RGB
+        )
+    }
+
+    private fun compareBitmaps(left: Bitmap, right: Bitmap, colorTolerance: Int): Float {
+        if (left.width != right.width || left.height != right.height) return 1f
+        val width = left.width
+        val height = left.height
+        val total = width * height
+        if (total <= 0) return 0f
+        val leftPixels = IntArray(total)
+        val rightPixels = IntArray(total)
+        left.getPixels(leftPixels, 0, width, 0, 0, width, height)
+        right.getPixels(rightPixels, 0, width, 0, 0, width, height)
+        var differing = 0
+        for (i in 0 until total) {
+            val a = leftPixels[i]
+            val b = rightPixels[i]
+            val dr = kotlin.math.abs(((a shr 16) and 0xFF) - ((b shr 16) and 0xFF))
+            val dg = kotlin.math.abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF))
+            val db = kotlin.math.abs((a and 0xFF) - (b and 0xFF))
+            val da = kotlin.math.abs(((a ushr 24) and 0xFF) - ((b ushr 24) and 0xFF))
+            if (dr > colorTolerance || dg > colorTolerance ||
+                db > colorTolerance || da > colorTolerance
+            ) {
+                differing++
+            }
+        }
+        return differing.toFloat() / total.toFloat()
+    }
+
+    /**
      * Shrinks the crop box of [pages] by margins expressed as fractions of the
      * page (0..1). A margin of 0.1 on the left removes 10% of the width.
      */

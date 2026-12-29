@@ -37,8 +37,10 @@ import com.bilandesign.bilanpdf.storage.repository.ReadingStatistics
 import com.bilandesign.bilanpdf.tools.PdfAttachment
 import com.bilandesign.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesign.bilanpdf.tools.PdfDocumentComparison
+import com.bilandesign.bilanpdf.tools.PdfDocumentVisualDiff
 import com.bilandesign.bilanpdf.tools.PdfNupOptions
 import com.bilandesign.bilanpdf.tools.PdfPreflightReport
+import com.bilandesign.bilanpdf.tools.PdfVisualDiffOptions
 import com.bilandesign.bilanpdf.tools.PdfAProfile
 import com.bilandesign.bilanpdf.tools.PdfAPreparationResult
 import com.bilandesign.bilanpdf.tools.PdfCheckBoxWidget
@@ -148,6 +150,17 @@ class PdfToolsJava(context: Context) {
     @JvmOverloads
     fun preflight(source: Uri, password: String? = null): PdfPreflightReport = blocking {
         tools.preflight(source, password)
+    }
+
+    @JvmOverloads
+    fun visualDiff(
+        left: Uri,
+        right: Uri,
+        options: PdfVisualDiffOptions = PdfVisualDiffOptions(),
+        leftPassword: String? = null,
+        rightPassword: String? = null
+    ): PdfDocumentVisualDiff = blocking {
+        tools.visualDiff(left, right, options, leftPassword, rightPassword)
     }
 
     @JvmOverloads
