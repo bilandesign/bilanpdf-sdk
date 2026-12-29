@@ -332,8 +332,12 @@ private class AndroidPdfRendererHandle(
             keywords = info.keywords?.takeIf { it.isNotBlank() },
             creator = info.creator?.takeIf { it.isNotBlank() },
             producer = info.producer?.takeIf { it.isNotBlank() },
-            creationDate = info.creationDate?.timeInMillis?.toString(),
-            modificationDate = info.modificationDate?.timeInMillis?.toString()
+            creationDate = info.cosObject
+                .getString(com.tom_roush.pdfbox.cos.COSName.CREATION_DATE)
+                ?.takeIf { it.isNotBlank() },
+            modificationDate = info.cosObject
+                .getString(com.tom_roush.pdfbox.cos.COSName.MOD_DATE)
+                ?.takeIf { it.isNotBlank() }
         )
     }
 

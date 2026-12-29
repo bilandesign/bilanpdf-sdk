@@ -18,6 +18,13 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Engine parity:** `AndroidPdfRendererEngine` now returns raw PDF date
+  strings for `creationDate`/`modificationDate`, matching `PdfiumEngine`, and
+  a new instrumented parity test compares both engines on a rotated page with
+  a CropBox for page geometry, metadata, full rendering and region rendering.
+  `AndroidPdfRendererEngine` still delegates annotation rendering to
+  `PdfRenderer`, and `PdfPageInfo.rotation` remains 0 for `PdfiumEngine` because
+  `pdfium-android` does not expose page rotation.
 - **AndroidPdfViewer compatibility layer expansion:**
   - Public `com.github.barteksc.pdfviewer` API coverage including
     `Configurator`, all legacy listeners, sources, exceptions, `PagePart`,

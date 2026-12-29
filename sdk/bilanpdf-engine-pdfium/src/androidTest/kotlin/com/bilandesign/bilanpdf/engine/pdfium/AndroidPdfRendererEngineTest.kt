@@ -1,14 +1,17 @@
 package com.bilandesign.bilanpdf.engine.pdfium
 
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bilandesign.bilanpdf.BilanPDF
 import com.bilandesign.bilanpdf.DocumentPasswordException
 import com.bilandesign.bilanpdf.engine.BitmapRenderResult
 import com.bilandesign.bilanpdf.engine.RenderOptions
+import com.bilandesign.bilanpdf.engine.RenderRegion
 import com.bilandesign.bilanpdf.source.DocumentSource
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
@@ -78,6 +81,83 @@ class AndroidPdfRendererEngineTest {
             assertTrue(link.bottom > link.top)
         } finally {
             document.close()
+        }
+    }
+
+    @Test
+    fun matchesPdfiumGeometryMetadataAndRegionRendering() {
+        val bytes = ByteArrayOutputStream().use { out ->
+            PDDocument().use { document ->
+                val page = PDPage(PDRectangle(500f, 700f)).apply {
+                    cropBox = PDRectangle(50f, 60f, 400f, 500f)
+                    rotation = 90
+                }
+                document.addPage(page)
+                PDPageContentStream(document, page).use { stream ->
+                    stream.addRect(100f, 200f, 200f, 120f)
+                    stream.fill()
+                }
+                document.documentInformation.apply {
+                    title = "Engine parity"
+                    author = "BilanDesign"
+                    creationDate = java.util.Calendar.getInstance().apply {
+                        timeInMillis = 1700000000000L
+                    }
+                }
+                document.save(out)
+            }
+            out.toByteArray()
+        }
+
+        val pdfium = BilanPDF.open(PdfiumEngine(context), DocumentSource.Bytes(bytes))
+        val android = BilanPDF.open(AndroidPdfRendererEngine(context), DocumentSource.Bytes(bytes))
+        try {
+            assertEquals(pdfium.pageCount, android.pageCount)
+            val pdfiumInfo = pdfium.pageInfo(0)
+            val androidInfo = android.pageInfo(0)
+            Log.i(
+                "EngineParity",
+                "pdfium=${pdfiumInfo.widthPoints}x${pdfiumInfo.heightPoints} rot=${pdfiumInfo.rotation}; " +
+                    "android=${androidInfo.widthPoints}x${androidInfo.heightPoints} rot=${androidInfo.rotation}"
+            )
+            assertEquals(pdfiumInfo.widthPoints, androidInfo.widthPoints, 1f)
+            assertEquals(pdfiumInfo.heightPoints, androidInfo.heightPoints, 1f)
+
+            val pdfiumMeta = pdfium.metadata()
+            val androidMeta = android.metadata()
+            assertEquals(pdfiumMeta.title, androidMeta.title)
+            assertEquals(pdfiumMeta.author, androidMeta.author)
+            assertEquals(pdfiumMeta.creationDate, androidMeta.creationDate)
+
+            val fullPdfium = pdfium.renderPage(0, RenderOptions(200, 200)) as BitmapRenderResult
+            val fullAndroid = android.renderPage(0, RenderOptions(200, 200)) as BitmapRenderResult
+            assertEquals(200, fullPdfium.width)
+            assertEquals(200, fullPdfium.height)
+            assertEquals(200, fullAndroid.width)
+            assertEquals(200, fullAndroid.height)
+            assertTrue(hasNonWhiteContent(fullPdfium))
+            assertTrue(hasNonWhiteContent(fullAndroid))
+            fullPdfium.bitmap.recycle()
+            fullAndroid.bitmap.recycle()
+
+            val region = RenderRegion(30, 40, 100, 100)
+            val regionPdfium = pdfium.renderPage(
+                0,
+                RenderOptions(200, 200, region = region)
+            ) as BitmapRenderResult
+            val regionAndroid = android.renderPage(
+                0,
+                RenderOptions(200, 200, region = region)
+            ) as BitmapRenderResult
+            assertEquals(100, regionPdfium.width)
+            assertEquals(100, regionPdfium.height)
+            assertEquals(100, regionAndroid.width)
+            assertEquals(100, regionAndroid.height)
+            regionPdfium.bitmap.recycle()
+            regionAndroid.bitmap.recycle()
+        } finally {
+            pdfium.close()
+            android.close()
         }
     }
 
