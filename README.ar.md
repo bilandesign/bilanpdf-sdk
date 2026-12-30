@@ -14,7 +14,7 @@
 **BilanPDF** مكتبة PDF مفتوحة المصدر تعمل بالكامل داخل جهاز Android، مكتوبة بـKotlin مع اهتمام خاص بالعربية، وتتكون من وحدات مستقلة لعرض المستندات والبحث والتعرّف الضوئي (OCR) وتحرير PDF والتخزين والتعليقات والتوقيعات الرقمية.
 
 - كل شيء يعمل محليًا: بلا تتبّع وبلا خدمات سحابية.
-- 15 وحدة Maven تحت `io.github.bilandesign`، فيضيف التطبيق ما يحتاجه فقط.
+- 16 وحدة Maven تحت `io.github.bilandesign`، فيضيف التطبيق ما يحتاجه فقط.
 - واجهات Kotlin وJava وJetpack Compose وFlutter (Android).
 - مرخصة بـApache-2.0.
 
@@ -83,7 +83,8 @@
 | الوحدة | الغرض |
 |---|---|
 | `bilanpdf-core` | دورة حياة المستند، عقد المحرك، المصادر والأخطاء |
-| `bilanpdf-engine-pdfium` | محرك PDFium (`PdfiumEngine`) ومحرك اختياري `AndroidPdfRendererEngine` |
+| `bilanpdf-engine-pdfium` | محرك PDFium (`PdfiumEngine`) |
+| `bilanpdf-engine-androidpdfrenderer` | محرك اختياري `AndroidPdfRendererEngine` عبر `PdfRenderer` في Android + PDFBox |
 | `bilanpdf-viewer` | `BilanPdfPageView`: العارض، التخطيط، Tiles، التحديد، الروابط والتعليقات |
 | `bilanpdf-storage` | Room والمكتبة وبيانات القراءة والنسخ الاحتياطي/الاستعادة |
 | `bilanpdf-search` | استخراج النص والتطبيع العربي/اللاتيني والبحث FTS5 والترتيب |

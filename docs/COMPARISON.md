@@ -57,7 +57,7 @@ search + editing + signatures in one stack).
 
 **Real strengths**
 - Free and open source (Apache-2.0).
-- Modular (15 Maven modules): depend only on what you need.
+- Modular (16 Maven modules): depend only on what you need.
 - Arabic/RTL focus.
 - Java, Kotlin, Jetpack Compose and Flutter (Android) bindings.
 

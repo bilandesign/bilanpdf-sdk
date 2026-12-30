@@ -8,6 +8,20 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Changed
 
+- **Smaller AndroidPdfViewer replacement footprint (breaking for `AndroidPdfRendererEngine` users):**
+  moved `AndroidPdfRendererEngine` out of `bilanpdf-engine-pdfium` into the new
+  optional module `bilanpdf-engine-androidpdfrenderer`. `bilanpdf-engine-pdfium`,
+  `bilanpdf-viewer` and `bilanpdf-compat-androidpdfviewer` no longer pull
+  PDFBox-Android, its font/CMap assets or BouncyCastle PQC resources. Measured
+  on the same `PDFViewerexample` project (same config/assets, compileSdk 37.0):
+  release APK went from **82,524,408** bytes to **74,045,594** bytes
+  (-8,478,814 bytes / -10.27%), and the remaining difference vs original
+  AndroidPdfViewer `3.2.0-beta06` (73,947,278 bytes) is **+98,316** bytes
+  (+0.13%) instead of +8,577,130 (+11.60%). Debug went from 90,520,295 to
+  81,338,139 bytes (+98,306 vs original 81,239,833, +0.12%). The SDK now
+  publishes **16** modules; apps using `AndroidPdfRendererEngine` must add
+  `io.github.bilandesign:bilanpdf-engine-androidpdfrenderer`. The class keeps
+  the `com.bilandesign.bilanpdf.engine.pdfium` package.
 - **Lower consumer `compileSdk` for non-Compose modules:** all SDK modules
   except `bilanpdf-compose` now compile against Android API 35 and declare
   `minCompileSdk 35` (minor 0), so apps on `compileSdk 35`, `36` or `37.0`

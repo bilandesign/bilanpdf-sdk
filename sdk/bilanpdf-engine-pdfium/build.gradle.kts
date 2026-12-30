@@ -34,7 +34,6 @@ dependencies {
     api(libs.kotlin.stdlib)
     api(project(":sdk:bilanpdf-core"))
     implementation(libs.pdfium.android)
-    implementation(libs.pdfbox.android)
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)

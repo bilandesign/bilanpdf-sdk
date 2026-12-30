@@ -21,6 +21,7 @@ rootProject.name = "BilanPDF"
 
 include(":sdk:bilanpdf-core")
 include(":sdk:bilanpdf-engine-pdfium")
+include(":sdk:bilanpdf-engine-androidpdfrenderer")
 include(":sdk:bilanpdf-storage")
 include(":sdk:bilanpdf-duplicates")
 include(":sdk:bilanpdf-search")

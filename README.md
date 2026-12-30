@@ -16,7 +16,7 @@ Arabic-first text handling and a set of independent modules for rendering,
 viewing, search, OCR, editing, storage, annotations and digital signatures.
 
 - Everything runs on the device: no tracking and no cloud services.
-- 15 Maven modules under `io.github.bilandesign`, so applications depend only
+- 16 Maven modules under `io.github.bilandesign`, so applications depend only
   on what they need.
 - Bindings for Kotlin, Java, Jetpack Compose and Flutter (Android).
 - Apache-2.0 licensed.
@@ -108,7 +108,8 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
 | Module | Purpose |
 |---|---|
 | `bilanpdf-core` | Document lifecycle, engine contract, sources and errors |
-| `bilanpdf-engine-pdfium` | PDFium engine (`PdfiumEngine`) and optional OS `AndroidPdfRendererEngine` |
+| `bilanpdf-engine-pdfium` | PDFium engine (`PdfiumEngine`) |
+| `bilanpdf-engine-androidpdfrenderer` | Optional OS `PdfRenderer` engine (`AndroidPdfRendererEngine`, PDFBox-based) |
 | `bilanpdf-viewer` | `BilanPdfPageView` viewer, layout, tiles, selection, links and annotations |
 | `bilanpdf-storage` | Room database, library, reading data and backup/restore |
 | `bilanpdf-search` | Text extraction, Arabic/Latin normalization, FTS5 search and ranking |

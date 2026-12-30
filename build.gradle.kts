@@ -15,6 +15,7 @@ val publishedSdkModules = listOf(
     "bilanpdf-compose",
     "bilanpdf-core",
     "bilanpdf-duplicates",
+    "bilanpdf-engine-androidpdfrenderer",
     "bilanpdf-engine-pdfium",
     "bilanpdf-export",
     "bilanpdf-java",

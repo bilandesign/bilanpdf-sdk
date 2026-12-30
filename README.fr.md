@@ -14,7 +14,7 @@
 **BilanPDF** est un SDK PDF open source pour Android qui fonctionne entièrement sur l'appareil, écrit en Kotlin avec un traitement du texte arabe prioritaire, et organisé en modules indépendants : rendu, visionneuse, recherche, OCR, édition, stockage, annotations et signatures numériques.
 
 - Tout reste sur l'appareil : aucun suivi, aucun service cloud.
-- 15 modules Maven sous `io.github.bilandesign`, pour ne dépendre que de ce dont on a besoin.
+- 16 modules Maven sous `io.github.bilandesign`, pour ne dépendre que de ce dont on a besoin.
 - Liaisons Kotlin, Java, Jetpack Compose et Flutter (Android).
 - Licence Apache-2.0.
 
@@ -83,7 +83,8 @@
 | Module | Rôle |
 |---|---|
 | `bilanpdf-core` | Cycle de vie du document, contrat de moteur, sources et erreurs |
-| `bilanpdf-engine-pdfium` | Moteur PDFium (`PdfiumEngine`) et `AndroidPdfRendererEngine` optionnel |
+| `bilanpdf-engine-pdfium` | Moteur PDFium (`PdfiumEngine`) |
+| `bilanpdf-engine-androidpdfrenderer` | Moteur optionnel `AndroidPdfRendererEngine` via `PdfRenderer` d'Android + PDFBox |
 | `bilanpdf-viewer` | `BilanPdfPageView` : visionneuse, disposition, tuiles, sélection, liens et annotations |
 | `bilanpdf-storage` | Base Room, bibliothèque, lecture et sauvegarde/restauration |
 | `bilanpdf-search` | Extraction de texte, normalisation arabe/latine, recherche FTS5 et classement |

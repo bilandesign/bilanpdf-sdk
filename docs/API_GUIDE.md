@@ -1,7 +1,7 @@
 # دليل API — BilanPDF SDK
 
 **آخر تحديث:** 29 ديسمبر 2026
-**الحالة:** 0.2.0 منشور (15 وحدة)؛ 0.1.0 (14 وحدة) متاح أيضاً (واجهات قابلة للتغيير قبل 1.0)
+**الحالة:** 0.2.0 منشور (15 وحدة)؛ المصدر الحالي 16 وحدة (بعد فصل `AndroidPdfRendererEngine`)؛ 0.1.0 (14 وحدة) متاح أيضاً (واجهات قابلة للتغيير قبل 1.0)
 
 **الحزمة:** `com.bilandesign.bilanpdf` — العلامة التجارية: **BilanDesign**.
 
@@ -90,7 +90,7 @@ val engine: PdfEngine = PdfiumEngine(context)
 
 - `open(source, password): PdfDocumentHandle`
 - المحرك يحمل `applicationContext` فقط.
-- `PdfiumEngine` هو المحرك الافتراضي (مبني على `pdfium-android`). يتوفر أيضاً `AndroidPdfRendererEngine` اختياري يستخدم `android.graphics.pdf.PdfRenderer` الخاص بنظام Android لرسم الصفحات مع PDFBox للبيانات الوصفية والروابط والفهرس وفك التشفير عند الحاجة، لتفادي الأخطاء الأصلية في مكتبات PDFium المضمّنة.
+- `PdfiumEngine` هو المحرك الافتراضي (مبني على `pdfium-android`). يتوفر أيضاً `AndroidPdfRendererEngine` اختياري (في الوحدة الاختيارية `bilanpdf-engine-androidpdfrenderer`) يستخدم `android.graphics.pdf.PdfRenderer` الخاص بنظام Android لرسم الصفحات مع PDFBox للبيانات الوصفية والروابط والفهرس وفك التشفير عند الحاجة، لتفادي الأخطاء الأصلية في مكتبات PDFium المضمّنة.
 
 أخطاء معروفة:
 - `DocumentPasswordException` لكلمة مرور ناقصة أو خاطئة.
@@ -959,9 +959,9 @@ plugins {
 ```
 
 - `groupId = io.github.bilandesign`، `artifactId = project.name`.
-- `.\gradlew.bat publishToMavenLocal` ينشر وحدات SDK الـ15 (كل وحدات `sdk/` تطبق `bilanpdf.publishing`).
+- `.\gradlew.bat publishToMavenLocal` ينشر وحدات SDK الـ16 (كل وحدات `sdk/` تطبق `bilanpdf.publishing`).
 - POM يحمل `url`/`scm` إلى المستودع العام `https://github.com/bilandesign/bilanpdf-sdk`، وكذلك وجهة GitHub Packages اليدوية.
-- `.\gradlew.bat verifyReleasePoms -PbilanpdfVersion=0.0.0-pomcheck -PreleaseApproved=true` (أو بإصدار الإصدار الفعلي) يولّد POMs الـ15 ويتحقق آلياً من: SCM/URL العام، ورخصة Apache، و`kotlin-stdlib:2.2.0`، وتطابق إصدارات الوحدات والاعتماديات الداخلية، وغياب SNAPSHOT؛ ويُشغّل في CI. هذا الفحص البنيوي لا ينشر ولا يعتمد إصداراً حقيقياً.
+- `.\gradlew.bat verifyReleasePoms -PbilanpdfVersion=0.0.0-pomcheck -PreleaseApproved=true` (أو بإصدار الإصدار الفعلي) يولّد POMs الـ16 ويتحقق آلياً من: SCM/URL العام، ورخصة Apache، و`kotlin-stdlib:2.2.0`، وتطابق إصدارات الوحدات والاعتماديات الداخلية، وغياب SNAPSHOT؛ ويُشغّل في CI. هذا الفحص البنيوي لا ينشر ولا يعتمد إصداراً حقيقياً.
 - `tools\publish\bundle-central.ps1` يفرض `-PbilanpdfRequireNative=true` على الاختبارات والنشر، ويتحقق من POMs الحزمة، ويشغّل فحص 16 KB لـAAR الأصلية والمحرك و`pdfium-android` قبل إنشاء ZIP؛ الرفع ما زال يدوياً من Central Portal.
 - أحدث إصدار منشور على Maven Central هو `0.2.0` (15 وحدة)، والإصدار `0.1.0` (14 وحدة) متاح أيضاً.
 - Maven Central يحتاج توقيع GPG وDokka javadoc وإصدار غير SNAPSHOT.

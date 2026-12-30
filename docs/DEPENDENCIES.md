@@ -179,7 +179,8 @@ dependencies {
 | الوحدة | الإحداثيات عند `0.2.0` | الغرض | متى تضيفها؟ | تجلب تلقائياً |
 |---|---|---|---|---|
 | `bilanpdf-core` | `io.github.bilandesign:bilanpdf-core:0.2.0` | دورة حياة المستند، عقد المحرك، المصادر، البيانات الوصفية، الأخطاء | عند العمل المباشر مع `BilanPDF` و`BilanPdfDocument` | `kotlin-stdlib` |
-| `bilanpdf-engine-pdfium` | `io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0` | محرك الرسم PDFium (Android) | مع `viewer` أو `compose` أو `java` عند فتح المستندات وعرضها | `bilanpdf-core` |
+| `bilanpdf-engine-pdfium` | `io.github.bilandesign:bilanpdf-engine-pdfium:0.2.0` | محرك الرسم PDFium (Android) — لا يجلب PDFBox/BouncyCastle | مع `viewer` أو `compose` أو `java` عند فتح المستندات وعرضها | `bilanpdf-core` |
+| `bilanpdf-engine-androidpdfrenderer` | `io.github.bilandesign:bilanpdf-engine-androidpdfrenderer:0.2.0` | محرك `AndroidPdfRendererEngine` اختياري عبر `PdfRenderer` النظام + PDFBox | فقط عند استخدام بديل OS PdfRenderer بدل PDFium المضمّن | `bilanpdf-core` + PDFBox/BouncyCastle |
 | `bilanpdf-viewer` | `io.github.bilandesign:bilanpdf-viewer:0.2.0` | `BilanPdfPageView`: عارض صفحات BilanPDF مع التحديد والعلامات والروابط والأجزاء (Tiles) | تطبيقات Android Views التي تستخدم واجهة BilanPDF | `bilanpdf-core` و`recyclerview` |
 | `bilanpdf-compose` | `io.github.bilandesign:bilanpdf-compose:0.2.0` | `BilanPdfViewer` + ViewModel/Host + Kit والأدوات/التخزين/OCR/التوقيع/التصدير | تطبيقات Jetpack Compose | `core`، `viewer`، `tools`، `search`، `storage`، `ocr`، `signatures`، `export`، `annotations` |
 | `bilanpdf-storage` | `io.github.bilandesign:bilanpdf-storage:0.2.0` | Room + SAF + بيانات القراءة + النسخ الاحتياطي | حفظ المكتبة وبيانات القراءة محلياً | `room-runtime` |

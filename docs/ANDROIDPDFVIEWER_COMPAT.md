@@ -243,7 +243,7 @@ Helper types:
 - `defaultPage` is applied only after the page point-size pass, avoiding a
   first-render race with placeholder geometry.
 - `fromUrl(String)` / `UrlSource` are additive, non-legacy entry points.
-- `AndroidPdfRendererEngine` in `bilanpdf-engine-pdfium` is an opt-in
+- `AndroidPdfRendererEngine` in the optional `bilanpdf-engine-androidpdfrenderer` module is an opt-in
   `PdfEngine` using Android's built-in `android.graphics.pdf.PdfRenderer`
   (OS PDFium) with PDFBox for metadata, links, outline and decryption; it
   avoids the bundled `pdfium-android` native artifacts. The default and the
