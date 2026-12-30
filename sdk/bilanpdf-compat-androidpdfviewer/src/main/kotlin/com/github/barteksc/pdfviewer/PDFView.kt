@@ -42,6 +42,7 @@ import com.github.barteksc.pdfviewer.source.BilanBackedSource
 import com.github.barteksc.pdfviewer.source.DocumentSource
 import com.github.barteksc.pdfviewer.util.Constants
 import com.github.barteksc.pdfviewer.util.FitPolicy
+import com.github.barteksc.pdfviewer.util.Util
 import com.shockwave.pdfium.PdfDocument
 import com.shockwave.pdfium.util.SizeF
 import java.io.File
@@ -115,10 +116,10 @@ open class PDFView @JvmOverloads constructor(
     private var autoSpacingFlag = false
 
     @Volatile
-    private var pageSnapFlag = false
+    private var pageSnapFlag = true
 
     @Volatile
-    private var pageFlingFlag = false
+    private var pageFlingFlag = true
 
     @Volatile
     private var fitEachPageFlag = false
@@ -733,19 +734,9 @@ open class PDFView @JvmOverloads constructor(
         loader.shutdown()
         isRecycledFlag = true
         renderNotified = false
-        swipeEnabledFlag = true
-        annotationRenderingFlag = false
-        antialiasingFlag = true
-        spacingPxValue = 0
-        autoSpacingFlag = false
-        pageSnapFlag = false
-        pageFlingFlag = false
-        fitEachPageFlag = false
-        fitPolicyValue = FitPolicy.WIDTH
-        nightModeFlag = false
-        bestQualityFlag = false
-        renderDuringScaleFlag = false
-        rtlOverride = null
+        // AndroidPdfViewer's recycle() releases document/rendering state but
+        // retains view configuration fields. The next Configurator.load()
+        // reapplies its own values before showing a new document.
     }
 
     internal fun load(configurator: Configurator) {
@@ -839,7 +830,7 @@ open class PDFView @JvmOverloads constructor(
         inner.setLongPressEnabled(configurator.longPressEnabled)
         antialiasingFlag = configurator.antialiasing
         inner.setAntialiasing(antialiasingFlag)
-        spacingPxValue = dpToPx(configurator.spacingDp)
+        spacingPxValue = Util.getDP(context, configurator.spacingDp)
         inner.setPageSpacing(spacingPxValue)
         inner.setTileSize(Constants.PART_SIZE.roundToInt().coerceIn(64, 2048))
         autoSpacingFlag = configurator.autoSpacingEnabled
@@ -851,9 +842,7 @@ open class PDFView @JvmOverloads constructor(
         pageSnapFlag = configurator.pageSnapEnabled
         pageFlingFlag = configurator.pageFlingEnabled
         syncSnap()
-        configurator.rtlEnabled?.let {
-            rtlOverride = it
-        }
+        rtlOverride = configurator.rtlEnabled
         inner.setRtlEnabled(rtlOverride ?: (layoutDirection == LAYOUT_DIRECTION_RTL))
         inner.setBestQuality(bestQualityFlag)
         inner.setRenderDuringScaleEnabled(renderDuringScaleFlag)
@@ -964,9 +953,6 @@ open class PDFView @JvmOverloads constructor(
         )
         linkHandler?.handleLinkEvent(event)
     }
-
-    private fun dpToPx(dp: Int): Int =
-        (dp * resources.displayMetrics.density + 0.5f).toInt().coerceAtLeast(0)
 
     /** Legacy scale constants, as public static fields on `PDFView`. */
     companion object {

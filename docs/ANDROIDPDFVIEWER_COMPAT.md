@@ -379,7 +379,7 @@ directly from a ViewModel or coroutine in a Compose app.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
 - The main module is verified by the instrumented tests in
-  `bilanpdf-compat-androidpdfviewer` (21 tests on the Android emulator: 20
+  `bilanpdf-compat-androidpdfviewer` (23 tests on the Android emulator: 22
   Kotlin tests in `PDFViewCompatTest` and 1 Java source-compatibility test in
   `LegacyJavaApiCompatTest`). The
   tests cover the legacy load/listeners, `pages` subset/order, recycle and
@@ -400,7 +400,9 @@ directly from a ViewModel or coroutine in a Compose app.
   `computeScroll()` entry point, a custom `ScrollHandle` receiving
   lifecycle/page/scroll callbacks, XML layout inflation of
   `com.github.barteksc.pdfviewer.PDFView`, `FileUtils.copy` and
-  `FileUtils.fileFromAsset`, direct protected-hook safety for
+  `FileUtils.fileFromAsset`, direct `DocumentSource.createDocument`
+  contracts for asset/byte/stream/file/URI sources, legacy default flag and
+  recycle-retention behavior, direct protected-hook safety for
   `onAttachedToWindow()`, `onSizeChanged()` and `onDraw()`, and the legacy
   drawable/color/styleable resources. They do not exercise every
   animation/drawing path or compare rendering pixel-for-pixel with the

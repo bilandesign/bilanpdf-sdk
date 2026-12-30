@@ -29,16 +29,19 @@ import com.github.barteksc.pdfviewer.model.LinkTapEvent
 import com.github.barteksc.pdfviewer.model.PagePart
 import com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle
 import com.github.barteksc.pdfviewer.scroll.ScrollHandle
+import com.github.barteksc.pdfviewer.source.AssetSource
 import com.github.barteksc.pdfviewer.source.ByteArraySource
 import com.github.barteksc.pdfviewer.source.DocumentSource
 import com.github.barteksc.pdfviewer.source.FileSource
 import com.github.barteksc.pdfviewer.source.InputStreamSource
+import com.github.barteksc.pdfviewer.source.UriSource
 import com.github.barteksc.pdfviewer.util.ArrayUtils
 import com.github.barteksc.pdfviewer.util.Constants
 import com.github.barteksc.pdfviewer.util.FileUtils
 import com.github.barteksc.pdfviewer.util.FitPolicy
 import com.github.barteksc.pdfviewer.util.MathUtils
 import com.github.barteksc.pdfviewer.util.PageSizeCalculator
+import com.github.barteksc.pdfviewer.util.Util
 import com.shockwave.pdfium.PdfDocument
 import com.shockwave.pdfium.PdfiumCore
 import com.shockwave.pdfium.util.Size
@@ -389,8 +392,7 @@ class PDFViewCompatTest {
             assertTrue(view.isFitEachPage)
             assertTrue(view.isPageFlingEnabled)
             assertFalse(view.isPageSnap)
-            val density = context.resources.displayMetrics.density
-            assertEquals((10 * density + 0.5f).toInt(), view.getSpacingPx())
+            assertEquals(Util.getDP(context, 10), view.getSpacingPx())
             assertTrue(handle.parent === view)
             assertFalse(view.isRecycled())
             assertFalse(view.isSwipeEnabled())
@@ -913,10 +915,7 @@ class PDFViewCompatTest {
             layout(view)
             assertFalse(view.isFitEachPage)
             assertTrue(view.isAutoSpacingEnabled)
-            assertEquals(
-                (10 * context.resources.displayMetrics.density + 0.5f).toInt(),
-                view.spacingPx
-            )
+            assertEquals(Util.getDP(context, 10), view.spacingPx)
             assertTrue(view.isPageSnap)
             assertFalse(view.isPageFlingEnabled)
             assertTrue(view.isRtlEnabled())
@@ -1483,6 +1482,75 @@ class PDFViewCompatTest {
             }
         } finally {
             copied.delete()
+        }
+    }
+
+    @Test
+    fun builtInDocumentSourcesCreateLegacyPdfDocuments() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val bytes = sampleBytes()
+        val file = File(context.cacheDir, "legacy-source-contract-${System.nanoTime()}.pdf")
+        file.writeBytes(bytes)
+        val core = PdfiumCore(context)
+        try {
+            val sources = listOf(
+                "asset" to AssetSource("sample.pdf"),
+                "bytes" to ByteArraySource(bytes),
+                "stream" to InputStreamSource(ByteArrayInputStream(bytes)),
+                "file" to FileSource(file),
+                "uri" to UriSource(android.net.Uri.fromFile(file))
+            )
+            for ((name, source) in sources) {
+                val document = source.createDocument(context, core, null)
+                try {
+                    assertEquals("$name page count", 3, core.getPageCount(document))
+                } finally {
+                    core.closeDocument(document)
+                }
+            }
+        } finally {
+            file.delete()
+            File(context.cacheDir, "sample.pdf-pdfview.pdf").delete()
+        }
+    }
+
+    @Test
+    fun legacyViewConfigurationDefaultsAndRecycleRetention() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        instrumentation.runOnMainSync {
+            val view = PDFView(context)
+
+            // These are the field defaults in the original PDFView. The
+            // Configurator separately applies pageSnap/pageFling=false unless
+            // the builder explicitly enables them.
+            assertTrue(view.isPageSnap)
+            assertTrue(view.isPageFlingEnabled)
+            assertTrue(view.isSwipeEnabled)
+            assertTrue(view.isAntialiasing)
+            assertFalse(view.isAutoSpacingEnabled)
+            assertFalse(view.isFitEachPage)
+            assertEquals(0, view.spacingPx)
+            assertEquals(FitPolicy.WIDTH, view.pageFitPolicy)
+
+            view.setPageSnap(false)
+            view.setPageFling(true)
+            view.setSwipeEnabled(false)
+            view.enableAntialiasing(false)
+            view.setNightMode(true)
+            view.useBestQuality(true)
+            view.enableRenderDuringScale(true)
+            view.recycle()
+
+            assertTrue(view.isRecycled())
+            assertFalse(view.isPageSnap)
+            assertTrue(view.isPageFlingEnabled)
+            assertFalse(view.isSwipeEnabled)
+            assertFalse(view.isAntialiasing)
+            assertTrue(view.isBestQuality)
+            assertTrue(view.doRenderDuringScale)
+            assertEquals(FitPolicy.WIDTH, view.pageFitPolicy)
         }
     }
 

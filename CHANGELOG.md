@@ -192,6 +192,15 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   safe direct invocation of the protected lifecycle/draw hooks. A normalized
   API audit reports no missing public/protected methods on classes present in
   both the original AAR and the compatibility jar.
+- **AndroidPdfViewer source/state parity:** built-in `AssetSource` now uses
+  the same `FileUtils.fileFromAsset` cache path/name as the original instead
+  of a separate hash-named cache file. Legacy spacing conversion now calls
+  `Util.getDP`, matching the original truncating `TypedValue` conversion.
+  `PDFView` field defaults now match the original (`pageSnap` and
+  `pageFling` initially true), and `recycle()` retains view configuration
+  fields instead of resetting them; the next `Configurator.load()` still
+  reapplies builder values. Added direct instrumented coverage for all five
+  built-in `DocumentSource` implementations and for default/recycle state.
 - `PdfTools.visualDiff` now recycles the already-rendered left page bitmap if
   rendering the right page throws, so the failure path does not retain it.
 - `BilanPdfPageView` stress tests cover invalidation while a document is
