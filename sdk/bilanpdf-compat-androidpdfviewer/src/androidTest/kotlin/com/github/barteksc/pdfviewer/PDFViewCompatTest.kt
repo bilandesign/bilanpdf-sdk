@@ -1438,6 +1438,29 @@ class PDFViewCompatTest {
     }
 
     @Test
+    fun legacyXmlLayoutInflatesPdfView() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val intent = android.content.Intent(context, CompatTestHostActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            instrumentation.runOnMainSync {
+                val inflated = android.view.LayoutInflater.from(activity).inflate(
+                    com.github.barteksc.test.R.layout.compat_legacy_pdf_view,
+                    null
+                )
+                val view = inflated.findViewById<PDFView>(com.github.barteksc.test.R.id.legacy_pdf_view)
+                assertNotNull("PDFView was not inflated from XML", view)
+                assertTrue(view is PDFView)
+                view.recycle()
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
     fun customScrollHandleReceivesLifecycleAndProgress() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
