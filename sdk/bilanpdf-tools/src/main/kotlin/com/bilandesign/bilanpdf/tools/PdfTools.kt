@@ -437,12 +437,17 @@ class PdfTools(context: Context) {
                         index,
                         options.maxDimension
                     )
-                    val rightBitmap = renderForVisualDiff(
-                        rightRenderer,
-                        rightDocument,
-                        index,
-                        options.maxDimension
-                    )
+                    val rightBitmap = try {
+                        renderForVisualDiff(
+                            rightRenderer,
+                            rightDocument,
+                            index,
+                            options.maxDimension
+                        )
+                    } catch (t: Throwable) {
+                        leftBitmap.recycle()
+                        throw t
+                    }
                     try {
                         val ratio = compareBitmaps(
                             leftBitmap,

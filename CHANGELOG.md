@@ -14,7 +14,9 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   heuristic. They keep the RTL paragraph convention when a strong RTL character
   is present, mirror paired punctuation (rule L4), resolve weak/neutral types
   and numbers, and keep the existing shared corpus green (including the
-  `50%` number cluster).
+  `50%` number cluster). Kotlin iterates Unicode code points, so supplementary
+  RTL scripts such as Adlam match the Rust/WASM result; Hebrew and Persian
+  cases were added to the shared corpus.
 - **Package and brand identity (breaking):** the Java/Kotlin package prefix is
   now `com.bilandesign.bilanpdf` (previously `com.bilandesgin.bilanpdf` in
   `0.2.0`), and the brand name is **BilanDesign**. Update imports from
@@ -119,6 +121,11 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Fixed
 
+- `PdfTools.visualDiff` now recycles the already-rendered left page bitmap if
+  rendering the right page throws, so the failure path does not retain it.
+- `BilanPdfPageView` stress tests cover invalidation while a document is
+  opening, `release()` while a render is pending, and `trimMemory()` with
+  displayed page/tile bitmaps; displayed bitmaps are never recycled.
 - `BilanPdfPageView` now recycles page and tile cache bitmaps through
   `LruCache.entryRemoved`; explicit invalidation and release detach visible
   holders first, and worker-thread evictions re-check the main thread so a

@@ -63,4 +63,4 @@
 
 ## التحقق
 
-اختبارات الجهاز تغطي: إغلاقاً مزدوجاً، استخداماً بعد الإغلاق، صفحات غير صالحة، كلمات مرور، ملفات تالفة، مستندات ضخمة، جلسات فتح/إغلاق متكررة (50 مرة) مع حد لنمو الذاكرة الأصلية، إزالة النافذة مع مستند مفتوح، وإعادة تدوير صور كاش العارض عند إبطال الرسم (`BilanPdfPageViewTest.invalidatingRendersRecyclesCachedBitmaps`).
+اختبارات الجهاز تغطي: إغلاقاً مزدوجاً، استخداماً بعد الإغلاق، صفحات غير صالحة، كلمات مرور، ملفات تالفة، مستندات ضخمة، جلسات فتح/إغلاق متكررة (50 مرة) مع حد لنمو الذاكرة الأصلية، إزالة النافذة مع مستند مفتوح، إعادة تدوير صور كاش العارض عند إبطال الرسم (`BilanPdfPageViewTest.invalidatingRendersRecyclesCachedBitmaps`)، والإبطال أثناء فتح المستند، و`release()` أثناء مهمة رسم معلّقة، و`trimMemory()` مع صفحة/مربعات معروضة دون تدوير ما يزال ظاهرًا (`invalidationDuringOpenKeepsViewUsable`، `releaseWhileRenderIsPendingIsSafe`، `trimMemoryKeepsDisplayedPageBitmapAlive`، `trimMemoryKeepsDisplayedTileBitmapAlive`).

@@ -652,6 +652,12 @@ class BilanPdfPageView @JvmOverloads constructor(
     internal fun cachedBitmapForTest(page: Int): Bitmap? =
         synchronized(renderLock) { cache.get(page) }
 
+    internal fun cachedTileCountForTest(): Int =
+        synchronized(renderLock) { tileCache.size() }
+
+    internal fun firstCachedTileForTest(): Bitmap? =
+        synchronized(renderLock) { tileCache.snapshot().values.firstOrNull() }
+
     internal fun isPageTiledForTest(position: Int): Boolean =
         (findViewHolderForAdapterPosition(position) as? PageHolder)?.tiles != null
 

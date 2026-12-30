@@ -27,7 +27,7 @@ object ArabicText {
     fun toLogical(input: String): String {
         if (input.isEmpty()) return input
         val normalized = normalize(input)
-        if (normalized.none { isStrongRtl(it) }) return normalized
+        if (!containsStrongRtl(normalized)) return normalized
         val reordered = reorderUax9(normalized)
         val cleaned = stripBidiControls(reordered)
         return keepPercentWithNumber(cleaned).trim()
@@ -47,10 +47,21 @@ object ArabicText {
         return Normalizer.normalize(stripped, Normalizer.Form.NFKC)
     }
 
-    private fun isStrongRtl(ch: Char): Boolean = when (Character.getDirectionality(ch)) {
-        Character.DIRECTIONALITY_RIGHT_TO_LEFT,
-        Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> true
-        else -> false
+    /**
+     * Iterates Unicode code points (not UTF-16 chars) so supplementary RTL
+     * scripts such as Adlam are classified exactly like the Rust core.
+     */
+    private fun containsStrongRtl(text: String): Boolean {
+        var index = 0
+        while (index < text.length) {
+            val codePoint = text.codePointAt(index)
+            when (Character.getDirectionality(codePoint)) {
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT,
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return true
+            }
+            index += Character.charCount(codePoint)
+        }
+        return false
     }
 
     private fun isBidiControl(ch: Char): Boolean = when (ch) {

@@ -59,7 +59,10 @@ class NativeTextParityTest {
         "   " to "   ",
         "abc 123 xyz" to "abc 123 xyz",
         "(ةيبرعلا)" to "(العربية)",
-        "hello ابحرم world" to "world مرحبا hello"
+        "hello ابحرم world" to "world مرحبا hello",
+        "םולש" to "שלום",
+        "ناریا" to "ایران",
+        "\uD83A\uDD02\uD83A\uDD01\uD83A\uDD00" to "\uD83A\uDD00\uD83A\uDD01\uD83A\uDD02"
     )
 
     /**

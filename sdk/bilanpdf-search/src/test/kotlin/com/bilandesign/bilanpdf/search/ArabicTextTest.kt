@@ -80,6 +80,15 @@ class ArabicTextTest {
     }
 
     @Test
+    fun `handles hebrew persian and supplementary rtl scripts`() {
+        assertEquals("שלום", ArabicText.toLogical("םולש"))
+        assertEquals("ایران", ArabicText.toLogical("ناریا"))
+        // Adlam letters are outside the BMP (U+1E900..) and must be handled
+        // by code point just like the Rust core.
+        assertEquals("\uD83A\uDD00\uD83A\uDD01\uD83A\uDD02", ArabicText.toLogical("\uD83A\uDD02\uD83A\uDD01\uD83A\uDD00"))
+    }
+
+    @Test
     fun `known limitation - ltr base paragraphs are treated as rtl base`() {
         // Extracted visual text has no paragraph context: any strong RTL
         // character selects the RTL paragraph convention, so the surrounding

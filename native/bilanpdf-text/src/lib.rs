@@ -543,6 +543,14 @@ pub fn is_rtl_js(input: &str) -> bool {
         );
     }
 
+    #[test]
+    fn bidi_handles_hebrew_persian_and_supplementary_rtl() {
+        assert_eq!("שלום", to_logical("םולש"));
+        assert_eq!("ایران", to_logical("ناریا"));
+        // Adlam is outside the BMP (U+1E900..); Rust iterates scalar values.
+        assert_eq!("\u{1E900}\u{1E901}\u{1E902}", to_logical("\u{1E902}\u{1E901}\u{1E900}"));
+    }
+
 /// Joins selected fragments in reading order, dropping blanks.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]

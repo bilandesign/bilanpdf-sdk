@@ -1,5 +1,6 @@
 package com.bilandesign.bilanpdf.viewer
 
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -1186,6 +1187,131 @@ class BilanPdfPageViewTest {
             second.isRecycled
         )
 
+        document.close()
+        file.delete()
+    }
+
+    @Test
+    fun invalidationDuringOpenKeepsViewUsable() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-invalidate-during-open.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDocument(document)
+            // Invalidate while page metrics/rendering may still be queued.
+            view.setRotation(90)
+            relayout(view)
+        }
+        assertTrue("render after invalidation timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        instrumentation.runOnMainSync {
+            val bitmap = view.cachedBitmapForTest(0)
+            assertNotNull(bitmap)
+            assertFalse(bitmap!!.isRecycled)
+            view.release()
+        }
+        document.close()
+        file.delete()
+    }
+
+    @Test
+    fun releaseWhileRenderIsPendingIsSafe() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-release-pending.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it) }
+            view.setDocument(document)
+            relayout(view)
+            view.release()
+        }
+        instrumentation.waitForIdleSync()
+        assertTrue("cached bitmap must be empty after release", view.cachedBitmapForTest(0) == null)
+        assertEquals(null, error.get())
+        document.close()
+        file.delete()
+    }
+
+    @Test
+    fun trimMemoryKeepsDisplayedPageBitmapAlive() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-trim-page.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        val displayed = view.cachedBitmapForTest(0)
+        assertNotNull(displayed)
+        assertFalse(displayed!!.isRecycled)
+
+        instrumentation.runOnMainSync {
+            view.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+        }
+        assertTrue("page cache should be empty after trimMemory", view.cachedBitmapForTest(0) == null)
+        assertFalse("displayed bitmap must not be recycled", displayed.isRecycled)
+        instrumentation.runOnMainSync { view.release() }
+        document.close()
+        file.delete()
+    }
+
+    @Test
+    fun trimMemoryKeepsDisplayedTileBitmapAlive() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-trim-tile.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("initial render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+
+        instrumentation.runOnMainSync {
+            view.setZoom(4f)
+            relayout(view)
+        }
+        waitFor(instrumentation) { view.isPageTiledForTest(0) }
+        waitFor(instrumentation) {
+            val tile = view.firstCachedTileForTest()
+            tile != null && view.imageForTest(0)?.isShowingBitmap(tile) == true
+        }
+        val displayedTile = view.firstCachedTileForTest()
+        assertNotNull(displayedTile)
+        assertFalse(displayedTile!!.isRecycled)
+
+        instrumentation.runOnMainSync {
+            view.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+        }
+        assertFalse("displayed tile must not be recycled", displayedTile.isRecycled)
+        instrumentation.runOnMainSync { view.release() }
         document.close()
         file.delete()
     }

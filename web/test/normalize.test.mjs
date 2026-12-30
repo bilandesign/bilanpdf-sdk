@@ -29,6 +29,9 @@ const bidiCorpus = [
   ['\u202Bةيبرعلا\u202C', 'العربية'],
   ['(ةيبرعلا)', '(العربية)'],
   ['hello ابحرم world', 'world مرحبا hello'],
+  ['םולש', 'שלום'],
+  ['ناریا', 'ایران'],
+  ['\u{1E902}\u{1E901}\u{1E900}', '\u{1E900}\u{1E901}\u{1E902}'],
   ['', ''],
 ];
 for (const [input, expected] of bidiCorpus) {
