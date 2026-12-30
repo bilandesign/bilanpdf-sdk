@@ -326,6 +326,50 @@ public class PdfToolsJavaTest {
         });
     }
 
+    @Test
+    public void transactionalEditCommitsAndRollsBackFromJava() throws Exception {
+        File source = new File(directory, "tx-source.pdf");
+        createPdf(source, "Java transactional page");
+        PdfToolsJava tools = new PdfToolsJava(context);
+
+        File destination = new File(directory, "tx-output.pdf");
+        tools.edit(
+                Uri.fromFile(source),
+                Uri.fromFile(destination),
+                null,
+                session -> {
+                    session.rotatePages(Arrays.asList(0), 90);
+                    session.setMetadata("Java tx", null, null, null, null, null);
+                }
+        );
+        try (PDDocument document = PDDocument.load(destination)) {
+            assertEquals(1, document.getNumberOfPages());
+            assertEquals(90, document.getPage(0).getRotation());
+            assertEquals("Java tx", document.getDocumentInformation().getTitle());
+        }
+
+        File failed = new File(directory, "tx-failed.pdf");
+        java.nio.file.Files.write(failed.toPath(), "sentinel".getBytes("UTF-8"));
+        try {
+            tools.edit(
+                    Uri.fromFile(source),
+                    Uri.fromFile(failed),
+                    null,
+                    session -> {
+                        session.rotatePages(Arrays.asList(0), 90);
+                        session.removePages(Arrays.asList(99));
+                    }
+            );
+            throw new AssertionError("expected PageIndexOutOfBoundsException");
+        } catch (Exception expected) {
+            assertTrue(
+                    "expected PageIndexOutOfBoundsException, got " + expected,
+                    expected instanceof com.bilandesign.bilanpdf.PageIndexOutOfBoundsException
+            );
+        }
+        assertEquals("sentinel", read(failed));
+    }
+
     private static byte[] readBytes(File file) throws Exception {
         try (FileInputStream input = new FileInputStream(file);
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {

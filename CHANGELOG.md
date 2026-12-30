@@ -27,6 +27,22 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Transactional PDF editing:** `PdfTools.openEditSession(source, password?)`
+  and `PdfTools.edit(source, destination, password?, block)` operate on one
+  in-memory working copy through `DocumentEditSession`. Supported operations
+  are `rotatePages`, `removePages`, `cropPages`, `setMetadata`, `addWatermark`
+  and `fillForm`, also representable as `PdfEditOperation` and summarized by
+  `PdfEditResult`. `commit(destination)` saves to a private temporary file
+  first and copies to the destination only after success; `rollback()`/`close()`
+  discard edits. Exposed through `PdfToolsJava.edit` and
+  `BilanPdfComposeTools.edit`.
+- **Resource limits and structured diagnostics:**
+  `PdfResourceLimits(maxInputBytes = 256 MB, maxOutputBytes = 512 MB,
+  maxPages = 10_000)` is accepted by `PdfTools(context, limits)` and enforced
+  in `load`, `write` and edit sessions. `BilanPdfException.errorCode` now
+  exposes a stable `BilanPdfErrorCode`, and
+  `ResourceLimitExceededException` reports `limitName`, `limitValue` and
+  `actualValue`.
 - **Native PDFium text layer integration (parity-gated):**
   `PdfBoxTextExtractor` and `PdfBoxTextPositionExtractor` accept
   `preferNativeText` (default `true`) and can use `NativePdfText` for

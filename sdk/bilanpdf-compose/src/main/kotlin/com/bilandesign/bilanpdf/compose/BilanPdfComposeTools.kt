@@ -3,10 +3,12 @@ package com.bilandesign.bilanpdf.compose
 import android.content.Context
 import android.graphics.RectF
 import android.net.Uri
+import com.bilandesign.bilanpdf.tools.DocumentEditSession
 import com.bilandesign.bilanpdf.tools.PdfAttachment
 import com.bilandesign.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesign.bilanpdf.tools.PdfDocumentComparison
 import com.bilandesign.bilanpdf.tools.PdfDocumentVisualDiff
+import com.bilandesign.bilanpdf.tools.PdfEditResult
 import com.bilandesign.bilanpdf.tools.PdfNupOptions
 import com.bilandesign.bilanpdf.tools.PdfPreflightReport
 import com.bilandesign.bilanpdf.tools.PdfVisualDiffOptions
@@ -34,6 +36,17 @@ import com.bilandesign.bilanpdf.tools.RedactionMode
 class BilanPdfComposeTools(context: Context) {
 
     private val tools = PdfTools(context.applicationContext)
+
+    /**
+     * Runs [block] on one working copy and commits only if the whole block
+     * succeeds; on failure the destination is untouched.
+     */
+    suspend fun edit(
+        source: Uri,
+        destination: Uri,
+        password: String? = null,
+        block: DocumentEditSession.() -> Unit
+    ): PdfEditResult = tools.edit(source, destination, password, block)
 
     suspend fun merge(sources: List<Uri>, destination: Uri) =
         tools.merge(sources, destination)

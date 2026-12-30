@@ -24,6 +24,15 @@
 - لا تستدعِ واجهات Flutter/Compose من غير الخيط الرئيسي.
 - الواجهات الحاجزة في `bilanpdf-java` تمنع نفسها على الخيط الرئيسي.
 
+## حدود الموارد وجلسات التحرير
+
+- `PdfResourceLimits(maxInputBytes = 256 MB، maxOutputBytes = 512 MB، maxPages = 10,000)` تُمرَّر إلى `PdfTools(context, limits)`.
+- تُطبَّق الحدود في كل تحميل (`load`) وفي كل كتابة (`write`) وفي `DocumentEditSession.commit`؛ التجاوز يرمي `ResourceLimitExceededException` برمز `RESOURCE_LIMIT`.
+- `DocumentEditSession` يملك نسخة `PDDocument` عاملة؛ يجب `commit` أو `rollback`/`close` دائمًا. `PdfTools.edit { ... }` يغلقه تلقائيًا في كل المسارات.
+- لا تُستخدم incremental save في جلسات التحرير أو بعد عمليات الأمان.
+- `BilanPdfException.errorCode` من `BilanPdfErrorCode` يعطي رمز تشخيص مستقرًا لكل استثناء (`DOCUMENT_PASSWORD`, `PAGE_OUT_OF_BOUNDS`, `RESOURCE_LIMIT`, `SESSION_CLOSED`, ...).
+- إلغاء الـcoroutine يُعاد رميه (`CancellationException`) ولا يُغلّف كخطأ تشغيل عادي.
+
 ## الذاكرة
 
 - كاش الصفحات وكاش المربعات كل منهما بحد أقصى `maxMemory / 8` تقريباً.

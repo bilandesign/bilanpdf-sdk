@@ -9,9 +9,12 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
+import android.provider.OpenableColumns
+import com.bilandesign.bilanpdf.BilanPdfErrorCode
 import com.bilandesign.bilanpdf.BilanPdfException
 import com.bilandesign.bilanpdf.DocumentPasswordException
 import com.bilandesign.bilanpdf.PageIndexOutOfBoundsException
+import com.bilandesign.bilanpdf.ResourceLimitExceededException
 import com.bilandesign.bilanpdf.nativebridge.NativeRedaction
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
@@ -53,10 +56,18 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.util.Matrix
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.FilterInputStream
+import java.io.FilterOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.Collections
 import java.util.IdentityHashMap
 
@@ -66,13 +77,52 @@ import java.util.IdentityHashMap
  * Every operation reads the source, writes a NEW document to [destination],
  * and never modifies the originals. Page indices are 0-based.
  */
-class PdfTools(context: Context) {
+class PdfTools @JvmOverloads constructor(
+    context: Context,
+    val limits: PdfResourceLimits = PdfResourceLimits()
+) {
 
-    private val appContext = context.applicationContext
+    internal val appContext: Context = context.applicationContext
     private val contentResolver: ContentResolver = appContext.contentResolver
 
     init {
         PDFBoxResourceLoader.init(appContext)
+    }
+
+    /**
+     * Opens a transactional editing session over [source].
+     *
+     * The returned [DocumentEditSession] must be committed or rolled back (or
+     * closed) by the caller; [edit] handles this automatically.
+     */
+    suspend fun openEditSession(
+        source: Uri,
+        password: String? = null
+    ): DocumentEditSession = operation {
+        DocumentEditSession(this, load(source, password))
+    }
+
+    /**
+     * Runs [block] as one transaction: edits are applied to a working copy and
+     * written to [destination] only if the block completes and commit succeeds.
+     * On any failure the working copy is discarded and [destination] is not
+     * touched (unless the final SAF copy itself fails after the save).
+     */
+    suspend fun edit(
+        source: Uri,
+        destination: Uri,
+        password: String? = null,
+        block: DocumentEditSession.() -> Unit
+    ): PdfEditResult = operation {
+        val document = load(source, password)
+        val session = DocumentEditSession(this, document)
+        try {
+            session.block()
+            session.commitInternal(destination)
+        } catch (t: Throwable) {
+            session.rollback()
+            throw t
+        }
     }
 
     /**
@@ -1864,12 +1914,18 @@ class PdfTools(context: Context) {
     private suspend fun <T> operation(block: () -> T): T = withContext(Dispatchers.IO) {
         try {
             block()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: BilanPdfException) {
             throw e
         } catch (e: IllegalArgumentException) {
             throw e
         } catch (e: Exception) {
-            throw BilanPdfException("PDF operation failed", e)
+            throw BilanPdfException(
+                "PDF operation failed",
+                e,
+                BilanPdfErrorCode.OPERATION_FAILED
+            )
         }
     }
 
@@ -1909,7 +1965,7 @@ class PdfTools(context: Context) {
         return embeddedFiles.names ?: emptyMap()
     }
 
-    private fun loadWatermarkFont(document: PDDocument): PDType0Font {
+    internal fun loadWatermarkFont(document: PDDocument): PDType0Font {
         val stream = try {
             appContext.assets.open(WATERMARK_FONT_ASSET)
         } catch (e: Exception) {
@@ -1958,9 +2014,22 @@ class PdfTools(context: Context) {
     }
 
     private fun load(uri: Uri, password: String? = null): PDDocument {
-        val input = contentResolver.openInputStream(uri)
-            ?: throw BilanPdfException("Cannot open $uri")
-        return try {
+        val knownSize = knownSizeOf(uri)
+        if (knownSize != null && knownSize > limits.maxInputBytes) {
+            throw ResourceLimitExceededException(
+                "inputBytes",
+                limits.maxInputBytes,
+                knownSize
+            )
+        }
+        val raw = contentResolver.openInputStream(uri)
+            ?: throw BilanPdfException(
+                "Cannot open $uri",
+                null,
+                BilanPdfErrorCode.IO_ERROR
+            )
+        val input = BoundedInputStream(raw, limits.maxInputBytes, "inputBytes")
+        val document = try {
             input.use {
                 PDDocument.load(it, password, MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY))
             }
@@ -1969,15 +2038,121 @@ class PdfTools(context: Context) {
                 "The document requires a password or the password is incorrect",
                 e
             )
+        } catch (e: BilanPdfException) {
+            throw e
         } catch (e: Exception) {
-            throw BilanPdfException("Failed to load PDF from $uri", e)
+            if (input.limitExceeded) {
+                throw ResourceLimitExceededException(
+                    "inputBytes",
+                    limits.maxInputBytes,
+                    input.bytesRead
+                )
+            }
+            throw BilanPdfException(
+                "Failed to load PDF from $uri",
+                e,
+                BilanPdfErrorCode.IO_ERROR
+            )
         }
+        if (document.numberOfPages > limits.maxPages) {
+            val pages = document.numberOfPages
+            document.close()
+            throw ResourceLimitExceededException(
+                "pages",
+                limits.maxPages.toLong(),
+                pages.toLong()
+            )
+        }
+        return document
+    }
+
+    private fun knownSizeOf(uri: Uri): Long? = try {
+        when (uri.scheme?.lowercase()) {
+            ContentResolver.SCHEME_FILE -> uri.path?.let(::File)?.length()
+            ContentResolver.SCHEME_CONTENT -> contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+            }
+            else -> null
+        }
+    } catch (_: Exception) {
+        null
     }
 
     private fun write(document: PDDocument, destination: Uri) {
+        if (document.numberOfPages > limits.maxPages) {
+            throw ResourceLimitExceededException(
+                "pages",
+                limits.maxPages.toLong(),
+                document.numberOfPages.toLong()
+            )
+        }
         val output = contentResolver.openOutputStream(destination, "w")
-            ?: throw BilanPdfException("Cannot open output $destination")
-        output.use { document.save(it) }
+            ?: throw BilanPdfException(
+                "Cannot open output $destination",
+                null,
+                BilanPdfErrorCode.IO_ERROR
+            )
+        BoundedOutputStream(output, limits.maxOutputBytes, "outputBytes").use {
+            document.save(it)
+        }
+    }
+
+    /**
+     * Saves the working document into a private cache file, enforcing the
+     * input page limit and the configured output byte limit before the
+     * destination is opened.
+     */
+    internal fun saveToTempFile(document: PDDocument): File {
+        if (document.numberOfPages > limits.maxPages) {
+            throw ResourceLimitExceededException(
+                "pages",
+                limits.maxPages.toLong(),
+                document.numberOfPages.toLong()
+            )
+        }
+        val temp = File.createTempFile("bilanpdf-edit-", ".pdf", appContext.cacheDir)
+        try {
+            FileOutputStream(temp).use { output ->
+                BoundedOutputStream(output, limits.maxOutputBytes, "outputBytes").use {
+                    document.save(it)
+                }
+            }
+        } catch (t: Throwable) {
+            temp.delete()
+            throw t
+        }
+        return temp
+    }
+
+    /** Copies a saved temporary file to a destination URI with the output limit enforced. */
+    internal fun copyFileToUri(file: File, destination: Uri) {
+        val output = contentResolver.openOutputStream(destination, "w")
+            ?: throw BilanPdfException(
+                "Cannot open output $destination",
+                null,
+                BilanPdfErrorCode.IO_ERROR
+            )
+        try {
+            FileInputStream(file).use { input ->
+                BoundedOutputStream(output, limits.maxOutputBytes, "outputBytes").use { out ->
+                    input.copyTo(out)
+                }
+            }
+        } catch (e: BilanPdfException) {
+            throw e
+        } catch (e: Exception) {
+            throw BilanPdfException(
+                "Failed to write output $destination",
+                e,
+                BilanPdfErrorCode.IO_ERROR
+            )
+        }
     }
 
     private fun PDDocument.requirePage(index: Int) {
@@ -1992,5 +2167,77 @@ class PdfTools(context: Context) {
         const val MAX_IMAGE_DIMENSION = 2048
         const val JPEG_QUALITY = 90
         const val WATERMARK_FONT_ASSET = "fonts/Amiri-Regular.ttf"
+    }
+}
+
+/** Counts bytes read from a stream and fails with RESOURCE_LIMIT above [limit]. */
+private class BoundedInputStream(
+    input: InputStream,
+    private val limit: Long,
+    private val limitName: String
+) : FilterInputStream(input) {
+
+    var bytesRead: Long = 0L
+        private set
+    var limitExceeded: Boolean = false
+        private set
+
+    override fun markSupported(): Boolean = false
+
+    override fun read(): Int {
+        val value = super.read()
+        if (value < 0) return value
+        count(1)
+        return value
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val read = super.read(b, off, len)
+        if (read > 0) count(read.toLong())
+        return read
+    }
+
+    override fun skip(n: Long): Long {
+        val skipped = super.skip(n)
+        if (skipped > 0) count(skipped)
+        return skipped
+    }
+
+    private fun count(amount: Long) {
+        val next = bytesRead + amount
+        if (next > limit) {
+            limitExceeded = true
+            bytesRead = next
+            throw ResourceLimitExceededException(limitName, limit, next)
+        }
+        bytesRead = next
+    }
+}
+
+/** Counts bytes written to a stream and fails with RESOURCE_LIMIT above [limit]. */
+private class BoundedOutputStream(
+    output: OutputStream,
+    private val limit: Long,
+    private val limitName: String
+) : FilterOutputStream(output) {
+
+    private var bytesWritten: Long = 0L
+
+    override fun write(b: Int) {
+        checkLimit(1L)
+        super.write(b)
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        checkLimit(len.toLong())
+        super.write(b, off, len)
+    }
+
+    private fun checkLimit(amount: Long) {
+        val next = bytesWritten + amount
+        if (next > limit) {
+            throw ResourceLimitExceededException(limitName, limit, next)
+        }
+        bytesWritten = next
     }
 }

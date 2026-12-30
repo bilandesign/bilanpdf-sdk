@@ -377,6 +377,55 @@ val tools = PdfTools(context)
 - التوقيع البصري لا يغني عن التوقيع الرقمي بالشهادات (`bilanpdf-signatures`).
 - `RedactionMode.SECURE` هو الافتراضي ويعيد رسم الصفحة؛ `SURGICAL` تجريبي ويتطلب مكتبة Rust/PDFium، ويحذف الكائنات المتقاطعة فقط. يطبّق الوضعان تطهيراً بنيوياً لمستوى المستند بعد الحجب: `/Info` وXMP (الكتالوج/الصفحات/الموارد وForm XObjects) و`/Thumb` و`/PieceInfo` و`/LastModified` و`/AcroForm` وwidgets وتعليقات الملفات والملفات المدمجة وJavaScript (`OpenAction`/`/AA`/شجرة الأسماء/أفعال التعليقات) وOutlines وStructTreeRoot وMarkInfo، مع إزالة `/Metadata` و`/AA` و`/AF` من الصفحات. هذا تطهير بنيوي وليس ضماناً شكلياً ضد كل بنية مخفية، والوضع الجراحي لم يخضع لمدقق خارجي؛ راجع الحدود في [PDF_TOOLS.md](PDF_TOOLS.md) قبل الاعتماد عليهما لحجب عالي الضمان.
 
+### التحرير التعاملي (Transactional Editing)
+
+لتنفيذ عدة عمليات كوحدة واحدة دون كتابة تناتج جزئي عند الفشل:
+
+```kotlin
+val result = tools.edit(source = sourceUri, destination = destinationUri) {
+    rotatePages(listOf(0), 90)
+    removePages(listOf(2))
+    addWatermark("BilanPDF")
+    setMetadata(title = "Edited")
+}
+println(result.pageCount)
+println(result.operations)
+```
+
+- `PdfTools.edit` يحمّل المستند مرة واحدة، يطبّق العمليات على نسخة عمل داخلية، ويكتب إلى الوجهة فقط إذا نجح كل شيء. أي استثناء داخل البلوك يلغي التغييرات ولا يلمس الوجهة.
+- `PdfTools.openEditSession(source, password?)` يعيد `DocumentEditSession` للتحكم اليدوي:
+  - `rotatePages(pages, rotation)`
+  - `removePages(pages)`
+  - `cropPages(pages, margins)`
+  - `setMetadata(title, author, subject, keywords, creator, producer)`
+  - `addWatermark(text, fontSize)`
+  - `fillForm(values)`
+  - `apply(PdfEditOperation)`
+  - `commit(destination)` (يفتح الملف بعد الحفظ ويغلق الجلسة)، أو `rollback()`/`close()` للإلغاء.
+- الالتزام (commit) يحفظ أولًا في ملف مؤقت خاص ثم ينسخ إلى الوجهة بعد نجاح الحفظ وفحص الحدود. لا يضمن مزود SAF ذرية النسخ النهائي إذا انقطع الاتصال أثناء النسخ، لكنه يمنع كتابة وجهة جزئية عند فشل الرسم/الحدود.
+- لا تُستخدم الكتابة التزايدية (incremental save) لأي عملية أمان (Redaction/التطهير/التوقيع)؛ الالتزام يعيد كتابة المستند كاملًا.
+- متاح من Java عبر `PdfToolsJava.edit(source, destination, password, Consumer<DocumentEditSession>)` ومن Compose عبر `BilanPdfComposeTools.edit(...)`.
+
+### حدود الموارد وبنية التشخيص
+
+```kotlin
+val tools = PdfTools(
+    context,
+    limits = PdfResourceLimits(
+        maxInputBytes = 64L * 1024 * 1024,
+        maxOutputBytes = 128L * 1024 * 1024,
+        maxPages = 5_000
+    )
+)
+```
+
+- `PdfResourceLimits` الافتراضي: 256 MB إدخال، 512 MB إخراج، 10,000 صفحة. يُطبَّق على كل عمليات `PdfTools` في التحميل والكتابة، وعلى جلسات التحرير.
+- تجاوز أي حد يرمي `ResourceLimitExceededException` (يمتد `BilanPdfException`) مع `limitName` و`limitValue` و`actualValue`.
+- `BilanPdfException.errorCode` يعيد رمزًا مستقرًا من `BilanPdfErrorCode`: `UNKNOWN`, `INVALID_ARGUMENT`, `DOCUMENT_CORRUPT`, `DOCUMENT_PASSWORD`, `DOCUMENT_CLOSED`, `PAGE_OUT_OF_BOUNDS`, `UNSUPPORTED_SOURCE`, `RESOURCE_LIMIT`, `IO_ERROR`, `OPERATION_FAILED`, `SESSION_CLOSED`.
+- الاستثناءات المدمجة تحدد رموزها: `DocumentClosedException` → `DOCUMENT_CLOSED`، `PageIndexOutOfBoundsException` → `PAGE_OUT_OF_BOUNDS`، `UnsupportedDocumentSourceException` → `UNSUPPORTED_SOURCE`، `CorruptPdfException` → `DOCUMENT_CORRUPT`، `DocumentPasswordException` → `DOCUMENT_PASSWORD`، `ResourceLimitExceededException` → `RESOURCE_LIMIT`.
+- `PdfTools(context, limits)` متاح من Java عبر `new PdfTools(context, limits)` و`PdfToolsJava(context, limits)`.
+- في الأدوات المباشرة (التي تكتب إلى الوجهة أثناء الحفظ) قد يبقى جزء مكتوب من الوجهة إذا تجاوز الإخراج الحد أثناء الكتابة؛ جلسة التحرير (`DocumentEditSession`) تكتب إلى ملف مؤقت أولًا فلا تُلمس الوجهة عند فشل الحفظ أو الحدود.
+
 ### فحص Preflight البنيوي
 
 ```kotlin

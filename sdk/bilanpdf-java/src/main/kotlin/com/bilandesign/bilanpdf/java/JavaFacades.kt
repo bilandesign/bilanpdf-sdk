@@ -38,8 +38,10 @@ import com.bilandesign.bilanpdf.tools.PdfAttachment
 import com.bilandesign.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesign.bilanpdf.tools.PdfDocumentComparison
 import com.bilandesign.bilanpdf.tools.PdfDocumentVisualDiff
+import com.bilandesign.bilanpdf.tools.PdfEditResult
 import com.bilandesign.bilanpdf.tools.PdfNupOptions
 import com.bilandesign.bilanpdf.tools.PdfPreflightReport
+import com.bilandesign.bilanpdf.tools.PdfResourceLimits
 import com.bilandesign.bilanpdf.tools.PdfVisualDiffOptions
 import com.bilandesign.bilanpdf.tools.PdfAProfile
 import com.bilandesign.bilanpdf.tools.PdfAPreparationResult
@@ -53,6 +55,7 @@ import com.bilandesign.bilanpdf.tools.PdfRadioGroupWidget
 import com.bilandesign.bilanpdf.tools.PdfStampPlacement
 import com.bilandesign.bilanpdf.tools.PdfTextWidget
 import com.bilandesign.bilanpdf.tools.PdfTools
+import com.bilandesign.bilanpdf.tools.DocumentEditSession
 import com.bilandesign.bilanpdf.tools.RedactionMode
 import com.bilandesign.bilanpdf.viewer.BilanPdfPageView
 import com.bilandesign.bilanpdf.viewer.PageAnnotationMark
@@ -69,9 +72,25 @@ import java.util.function.IntConsumer
  * Every method blocks the calling thread until the operation finishes, so
  * call it from a background thread on Android (never the main thread).
  */
-class PdfToolsJava(context: Context) {
+class PdfToolsJava @JvmOverloads constructor(
+    context: Context,
+    limits: PdfResourceLimits = PdfResourceLimits()
+) {
 
-    private val tools = PdfTools(context)
+    private val tools = PdfTools(context, limits)
+
+    /**
+     * Applies the operations performed by [block] on a working copy and writes
+     * the result to [destination] only if the whole block succeeds.
+     */
+    fun edit(
+        source: Uri,
+        destination: Uri,
+        password: String?,
+        block: Consumer<DocumentEditSession>
+    ): PdfEditResult = blocking {
+        tools.edit(source, destination, password) { block.accept(this) }
+    }
 
     fun merge(sources: List<Uri>, destination: Uri) =
         blocking { tools.merge(sources, destination) }

@@ -8,9 +8,11 @@ import android.graphics.RectF
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.bilandesign.bilanpdf.BilanPdfErrorCode
 import com.bilandesign.bilanpdf.BilanPdfException
 import com.bilandesign.bilanpdf.DocumentPasswordException
 import com.bilandesign.bilanpdf.PageIndexOutOfBoundsException
+import com.bilandesign.bilanpdf.ResourceLimitExceededException
 import com.bilandesign.bilanpdf.nativebridge.NativeRedaction
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSStream
@@ -1330,6 +1332,130 @@ class PdfToolsTest {
             assertEquals(1, annotations.size)
             assertEquals("KEEP-NOTE", annotations[0].contents)
         }
+    }
+
+    @Test
+    fun editSessionAppliesOperationsAndCommitsTransactionally() = runBlocking {
+        val destination = output("tx-rotate-remove-watermark.pdf")
+        val result = tools.edit(Uri.fromFile(source), destination) {
+            rotatePages(listOf(0), 90)
+            removePages(listOf(2))
+            addWatermark("BILANPDF")
+            setMetadata(title = "Transactional", author = "BilanDesign")
+        }
+
+        assertEquals(2, result.pageCount)
+        assertEquals(4, result.operations.size)
+        val file = File(destination.path!!)
+        PDDocument.load(file).use { document ->
+            assertEquals(2, document.numberOfPages)
+            assertEquals(90, document.pages[0].rotation)
+            assertEquals("Transactional", document.documentInformation.title)
+            assertEquals("BilanDesign", document.documentInformation.author)
+            for (page in document.pages) {
+                val content = StringBuilder()
+                val streams = page.contentStreams
+                while (streams.hasNext()) {
+                    content.append(
+                        streams.next().createInputStream().bufferedReader().readText()
+                    )
+                }
+                val text = content.toString()
+                assertTrue(
+                    "watermark missing in transactional output",
+                    text.contains("BILANPDF") || text.contains("42494C414E504446")
+                )
+            }
+        }
+        assertTrue(pageText(file, 2).contains("Page 2"))
+    }
+
+    @Test
+    fun editSessionLeavesDestinationUntouchedWhenBlockFails() = runBlocking {
+        val destination = output("tx-failed.pdf")
+        val destinationFile = File(destination.path!!)
+        val sentinel = "untouched-destination".toByteArray()
+        destinationFile.writeBytes(sentinel)
+
+        try {
+            tools.edit(Uri.fromFile(source), destination) {
+                rotatePages(listOf(0), 90)
+                removePages(listOf(99))
+            }
+            fail("expected PageIndexOutOfBoundsException")
+        } catch (_: PageIndexOutOfBoundsException) {
+            // expected
+        }
+
+        assertEquals(
+            String(sentinel),
+            String(destinationFile.readBytes())
+        )
+    }
+
+    @Test
+    fun editSessionClosesAfterCommitAndRejectsFurtherOperations() = runBlocking {
+        val session = tools.openEditSession(Uri.fromFile(source))
+        val destination = output("tx-manual.pdf")
+        session.rotatePages(listOf(0), 90)
+        val result = session.commit(destination)
+        assertEquals(1, result.operations.size)
+        assertTrue(session.isClosed)
+
+        val error = try {
+            session.removePages(listOf(0))
+            null
+        } catch (e: BilanPdfException) {
+            e
+        }
+        assertTrue(error is BilanPdfException)
+        assertEquals(BilanPdfErrorCode.SESSION_CLOSED, error!!.errorCode)
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            assertEquals(3, document.numberOfPages)
+            assertEquals(90, document.pages[0].rotation)
+        }
+    }
+
+    @Test
+    fun resourceLimitsRejectOversizedInputPagesAndOutput() = runBlocking {
+        val tinyInput = PdfTools(context, PdfResourceLimits(maxInputBytes = 128L))
+        val inputError = try {
+            tinyInput.extractText(Uri.fromFile(source))
+            null
+        } catch (e: ResourceLimitExceededException) {
+            e
+        }
+        assertTrue("expected RESOURCE_LIMIT for input", inputError != null)
+        assertEquals("inputBytes", inputError!!.limitName)
+        assertEquals(BilanPdfErrorCode.RESOURCE_LIMIT, inputError.errorCode)
+
+        val onePage = PdfTools(context, PdfResourceLimits(maxPages = 1))
+        val pagesError = try {
+            onePage.extractText(Uri.fromFile(source))
+            null
+        } catch (e: ResourceLimitExceededException) {
+            e
+        }
+        assertTrue("expected RESOURCE_LIMIT for pages", pagesError != null)
+        assertEquals("pages", pagesError!!.limitName)
+        assertEquals(BilanPdfErrorCode.RESOURCE_LIMIT, pagesError.errorCode)
+
+        val smallOutput = PdfTools(context, PdfResourceLimits(maxOutputBytes = 100L))
+        val outputError = try {
+            smallOutput.rotatePages(
+                Uri.fromFile(source),
+                listOf(0),
+                90,
+                output("tx-output-limit.pdf")
+            )
+            null
+        } catch (e: ResourceLimitExceededException) {
+            e
+        }
+        assertTrue("expected RESOURCE_LIMIT for output", outputError != null)
+        assertEquals("outputBytes", outputError!!.limitName)
+        assertEquals(BilanPdfErrorCode.RESOURCE_LIMIT, outputError.errorCode)
     }
 
     @Test

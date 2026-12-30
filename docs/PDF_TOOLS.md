@@ -1,6 +1,6 @@
 # أدوات معالجة PDF (bilanpdf-tools)
 
-**آخر تحديث:** 29 ديسمبر 2026
+**آخر تحديث:** 30 ديسمبر 2026
 
 الوحدة `sdk/bilanpdf-tools` مبنية على PDFBox-Android (Apache-2.0). كل عملية تقرأ المصدر وتكتب **ملفاً جديداً** عند الوجهة؛ لا يُعدّل الأصل أبداً.
 
@@ -44,6 +44,24 @@
 
 جميع الفهارس **0-based**، وتُرمى `PageIndexOutOfBoundsException` عند تجاوز الحدود.
 
+## التحرير التعاملي (Transactional Editing)
+
+- `PdfTools.openEditSession(source, password?)` يعيد `DocumentEditSession` يعمل على نسخة ذاكرة من المستند.
+- العمليات المدعومة في الجلسة: `rotatePages`، `removePages`، `cropPages`، `setMetadata`، `addWatermark`، `fillForm`، و`apply(PdfEditOperation)`؛ ويمكن تسجيلها في قائمة `operations`.
+- `PdfTools.edit(source, destination, password, block)` يطبّق البلوك كاملًا ثم يلتزم (commit) إلى `destination`؛ إذا رمي البلوك استثناءً تُلغى التغييرات ولا تُفتح الوجهة.
+- `commit(destination)` يحفظ في ملف مؤقت داخل `cacheDir` أولًا، يفحص حدود الإخراج والصفحات، ثم ينسخ للوجهة؛ ثم يغلق المستند. `rollback()`/`close()` يلغيان كل شيء.
+- لا تُستخدم كتابة PDF تزايدية بعد Redaction/التطهير/التوقيع.
+- متاح من Java: `PdfToolsJava.edit(...)`، ومن Compose: `BilanPdfComposeTools.edit(...)`.
+
+## حدود الموارد والتشخيص
+
+- `PdfTools(context, limits = PdfResourceLimits(maxInputBytes, maxOutputBytes, maxPages))`.
+- الافتراضي: 256 MB إدخال، 512 MB إخراج، 10,000 صفحة.
+- يُطبَّق على كل العمليات عبر `load` و`write` وعلى جلسات التحرير.
+- عند التجاوز: `ResourceLimitExceededException` مع `limitName` و`limitValue` و`actualValue`.
+- كل `BilanPdfException` يحمل `errorCode: BilanPdfErrorCode` (انظر `API_GUIDE.md` و`docs/RESOURCE_MANAGEMENT.md`).
+- في العمليات المباشرة قد تترك الكتابة المتجاوزة للحد جزءًا من الوجهة؛ استخدم جلسة التحرير إن أردت عدم لمس الوجهة عند الفشل.
+
 ## الحجب (redaction)
 
 - `regionsByPage` خريطة صفحة (0-based) إلى قائمة مستطيلات `RectF` مطبّعة 0..1 نسبةً إلى الصفحة المعروضة (بعد `/Rotate` و`CropBox`)، وأصل الإحداثيات أعلى اليسار.
@@ -65,8 +83,10 @@
 
 ## الاختبارات
 
-44 اختباراً instrumented على محاكي 16 KB تغطي كل عملية أعلاه، بما فيها:
+52 اختباراً instrumented على محاكي 16 KB تغطي كل عملية أعلاه (بما فيها التحرير التعاملي وحدود الموارد)، بما فيها:
 
+- جلسة التحرير التعاملي: تطبيق تدوير + حذف صفحة + علامة مائية + بيانات وصفية ثم commit، والتحقق من الناتج؛ وإلغاء الجلسة عند فشل عملية مع بقاء الوجهة الأصلية دون تعديل؛ و`trimMemory`/`release` وحالات إغلاق الجلسة.
+- حدود الموارد: رفض حجم الإدخال، وعدد الصفحات، وحجم الإخراج بـ`ResourceLimitExceededException` ورمز `RESOURCE_LIMIT`.
 - وجود أرقام الصفحات في الملف الناتج.
 - وجود نص العلامة المائية داخل تدفق محتوى كل صفحة؛ ومفتاح خط Type0 مضمّن مع علامة مائية عربية وتطابق أحرف يثبّت أنها بُنيت فعلياً من Amiri بصيغة عربية سياقية.
 - المرفقات: إضافة ملفين، قائمة الاسم والحجم والوصف/MIME، استخراج المحتوى، ورفض ملف مفقود.
