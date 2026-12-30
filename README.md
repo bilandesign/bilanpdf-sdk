@@ -44,7 +44,7 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
   - Recognition of page images, text extraction and creation of searchable PDFs.
 
 - **PDF tools (`bilanpdf-tools`)**
-  - 32 operations: merge, extract/remove/reorder/insert/crop/rotate pages,
+  - 34 operations: merge, extract/remove/reorder/insert/crop/rotate pages,
     page numbers, watermarks (including Arabic with Amiri), password
     protection, images to PDF, form fields and filling, flattening, image
     extraction/stamping, compression, metadata, attachments, N-up, text

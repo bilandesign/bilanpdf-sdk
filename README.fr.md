@@ -39,7 +39,7 @@
   - Reconnaissance d'images de pages, extraction de texte et création de PDF interrogeables.
 
 - **Outils PDF (`bilanpdf-tools`)**
-  - 32 opérations : fusion, extraction/suppression/réorganisation/insertion/recadrage/rotation de pages, numérotation, filigranes (dont l'arabe avec Amiri), protection par mot de passe, images vers PDF, champs de formulaire et remplissage, aplatissement, extraction/incrustation d'images, compression, métadonnées, pièces jointes, N-up, comparaison de texte, préparation PDF/A, optimisation, caviardage sécurisé et chirurgical.
+  - 34 opérations : fusion, extraction/suppression/réorganisation/insertion/recadrage/rotation de pages, numérotation, filigranes (dont l'arabe avec Amiri), protection par mot de passe, images vers PDF, champs de formulaire et remplissage, aplatissement, extraction/incrustation d'images, compression, métadonnées, pièces jointes, N-up, comparaison de texte, préparation PDF/A, optimisation, caviardage sécurisé et chirurgical.
   - La portée exacte et les approximations sont dans [docs/PDF_TOOLS.md](docs/PDF_TOOLS.md).
 
 - **Annotations (`bilanpdf-annotations`)**

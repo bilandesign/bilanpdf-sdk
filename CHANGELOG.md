@@ -18,6 +18,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Native PDFium text layer integration (parity-gated):**
+  `PdfBoxTextExtractor` and `PdfBoxTextPositionExtractor` accept
+  `preferNativeText` (default `true`) and can use `NativePdfText` for
+  documents up to 32 MB. Native text is accepted only when its normalized
+  text matches PDFBox's normalized page text, so pages whose glyphs are
+  wrapped in `/ActualText` (common in Chrome/Skia print output and otherwise
+  omitted by PDFium) remain searchable and selectable through PDFBox. Added
+  `NativeTextLayoutTest` (5 JVM tests) covering the acceptance/fallback rules.
 - **AndroidPdfViewer parity completion:** `zoomTo(float)` now follows the
   original unclamped behavior (positive finite value required) while
   `zoomCenteredTo`, `zoomCenteredRelativeTo`, `zoomWithAnimation` and pinch
@@ -104,6 +112,9 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Fixed
 
+- `PdfBoxTextExtractor` and `PdfBoxTextPositionExtractor` no longer read an
+  unbounded PDF fully into memory for native text: the input must have a
+  known size at or below 32 MB; otherwise PDFBox streams it as before.
 - Resource leaks in Compose `rememberBilanPdfDocument`, Flutter Android/iOS
   view registries and database reuse, `PdfiumEngine.openUri`/`openRemoteUrl`,
   legacy `AssetSource`/`FileSource`/`UriSource`/`UrlSource`, `BilanPdfPageView`

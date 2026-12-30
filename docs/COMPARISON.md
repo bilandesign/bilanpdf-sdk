@@ -14,7 +14,7 @@ BilanPDF's own verified status is in [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md).
 | PDF rendering on Android | ✅ | ✅ | ✅ (engine only) | ❌ | ✅ | Web |
 | Text search (Arabic aware) | ✅ FTS5/BM25 | ❌ | ❌ | ✅ extraction only | ✅ | ✅ |
 | OCR | ✅ optional | ❌ | ❌ | ❌ | ❌ | ❌ |
-| PDF editing (merge, crop, forms, compress, ...) | ✅ 32 operations | ❌ | ❌ | ✅ partial | ✅ | ❌ |
+| PDF editing (merge, crop, forms, compress, ...) | ✅ 34 operations | ❌ | ❌ | ✅ partial | ✅ | ❌ |
 | Digital signatures (PAdES, LTA) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Annotations / highlights | ✅ | partial | ❌ | ✅ | ✅ | ✅ |
 | Document library (tags, favorites, history, backup) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -38,7 +38,7 @@ Flutter apps use `bilanpdf-compose` and the Flutter plugin respectively; see
 | Capability | BilanPDF | PSPDFKit (Nutrient) | Apryse (PDFTron) | Adobe PDF Library | Foxit SDK |
 |---|---|---|---|---|---|
 | Multi-platform rendering | Android (iOS unverified) | ✅ Android/iOS/Web | ✅ | ✅ | ✅ |
-| Advanced editing and conversion | Partial (32 operations, with documented approximations) | ✅ | ✅ | ✅ | ✅ |
+| Advanced editing and conversion | Partial (34 operations, with documented approximations) | ✅ | ✅ | ✅ | ✅ |
 | PAdES / LTV signatures | ✅ (no external validator yet) | ✅ certified | ✅ certified | ✅ | ✅ |
 | OCR | ✅ Tesseract | ✅ | ✅ | ✅ | ✅ |
 | Commercial support / SLA | ❌ | ✅ | ✅ | ✅ | ✅ |

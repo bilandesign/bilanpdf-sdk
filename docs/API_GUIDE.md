@@ -300,7 +300,9 @@ if (result.isSuccess) {
 }
 ```
 
-يعيد `NativePdfText` محارف Unicode مع مربعات مطبّعة للصفحة المعروضة (`0..1`، أصل أعلى-يسار، مع تطبيق `/Rotate` و`CropBox` عبر مصفوفة صفحة PDFium) وترتيب استخراج PDFium الخام من دون حل bidi؛ لا يُعد بديلاً كاملاً عن `PdfBoxTextPositionExtractor` (البحث والتحديد ما زالا يستخدمانه)، وتحويل العربية البصرية يبقى heuristic `ArabicText.toLogical` الموثق وليس UAX #9. عند غياب المكتبة الأصلية أو القفل المشترك أو تعذر فتح المستند يعيد أخطاء `ERROR_*` بدل الاستثناء.
+يعيد `NativePdfText` محارف Unicode مع مربعات مطبّعة للصفحة المعروضة (`0..1`، أصل أعلى-يسار، مع تطبيق `/Rotate` و`CropBox` عبر مصفوفة صفحة PDFium) وترتيب استخراج PDFium الخام من دون حل bidi؛ وتحويل العربية البصرية يبقى heuristic `ArabicText.toLogical` الموثق وليس UAX #9. عند غياب المكتبة الأصلية أو القفل المشترك أو تعذر فتح المستند يعيد أخطاء `ERROR_*` بدل الاستثناء.
+
+يمكن تمرير `preferNativeText = true` (الافتراضي) إلى `PdfBoxTextExtractor` و`PdfBoxTextPositionExtractor` لاستخدام `NativePdfText` كمصدر مساعد للمستندات حتى 32 MB. لا يُقبل النص الأصلي إلا إذا طابق نص PDFBox بعد `TextNormalizer.normalize`، لأن PDFium قد يُسقط المحارف الموجودة داخل `/ActualText` (شائع في PDF المصدّرة من Chrome/Skia)؛ عند الاختلاف يبقى PDFBox هو المرجع. الملفات الأكبر أو مجهولة الحجم تُقرأ عبر PDFBox بالتدفق دون تحميلها كاملة في الذاكرة.
 
 ---
 
@@ -667,7 +669,7 @@ Button(onClick = {
 
 merge.error?.let { Text(it.message.orEmpty()) }
 
-kit.tools          // 32 عملية PDF + النماذج + redact
+kit.tools          // 34 عملية PDF + النماذج + redact
 kit.storage        // البحث والفهرسة، المكتبة، بيانات القراءة، النسخ الاحتياطي
 kit.ocr            // استخراج النص وPDF قابل للبحث
 kit.signing        // التوقيع والتحقق (PAdES)
@@ -676,7 +678,7 @@ kit.export         // نص/Markdown/صور الصفحات/التعليقات/DOC
 
 - كل دوال `kit.tools` و`kit.storage` و`kit.ocr` و`kit.export` هي `suspend` وآمنة للاستدعاء من الخيط الرئيسي. `BilanPdfOperationState.run` يتتبع `isRunning` و`result` و`error` ويعيد رمي `CancellationException`.
 - يمكن إنشاء الواجهات منفصلة (`BilanPdfComposeTools(context)`، `BilanPdfComposeStorage(context, database)`، `BilanPdfComposeOcr(context)`، `BilanPdfComposeSigning()`، `BilanPdfComposeExport(context)`). عند تمرير قاعدة بيانات خاصة استخدم `BilanPdfComposeKit(context, database)` واغلق القاعدة بنفسك.
-- `BilanPdfComposeTools` يغطي 32 عملية: `merge`, `extractPages`, `removePages`, `reorderPages`, `insertPages`, `cropPages`, `setMetadata`, `rotatePages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `imagesToPdf`, `stampImage`, `extractText`, `formFields`, `fillForm`, `extractImages`, `compressPdf`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `flattenForm`, `listAttachments`, `nUp`, `compareText`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `redact`. الحجب الافتراضي آمن:
+- `BilanPdfComposeTools` يغطي 34 عملية: `merge`, `extractPages`, `removePages`, `reorderPages`, `insertPages`, `cropPages`, `setMetadata`, `rotatePages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `imagesToPdf`, `stampImage`, `extractText`, `formFields`, `fillForm`, `extractImages`, `compressPdf`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `flattenForm`, `listAttachments`, `nUp`, `compareText`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `redact`. الحجب الافتراضي آمن:
 
 ```kotlin
 kit.tools.redact(

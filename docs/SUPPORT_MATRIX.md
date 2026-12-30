@@ -1,6 +1,6 @@
 # Support matrix
 
-**Last updated:** 29 December 2026  
+**Last updated:** 30 December 2026  
 **Latest published release:** `0.2.0` on Maven Central.
 
 This page describes what BilanPDF SDK implements, what has been tested, and
@@ -28,17 +28,17 @@ in [TESTING.md](../TESTING.md).
 | `bilanpdf-engine-pdfium` | ✅ | `PdfiumEngine` (pdfium-android), region rendering, `RemoteUrl`, structure pre-check, `AndroidPdfRendererEngine` (opt-in OS `PdfRenderer` + PDFBox) | Native PDFium crashes, missing glyphs and bundled-library CVEs remain upstream |
 | `bilanpdf-viewer` | ✅ | `BilanPdfPageView`: vertical/horizontal/two-page modes, WIDTH/HEIGHT/BOTH fit, `fitEachPage`, `autoSpacing`, spacing, RTL, zoom, snap/fling, tiles, rotation, selection, marker highlights, links, `onDrawPage` | External page callers must call `release()` when done |
 | `bilanpdf-storage` | ✅ | Room schema v9, library and locations, tags/folders, reading data, FTS index, backup and rollback-safe restore | Restore targets the default database name |
-| `bilanpdf-search` | ✅ | PDFBox text extraction, Arabic/Latin normalization, FTS5 `bm25()` search, snippets | `ArabicText.toLogical` is a documented heuristic, not full UAX #9; native PDFium text layer is not yet wired into search/selection |
+| `bilanpdf-search` | ✅ | PDFBox text extraction (optionally cross-checked with `NativePdfText`), Arabic/Latin normalization, FTS5 `bm25()` search, snippets | `ArabicText.toLogical` is a documented heuristic, not full UAX #9; `PdfBoxTextExtractor`/`PdfBoxTextPositionExtractor` accept native text only when its normalized text equals PDFBox's, because PDFium can omit glyphs under `/ActualText` |
 | `bilanpdf-duplicates` | ✅ | Streaming SHA-256 fingerprints, change detection, byte-identical verification, merging | Byte verification requires a hasher that can reopen the stream |
 | `bilanpdf-annotations` | 🟡 | Export/import Highlight, Underline, StrikeOut, Squiggly and text Note annotations | `INK` is not supported; rotated pages are rejected on export and skipped on import |
-| `bilanpdf-tools` | ✅ | 32 PDF operations: pages, forms, images, metadata, attachments, N-up, text and visual comparison, PDF/A preparation, optimization, secure/surgical redaction, plus structural `preflight` report | See [PDF_TOOLS.md](PDF_TOOLS.md) for per-operation approximations; preflight is not a PDF/A certification; visual diff is resolution/threshold dependent |
+| `bilanpdf-tools` | ✅ | 34 PDF operations: pages, forms, images, metadata, attachments, N-up, text and visual comparison, PDF/A preparation, optimization, secure/surgical redaction, plus structural `preflight` report | See [PDF_TOOLS.md](PDF_TOOLS.md) for per-operation approximations; preflight is not a PDF/A certification; visual diff is resolution/threshold dependent |
 | `bilanpdf-ocr` | ✅ | Tesseract OCR (Arabic and English bundled), page extraction, searchable PDF creation | Extra languages require their tessdata files; rotated scanned pages are skipped by `OcrPdfWriter` |
 | `bilanpdf-signatures` | ✅ | PAdES-style CMS signing, AcroForm signature fields, DocMDP certification, FieldMDP restrictions (`PdfFieldMdp`), signature field listing, RFC 3161 timestamps, DSS/VRI, OCSP/CRL, LTA archive timestamps and verification | External validation (Adobe/veraPDF/DSS) has not been run; full DocMDP modification classification is limited to the declared permission and `coversWholeDocument` |
 | `bilanpdf-export` | ✅ | Export text, Markdown, HTML, page PNG, annotations and DOCX | HTML/DOCX are text-oriented and do not preserve the original PDF layout |
 | `bilanpdf-compose` | ✅ | `BilanPdfViewer`, `BilanPdfViewerState`, `BilanPdfDocumentViewModel`/`BilanPdfDocumentHost`, `BilanPdfComposeKit`, `BilanPdfOperationState`, tool/storage/OCR/signing/export wrappers | Some newer tool wrappers are tested at the `PdfTools` level rather than individually through Compose |
 | `bilanpdf-java` | ✅ | Blocking Java facades for viewer listeners, tools, search, storage, annotations, signatures and export | Call from a background thread |
-| `bilanpdf-native` | ✅ | Rust/JNI text normalization, heuristic bidi helpers, native PDFium text layer (`NativePdfText`) and surgical redaction; 16 KB-aligned native output in CI | `NativeText`/`NativePdfText` are not yet wired into production search/selection; surgical redaction requires the native library |
-| `bilanpdf-compat-androidpdfviewer` | 🟡 | Public `com.github.barteksc.pdfviewer` API replacement over BilanPDF, including legacy resources and Java compatibility | Package-private AndroidPdfViewer internals are not reimplemented; `zoomTo` is clamped; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md) |
+| `bilanpdf-native` | ✅ | Rust/JNI text normalization, heuristic bidi helpers, native PDFium text layer (`NativePdfText`) and surgical redaction; 16 KB-aligned native output in CI | `NativeText` is used by parity tests; `NativePdfText` is an optional, parity-gated text source for search/selection (bounded inputs only); surgical redaction requires the native library |
+| `bilanpdf-compat-androidpdfviewer` | 🟡 | Public `com.github.barteksc.pdfviewer` API replacement over BilanPDF, including legacy resources, Java compatibility and lightweight package-private type names | The package-private types are compatibility placeholders, not AndroidPdfViewer's rendering pipeline; `zoomTo` follows the original unclamped behavior; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md) |
 
 ## Platform support
 
@@ -62,9 +62,13 @@ in [TESTING.md](../TESTING.md).
   resolve paragraph base direction, weak/neutral types or bracket mirroring,
   and they discard bidi control characters. See
   [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md).
-- `NativePdfText` returns PDFium extraction order without bidi resolution and is
-  not yet wired into search, selection or highlighting; PDFBox remains in use
-  there.
+- `NativePdfText` returns PDFium extraction order without bidi resolution.
+  `PdfBoxTextExtractor` and `PdfBoxTextPositionExtractor` can use it for
+  documents up to 32 MB, but only when its normalized text matches PDFBox's
+  page text; otherwise PDFBox remains authoritative. This is required because
+  PDFium can omit glyphs wrapped in marked-content `/ActualText` (common in
+  Chrome/Skia print output), which would otherwise make Arabic text and
+  searches incomplete.
 - DOCX and HTML export preserve text, RTL and page breaks, not the original
   layout, images or links.
 - PDF/A preparation writes XMP and removes active content but does not claim

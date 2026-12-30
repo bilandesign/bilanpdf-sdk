@@ -1,9 +1,12 @@
 package com.bilandesign.bilanpdf.search
 
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import com.bilandesign.bilanpdf.BilanPdfException
 import com.bilandesign.bilanpdf.PageIndexOutOfBoundsException
+import com.bilandesign.bilanpdf.nativebridge.NativePdfText
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -11,17 +14,25 @@ import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Extracts word rectangles with PDFBox text positions.
+ * Extracts word rectangles with PDFBox text positions, optionally using the
+ * native PDFium text layer as a coordinate source.
  *
  * Coordinates come from [TextPosition.getXDirAdj] / [TextPosition.getYDirAdj]
- * (top-left origin) and are normalized by the page crop box. The document is
- * loaded per call; callers should cache per page.
+ * (top-left origin) and are normalized by the page crop box. The native layer
+ * is only used when its normalized text matches PDFBox's text for the page;
+ * PDFium can omit glyphs under `/ActualText`, so PDFBox remains the fallback.
+ * The document is loaded per call; callers should cache per page.
  */
-class PdfBoxTextPositionExtractor(context: Context) {
+class PdfBoxTextPositionExtractor @JvmOverloads constructor(
+    context: Context,
+    private val preferNativeText: Boolean = true
+) {
 
     private val appContext = context.applicationContext
 
@@ -32,34 +43,91 @@ class PdfBoxTextPositionExtractor(context: Context) {
     suspend fun extractPage(uri: Uri, pageIndex: Int): PageTextLayer =
         withContext(Dispatchers.IO) {
             require(pageIndex >= 0) { "pageIndex must be >= 0" }
+            val nativeBytes = readForNative(uri)
+            val stream = nativeBytes?.let(::ByteArrayInputStream)
+                ?: appContext.contentResolver.openInputStream(uri)
+                ?: throw BilanPdfException("Cannot open $uri")
 
-            appContext.contentResolver.openInputStream(uri).use { input ->
-                if (input == null) throw BilanPdfException("Cannot open $uri")
-
-                PDDocument.load(input, null, MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY))
-                    .use { document ->
-                        if (pageIndex >= document.numberOfPages) {
-                            throw PageIndexOutOfBoundsException(pageIndex, document.numberOfPages)
-                        }
-
-                        val box = document.getPage(pageIndex).cropBox
-                        val collector = PositionCollector().apply {
-                            startPage = pageIndex + 1
-                            endPage = pageIndex + 1
-                        }
-                        collector.getText(document)
-
-                        PageTextLayer(
-                            widthPoints = box.width,
-                            heightPoints = box.height,
-                            runs = collector.toRuns(box.width, box.height)
-                        )
+            stream.use { input ->
+                PDDocument.load(
+                    input,
+                    null,
+                    MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY)
+                ).use { document ->
+                    if (pageIndex >= document.numberOfPages) {
+                        throw PageIndexOutOfBoundsException(pageIndex, document.numberOfPages)
                     }
+
+                    val box = document.getPage(pageIndex).cropBox
+                    val collector = PositionCollector().apply {
+                        startPage = pageIndex + 1
+                        endPage = pageIndex + 1
+                    }
+                    collector.getText(document)
+
+                    val pdfBoxLayer = PageTextLayer(
+                        widthPoints = box.width,
+                        heightPoints = box.height,
+                        runs = collector.toRuns(box.width, box.height)
+                    )
+                    val nativeLayer = nativeBytes?.let { bytes ->
+                        extractNativeLayer(bytes, pageIndex)
+                    }
+                    NativeTextLayout.chooseLayer(nativeLayer, pdfBoxLayer)
+                }
             }
         }
 
+    private fun extractNativeLayer(bytes: ByteArray, pageIndex: Int): PageTextLayer? {
+        return try {
+            val native = NativePdfText.extractPage(appContext, bytes, pageIndex)
+            if (native.isSuccess) {
+                native.page?.let { NativeTextLayout.toPageTextLayer(it) }
+            } else {
+                null
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun readForNative(uri: Uri): ByteArray? {
+        if (!preferNativeText || !NativePdfText.isAvailable()) return null
+        val size = sizeOf(uri) ?: return null
+        if (size <= 0L || size > MAX_NATIVE_TEXT_BYTES) return null
+        return try {
+            appContext.contentResolver.openInputStream(uri)?.use { input ->
+                input.readBytes().takeIf { it.isNotEmpty() }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun sizeOf(uri: Uri): Long? = try {
+        when (uri.scheme?.lowercase()) {
+            ContentResolver.SCHEME_FILE -> uri.path?.let(::File)?.length()
+            ContentResolver.SCHEME_CONTENT -> appContext.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+            }
+            else -> null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
     private companion object {
+        /** PDFBox spills to a temp file beyond this, instead of holding the whole PDF in memory. */
         const val MAX_MAIN_MEMORY = 32L * 1024 * 1024
+
+        /** Upper bound for loading a document for the optional native text layer. */
+        const val MAX_NATIVE_TEXT_BYTES = 32L * 1024 * 1024
     }
 }
 

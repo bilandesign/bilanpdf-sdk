@@ -36,6 +36,7 @@ dependencies {
     api(libs.kotlin.stdlib)
     api(project(":sdk:bilanpdf-storage"))
     implementation(project(":sdk:bilanpdf-core"))
+    implementation(project(":sdk:bilanpdf-native"))
     implementation(libs.pdfbox.android)
     implementation(libs.kotlinx.coroutines.android)
 
