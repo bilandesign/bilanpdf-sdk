@@ -342,6 +342,18 @@ open class PDFView @JvmOverloads constructor(
     override fun canScrollVertically(direction: Int): Boolean =
         inner.canScrollDocumentVertically(direction)
 
+    /**
+     * Matches AndroidPdfViewer's public `computeScroll()` entry point.
+     * BilanPDF's fling/snap animations run on the inner RecyclerView and
+     * ValueAnimator, so this delegates to the inner view instead of the
+     * legacy AnimationManager.
+     */
+    override fun computeScroll() {
+        super.computeScroll()
+        if (isInEditMode) return
+        inner.computeScroll()
+    }
+
     open fun toRealScale(size: Float): Float = size / getZoom()
 
     open fun toCurrentScale(size: Float): Float = size * getZoom()

@@ -88,7 +88,9 @@ because Compose UI 1.13.1 declares it.
   custom sources; see below). Additive, non-legacy: `fromUrl(String)`
   downloads an http(s) PDF on a worker thread (timeouts/size limit; see
   `DocumentSource.RemoteUrl` in bilanpdf-core).
-- Lifecycle: `recycle()`, `isRecycled()`, `loadPages()`; `recycle()` is
+- Lifecycle: `recycle()`, `isRecycled()`, `loadPages()`, and
+  `computeScroll()` (delegates to the inner BilanPdfPageView, matching
+  AndroidPdfViewer's public override); `recycle()` is
   idempotent and reusable, and a later `load()` opens a fresh document and
   view. `onDetachedFromWindow()` recycles the view.
 - Document data: `getCurrentPage()` / `currentPage`, `getPageCount()` /
@@ -369,8 +371,8 @@ directly from a ViewModel or coroutine in a Compose app.
   document.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
-- The main module is verified by the instrumented test `PDFViewCompatTest` in
-  `bilanpdf-compat-androidpdfviewer` (16 tests on the Android emulator: 15
+- The main module is verified by the instrumented tests in
+  `bilanpdf-compat-androidpdfviewer` (18 tests on the Android emulator: 17
   Kotlin tests in `PDFViewCompatTest` and 1 Java source-compatibility test in
   `LegacyJavaApiCompatTest`). The
   tests cover the legacy load/listeners, `pages` subset/order, recycle and
@@ -387,7 +389,9 @@ directly from a ViewModel or coroutine in a Compose app.
   `setPositionOffset`, `fitToWidth`, `zoomCenteredTo` and can-scroll
   queries), legacy utility/model types (`PagePart`, `Callbacks`,
   `Constants`, `ArrayUtils`, `MathUtils`, `PageSizeCalculator`, `Util`),
-  `ValueAnimator` zoom animation on an attached view, and the legacy
+  `ValueAnimator` zoom animation on an attached view, the declared
+  `computeScroll()` entry point, a custom `ScrollHandle` receiving
+  lifecycle/page/scroll callbacks, and the legacy
   drawable/color/styleable resources. They
   do not exercise
   every animation/drawing path or compare rendering pixel-for-pixel with

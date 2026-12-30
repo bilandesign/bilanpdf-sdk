@@ -176,6 +176,11 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Fixed
 
+- **AndroidPdfViewer parity:** `PDFView` now declares and overrides
+  `computeScroll()` (delegating to the inner `BilanPdfPageView`), matching the
+  original public entry point. Added instrumented tests for `computeScroll()`
+  after load and for a custom `ScrollHandle` receiving setup, page, scroll and
+  destroy callbacks.
 - `PdfTools.visualDiff` now recycles the already-rendered left page bitmap if
   rendering the right page throws, so the failure path does not retain it.
 - `BilanPdfPageView` stress tests cover invalidation while a document is

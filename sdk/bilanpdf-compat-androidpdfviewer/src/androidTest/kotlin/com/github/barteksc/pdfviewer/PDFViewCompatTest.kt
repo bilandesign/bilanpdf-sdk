@@ -28,6 +28,7 @@ import com.github.barteksc.pdfviewer.listener.Callbacks
 import com.github.barteksc.pdfviewer.model.LinkTapEvent
 import com.github.barteksc.pdfviewer.model.PagePart
 import com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle
+import com.github.barteksc.pdfviewer.scroll.ScrollHandle
 import com.github.barteksc.pdfviewer.source.ByteArraySource
 import com.github.barteksc.pdfviewer.source.DocumentSource
 import com.github.barteksc.pdfviewer.source.FileSource
@@ -1383,6 +1384,118 @@ class PDFViewCompatTest {
             assertEquals(1.5f, view.getZoom(), 0.01f)
             view.recycle()
             assertTrue(view.isRecycled())
+        }
+    }
+
+    @Test
+    fun computeScrollIsDeclaredAndSafeAfterLoad() {
+        assertEquals(
+            "computeScroll",
+            PDFView::class.java.getDeclaredMethod("computeScroll").name
+        )
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val loaded = CountDownLatch(1)
+        val rendered = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            view.fromAsset("sample.pdf")
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        loaded.countDown()
+                        rendered.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        loaded.countDown()
+                    }
+                })
+                .onRender(object : OnRenderListener {
+                    override fun onInitiallyRendered(nbPages: Int) {
+                        rendered.countDown()
+                    }
+                })
+                .load()
+        }
+        assertTrue("load timed out: ${error.get()}", loaded.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        instrumentation.runOnMainSync { layout(view) }
+        assertTrue("render timed out: ${error.get()}", rendered.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        instrumentation.runOnMainSync {
+            view.computeScroll()
+            view.computeScroll()
+            assertEquals(3, view.getPageCount())
+            assertEquals(0, view.getCurrentPage())
+            assertFalse(view.isRecycled())
+            view.recycle()
+            assertTrue(view.isRecycled())
+        }
+    }
+
+    @Test
+    fun customScrollHandleReceivesLifecycleAndProgress() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val loaded = CountDownLatch(1)
+        val rendered = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        val pageNums = CopyOnWriteArrayList<Int>()
+        val scrolls = CopyOnWriteArrayList<Float>()
+        var setupCount = 0
+        var destroyCount = 0
+        val handle = object : ScrollHandle {
+            override fun setScroll(position: Float) { scrolls.add(position) }
+            override fun setupLayout(pdfView: PDFView) { setupCount++ }
+            override fun destroyLayout() { destroyCount++ }
+            override fun setPageNum(pageNum: Int) { pageNums.add(pageNum) }
+            override fun shown(): Boolean = true
+            override fun show() = Unit
+            override fun hide() = Unit
+            override fun hideDelayed() = Unit
+        }
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            view.fromAsset("sample.pdf")
+                .scrollHandle(handle)
+                .onError(object : OnErrorListener {
+                    override fun onError(t: Throwable) {
+                        error.set(t)
+                        loaded.countDown()
+                        rendered.countDown()
+                    }
+                })
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) {
+                        loaded.countDown()
+                    }
+                })
+                .onRender(object : OnRenderListener {
+                    override fun onInitiallyRendered(nbPages: Int) {
+                        rendered.countDown()
+                    }
+                })
+                .load()
+        }
+        assertTrue("load timed out: ${error.get()}", loaded.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+        instrumentation.runOnMainSync { layout(view) }
+        assertTrue("render timed out: ${error.get()}", rendered.await(20, TimeUnit.SECONDS))
+        assertNull(error.get())
+
+        instrumentation.runOnMainSync {
+            assertTrue("setupLayout was not called", setupCount >= 1)
+            assertTrue("initial page number was not delivered", pageNums.contains(1))
+            view.setPositionOffset(0.5f, true)
+            assertTrue("scroll progress was not delivered", scrolls.isNotEmpty())
+            assertEquals(0.5f, scrolls.last(), 0.02f)
+            view.recycle()
+            assertEquals(1, destroyCount)
         }
     }
 
