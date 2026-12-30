@@ -58,7 +58,7 @@ class NativeTextParityTest {
         "" to "",
         "   " to "   ",
         "abc 123 xyz" to "abc 123 xyz",
-        "(ةيبرعلا)" to ")العربية(",
+        "(ةيبرعلا)" to "(العربية)",
         "hello ابحرم world" to "world مرحبا hello"
     )
 

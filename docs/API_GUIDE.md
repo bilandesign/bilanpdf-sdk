@@ -300,7 +300,7 @@ if (result.isSuccess) {
 }
 ```
 
-يعيد `NativePdfText` محارف Unicode مع مربعات مطبّعة للصفحة المعروضة (`0..1`، أصل أعلى-يسار، مع تطبيق `/Rotate` و`CropBox` عبر مصفوفة صفحة PDFium) وترتيب استخراج PDFium الخام من دون حل bidi؛ وتحويل العربية البصرية يبقى heuristic `ArabicText.toLogical` الموثق وليس UAX #9. عند غياب المكتبة الأصلية أو القفل المشترك أو تعذر فتح المستند يعيد أخطاء `ERROR_*` بدل الاستثناء.
+يعيد `NativePdfText` محارف Unicode مع مربعات مطبّعة للصفحة المعروضة (`0..1`، أصل أعلى-يسار، مع تطبيق `/Rotate` و`CropBox` عبر مصفوفة صفحة PDFium) وترتيب استخراج PDFium الخام من دون حل bidi؛ وتحويل العربية البصرية يتم عبر UAX #9 في `ArabicText.toLogical` (مع اعتماد جهت فقرة RTL عند وجود حرف RTL). عند غياب المكتبة الأصلية أو القفل المشترك أو تعذر فتح المستند يعيد أخطاء `ERROR_*` بدل الاستثناء.
 
 يمكن تمرير `preferNativeText = true` (الافتراضي) إلى `PdfBoxTextExtractor` و`PdfBoxTextPositionExtractor` لاستخدام `NativePdfText` كمصدر مساعد للمستندات حتى 32 MB. لا يُقبل النص الأصلي إلا إذا طابق نص PDFBox بعد `TextNormalizer.normalize`، لأن PDFium قد يُسقط المحارف الموجودة داخل `/ActualText` (شائع في PDF المصدّرة من Chrome/Skia)؛ عند الاختلاف يبقى PDFBox هو المرجع. الملفات الأكبر أو مجهولة الحجم تُقرأ عبر PDFBox بالتدفق دون تحميلها كاملة في الذاكرة.
 

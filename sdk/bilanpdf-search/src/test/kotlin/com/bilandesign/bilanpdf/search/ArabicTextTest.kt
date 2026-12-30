@@ -74,16 +74,16 @@ class ArabicTextTest {
     }
 
     @Test
-    fun `known limitation - neutral punctuation is not mirrored`() {
-        // UAX #9 would resolve and mirror the parentheses for RTL; this
-        // heuristic reverses the whole RTL run instead.
-        assertEquals(")العربية(", ArabicText.toLogical("(ةيبرعلا)"))
+    fun `neutral punctuation is mirrored in rtl runs`() {
+        // UAX #9 rule L4 mirrors paired characters on RTL levels.
+        assertEquals("(العربية)", ArabicText.toLogical("(ةيبرعلا)"))
     }
 
     @Test
     fun `known limitation - ltr base paragraphs are treated as rtl base`() {
-        // Any RTL character makes the heuristic reorder the whole line as RTL,
-        // so the surrounding English runs swap order.
+        // Extracted visual text has no paragraph context: any strong RTL
+        // character selects the RTL paragraph convention, so the surrounding
+        // English runs swap order.
         assertEquals(
             "world مرحبا hello",
             ArabicText.toLogical("hello ابحرم world")

@@ -1,6 +1,6 @@
 # Support matrix
 
-**Last updated:** 30 December 2026  
+**Last updated:** 30 December 2026
 **Latest published release:** `0.2.0` on Maven Central.
 
 This page describes what BilanPDF SDK implements, what has been tested, and
@@ -28,7 +28,7 @@ in [TESTING.md](../TESTING.md).
 | `bilanpdf-engine-pdfium` | ✅ | `PdfiumEngine` (pdfium-android), region rendering, `RemoteUrl`, structure pre-check, `AndroidPdfRendererEngine` (opt-in OS `PdfRenderer` + PDFBox) | Native PDFium crashes, missing glyphs and bundled-library CVEs remain upstream |
 | `bilanpdf-viewer` | ✅ | `BilanPdfPageView`: vertical/horizontal/two-page modes, WIDTH/HEIGHT/BOTH fit, `fitEachPage`, `autoSpacing`, spacing, RTL, zoom, snap/fling, tiles, rotation, selection, marker highlights, links, `onDrawPage` | External page callers must call `release()` when done |
 | `bilanpdf-storage` | ✅ | Room schema v9, library and locations, tags/folders, reading data, FTS index, backup and rollback-safe restore | Restore targets the default database name |
-| `bilanpdf-search` | ✅ | PDFBox text extraction (optionally cross-checked with `NativePdfText`), Arabic/Latin normalization, FTS5 `bm25()` search, snippets | `ArabicText.toLogical` is a documented heuristic, not full UAX #9; `PdfBoxTextExtractor`/`PdfBoxTextPositionExtractor` accept native text only when its normalized text equals PDFBox's, because PDFium can omit glyphs under `/ActualText` |
+| `bilanpdf-search` | ✅ | PDFBox text extraction (optionally cross-checked with `NativePdfText`), Arabic/Latin normalization, FTS5 `bm25()` search, snippets, UAX #9 visual-to-logical conversion | `ArabicText.toLogical` uses UAX #9 with an RTL paragraph convention when any strong RTL character is present; `PdfBoxTextExtractor`/`PdfBoxTextPositionExtractor` accept native text only when its normalized text equals PDFBox's, because PDFium can omit glyphs under `/ActualText` |
 | `bilanpdf-duplicates` | ✅ | Streaming SHA-256 fingerprints, change detection, byte-identical verification, merging | Byte verification requires a hasher that can reopen the stream |
 | `bilanpdf-annotations` | 🟡 | Export/import Highlight, Underline, StrikeOut, Squiggly and text Note annotations | `INK` is not supported; rotated pages are rejected on export and skipped on import |
 | `bilanpdf-tools` | ✅ | 34 PDF operations: pages, forms, images, metadata, attachments, N-up, text and visual comparison, PDF/A preparation, optimization, secure/surgical redaction, plus structural `preflight` report | See [PDF_TOOLS.md](PDF_TOOLS.md) for per-operation approximations; preflight is not a PDF/A certification; visual diff is resolution/threshold dependent |
@@ -37,7 +37,7 @@ in [TESTING.md](../TESTING.md).
 | `bilanpdf-export` | ✅ | Export text, Markdown, HTML, page PNG, annotations and DOCX | HTML/DOCX are text-oriented and do not preserve the original PDF layout |
 | `bilanpdf-compose` | ✅ | `BilanPdfViewer`, `BilanPdfViewerState`, `BilanPdfDocumentViewModel`/`BilanPdfDocumentHost`, `BilanPdfComposeKit`, `BilanPdfOperationState`, tool/storage/OCR/signing/export wrappers | Some newer tool wrappers are tested at the `PdfTools` level rather than individually through Compose |
 | `bilanpdf-java` | ✅ | Blocking Java facades for viewer listeners, tools, search, storage, annotations, signatures and export | Call from a background thread |
-| `bilanpdf-native` | ✅ | Rust/JNI text normalization, heuristic bidi helpers, native PDFium text layer (`NativePdfText`) and surgical redaction; 16 KB-aligned native output in CI | `NativeText` is used by parity tests; `NativePdfText` is an optional, parity-gated text source for search/selection (bounded inputs only); surgical redaction requires the native library |
+| `bilanpdf-native` | ✅ | Rust/JNI text normalization, UAX #9 bidi helpers (`unicode-bidi`), native PDFium text layer (`NativePdfText`) and surgical redaction; 16 KB-aligned native output in CI | `NativeText` is used by parity tests; `NativePdfText` is an optional, parity-gated text source for search/selection (bounded inputs only); surgical redaction requires the native library |
 | `bilanpdf-compat-androidpdfviewer` | 🟡 | Public `com.github.barteksc.pdfviewer` API replacement over BilanPDF, including legacy resources, Java compatibility and lightweight package-private type names | The package-private types are compatibility placeholders, not AndroidPdfViewer's rendering pipeline; `zoomTo` follows the original unclamped behavior; see [ANDROIDPDFVIEWER_COMPAT.md](ANDROIDPDFVIEWER_COMPAT.md) |
 
 ## Platform support
@@ -58,10 +58,11 @@ in [TESTING.md](../TESTING.md).
 - Long-term signature validation is implemented locally (DSS/VRI, OCSP/CRL,
   archive timestamps), but the result has not been checked with Adobe, veraPDF
   or DSS yet.
-- `ArabicText.toLogical` and Rust `to_logical` are heuristics: they do not
-  resolve paragraph base direction, weak/neutral types or bracket mirroring,
-  and they discard bidi control characters. See
-  [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md).
+- `ArabicText.toLogical` and Rust `to_logical` use UAX #9 (`java.text.Bidi`
+  and `unicode-bidi`) with paragraph level 1 (RTL) whenever a strong RTL
+  character is present, because extracted visual text has no original
+  paragraph context. They mirror paired punctuation (L4) and drop bidi control
+  characters from the output. See [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md).
 - `NativePdfText` returns PDFium extraction order without bidi resolution.
   `PdfBoxTextExtractor` and `PdfBoxTextPositionExtractor` can use it for
   documents up to 32 MB, but only when its normalized text matches PDFBox's

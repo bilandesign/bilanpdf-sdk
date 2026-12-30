@@ -1140,6 +1140,56 @@ class BilanPdfPageViewTest {
         file.delete()
     }
 
+    @Test
+    fun invalidatingRendersRecyclesCachedBitmaps() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-cache-recycle.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+
+        val first = view.cachedBitmapForTest(0)
+        assertNotNull(first)
+        assertFalse(first!!.isRecycled)
+
+        instrumentation.runOnMainSync { view.setRotation(90) }
+        assertTrue(
+            "cached page bitmap should be recycled when renders are invalidated",
+            first.isRecycled
+        )
+
+        val rotated = CountDownLatch(1)
+        instrumentation.runOnMainSync {
+            view.onPageReady = { page -> if (page == 0) rotated.countDown() }
+            relayout(view)
+        }
+        assertTrue("rotated render timed out", rotated.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+
+        val second = view.cachedBitmapForTest(0)
+        assertNotNull(second)
+        assertFalse(second!!.isRecycled)
+        instrumentation.runOnMainSync { view.release() }
+        assertTrue(
+            "cached page bitmap should be recycled on release",
+            second.isRecycled
+        )
+
+        document.close()
+        file.delete()
+    }
+
     private fun tap(view: View, x: Float, y: Float) {
         val downTime = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0)

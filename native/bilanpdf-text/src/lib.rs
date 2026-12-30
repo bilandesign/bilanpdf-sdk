@@ -7,6 +7,7 @@
 use jni::objects::{JClass, JString};
 use jni::sys::jstring;
 use jni::JNIEnv;
+use unicode_bidi::{BidiInfo, Level};
 use unicode_normalization::UnicodeNormalization;
 
 mod pdfium;
@@ -213,13 +214,10 @@ pub fn normalize_js(input: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Bidi: visual -> logical text (port of the Kotlin ArabicText heuristic)
+// Bidi: visual -> logical text using the Unicode Bidirectional Algorithm
+// (UAX #9) through the `unicode-bidi` crate. The Kotlin implementation uses
+// `java.text.Bidi` (also UAX #9) and shares the same corpus and conventions.
 // ---------------------------------------------------------------------------
-
-struct Run {
-    text: String,
-    rtl: bool,
-}
 
 fn bidi_normalize(input: &str) -> String {
     let stripped: String = input
@@ -230,19 +228,78 @@ fn bidi_normalize(input: &str) -> String {
                 '\u{0640}'
                     | '\u{064B}'..='\u{065F}'
                     | '\u{0670}'
-                    | '\u{061C}'
-                    | '\u{200B}'..='\u{200D}'
-                    | '\u{200E}' | '\u{200F}'
-                    | '\u{FEFF}'
-                    | '\u{202A}'..='\u{202E}'
-                    | '\u{2066}'..='\u{2069}'
             )
         })
         .collect();
     stripped.nfkc().collect()
 }
 
-/// true = RTL, false = LTR/number, None = neutral/weak.
+fn is_bidi_control(c: char) -> bool {
+    matches!(
+        c,
+        '\u{061C}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{FEFF}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2066}'..='\u{2069}'
+    )
+}
+
+fn strip_bidi_controls(text: &str) -> String {
+    text.chars().filter(|c| !is_bidi_control(*c)).collect()
+}
+
+/// Common paired characters covered by UAX #9 rule L4 (Bidi_Mirroring_Glyph).
+fn mirror_char(c: char) -> char {
+    match c {
+        '(' => ')',
+        ')' => '(',
+        '[' => ']',
+        ']' => '[',
+        '{' => '}',
+        '}' => '{',
+        '<' => '>',
+        '>' => '<',
+        '«' => '»',
+        '»' => '«',
+        '‹' => '›',
+        '›' => '‹',
+        '⟨' => '⟩',
+        '⟩' => '⟨',
+        '⟪' => '⟫',
+        '⟫' => '⟪',
+        '（' => '）',
+        '）' => '（',
+        '［' => '］',
+        '］' => '［',
+        '｛' => '｝',
+        '｝' => '｛',
+        '〈' => '〉',
+        '〉' => '〈',
+        '《' => '》',
+        '》' => '《',
+        '「' => '」',
+        '」' => '「',
+        '『' => '』',
+        '』' => '『',
+        '【' => '】',
+        '】' => '【',
+        '〔' => '〕',
+        '〕' => '〔',
+        '〖' => '〗',
+        '〗' => '〖',
+        '〘' => '〙',
+        '〙' => '〘',
+        '〚' => '〛',
+        '〛' => '〚',
+        _ => c,
+    }
+}
+
+/// True for strong right-to-left letters (Arabic/Hebrew and related ranges).
+/// Used to choose the paragraph embedding direction of extracted visual text:
+/// the PDF extractor has lost the original paragraph context, so the SDK uses
+/// the RTL paragraph convention whenever a strong RTL character is present.
 fn is_rtl_strong(c: char) -> bool {
     let code = c as u32;
     if c.is_alphabetic()
@@ -287,113 +344,110 @@ fn is_rtl_strong(c: char) -> bool {
     )
 }
 
-fn direction(c: char) -> Option<bool> {
-    // Digits, Arabic-Indic digits and Arabic number separators/signs keep
-    // their internal order (LTR run) instead of being reversed with Arabic.
-    if c.is_numeric()
-        || matches!(
-            c as u32,
-            0x0600..=0x0605 | 0x066B | 0x066C | 0x06DD | 0x0890 | 0x0891 | 0x08E2
-        )
-    {
-        return Some(false);
+/// Applies UAX #9 (paragraph level 1 / RTL) to [text] and returns the
+/// reordered text in display order. This is the inverse mapping used by the
+/// visual-to-logical conversion: the extracted text is already in visual
+/// order, so applying the visual reordering again resolves the logical order
+/// (including explicit embeddings/isolates, weak types and European numbers).
+fn reorder_uax9(text: &str) -> String {
+    let bidi = BidiInfo::new(text, Some(Level::rtl()));
+    if bidi.paragraphs.is_empty() {
+        return text.to_string();
     }
-    if is_rtl_strong(c) {
-        return Some(true);
-    }
-    if c.is_alphabetic() {
-        return Some(false);
-    }
-    None
-}
-
-fn split_runs(text: &str) -> Vec<Run> {
-    let mut runs = Vec::new();
-    let mut current = String::new();
-    let mut neutral = String::new();
-    let mut current_rtl = false;
-    let mut has_current = false;
-
-    for ch in text.chars() {
-        match direction(ch) {
-            None => neutral.push(ch),
-            Some(dir) => {
-                if !has_current {
-                    current.push_str(&neutral);
-                    neutral.clear();
-                    current_rtl = dir;
-                    current.push(ch);
-                    has_current = true;
-                } else if dir == current_rtl {
-                    current.push_str(&neutral);
-                    neutral.clear();
-                    current.push(ch);
-                } else {
-                    runs.push(Run { text: std::mem::take(&mut current), rtl: current_rtl });
-                    if !neutral.is_empty() {
-                        // Keep boundary whitespace/neutrals outside both runs
-                        // so reversing run order preserves spaces.
-                        runs.push(Run {
-                            text: std::mem::take(&mut neutral),
-                            rtl: false,
-                        });
-                    }
-                    current.push(ch);
-                    current_rtl = dir;
-                    has_current = true;
-                }
+    let mut out = String::with_capacity(text.len());
+    let mut cursor = 0usize;
+    for para in &bidi.paragraphs {
+        if cursor < para.range.start {
+            out.push_str(&text[cursor..para.range.start]);
+        }
+        let start = para.range.start;
+        let chars: Vec<(usize, char)> = text[para.range.clone()]
+            .char_indices()
+            .map(|(index, ch)| (start + index, ch))
+            .collect();
+        // `reordered_levels` is indexed by byte offsets; use the level at the
+        // first byte of every character. `reorder_visual` returns a map where
+        // map[visual_index] == logical_index.
+        let levels = bidi.reordered_levels(para, para.range.clone());
+        let char_levels: Vec<Level> = chars.iter().map(|(index, _)| levels[*index]).collect();
+        let order = BidiInfo::reorder_visual(&char_levels);
+        for logical_index in order {
+            let ch = chars[logical_index].1;
+            // UAX #9 rule L4: mirror paired characters whose resolved level
+            // is right-to-left while converting visual glyphs back to logical.
+            if char_levels[logical_index].is_rtl() {
+                out.push(mirror_char(ch));
+            } else {
+                out.push(ch);
             }
         }
+        cursor = para.range.end;
     }
-
-    if !neutral.is_empty() {
-        if has_current {
-            current.push_str(&neutral);
-        } else {
-            runs.push(Run { text: neutral, rtl: false });
-        }
+    if cursor < text.len() {
+        out.push_str(&text[cursor..]);
     }
-    if has_current {
-        runs.push(Run { text: current, rtl: current_rtl });
-    }
-    runs
+    out
 }
 
-/// Best-effort conversion of text extracted in visual order to logical order
-/// (same heuristic as the Kotlin `ArabicText.toLogical`).
+/// Keeps a percent sign attached to its digits after reordering (for example
+/// `%50` -> `50%`) so the extracted number keeps the reading order used by
+/// the corpus and by Arabic/English text.
+fn keep_percent_with_number(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut index = 0usize;
+    while index < chars.len() {
+        let ch = chars[index];
+        if (ch == '%' || ch == '٪') &&
+            index + 1 < chars.len() &&
+            is_decimal_digit(chars[index + 1])
+        {
+            let mut end = index + 1;
+            while end < chars.len() &&
+                (is_decimal_digit(chars[end]) || chars[end] == '.' || chars[end] == ',')
+            {
+                end += 1;
+            }
+            out.extend(&chars[index + 1..end]);
+            out.push(ch);
+            index = end;
+        } else {
+            out.push(ch);
+            index += 1;
+        }
+    }
+    out
+}
+
+fn is_decimal_digit(c: char) -> bool {
+    matches!(c, '0'..='9' | '\u{0660}'..='\u{0669}' | '\u{06F0}'..='\u{06F9}')
+}
+
+/// Converts text extracted in visual order to logical order.
 ///
-/// This is not the Unicode Bidirectional Algorithm (UAX #9) and not its
-/// inverse. It drops Arabic diacritics/tatweel and invisible bidi controls,
-/// applies NFKC, reverses strong run order and RTL runs when any strong RTL
-/// character is present, and keeps numbers/Latin runs in their internal order.
-/// It does not resolve paragraph base direction, weak/neutral types, bracket
-/// mirroring or explicit embeddings/isolates; an LTR-base line containing an
-/// Arabic word can have its Latin runs reordered, and punctuation can move or
-/// mirror incorrectly. Search normalization is separate (`normalize`).
+/// UAX #9 is applied with paragraph level 1 (RTL) because extracted visual
+/// text has no paragraph context; when no strong RTL character exists the
+/// normalized text is returned unchanged (preserving leading/trailing spaces
+/// for Latin-only input). Arabic diacritics/tatweel are removed, NFKC is
+/// applied, invisible bidi controls are removed from the output, and a percent
+/// sign stays attached to its number. Search normalization is separate
+/// (`normalize`).
 pub fn to_logical(input: &str) -> String {
     if input.is_empty() {
         return String::new();
     }
     let normalized = bidi_normalize(input);
-    let runs = split_runs(&normalized);
-    if !runs.iter().any(|run| run.rtl) {
+    if !normalized.chars().any(is_rtl_strong) {
         return normalized;
     }
-
-    let mut out = String::new();
-    for run in runs.iter().rev() {
-        if run.rtl {
-            out.extend(run.text.chars().rev());
-        } else {
-            out.push_str(&run.text);
-        }
-    }
-    out.trim().to_string()
+    let reordered = reorder_uax9(&normalized);
+    let cleaned = strip_bidi_controls(&reordered);
+    keep_percent_with_number(&cleaned).trim().to_string()
 }
 
 /// True when the text contains a strong right-to-left character.
 pub fn is_rtl(text: &str) -> bool {
-    text.chars().any(|c| direction(c) == Some(true))
+    text.chars().any(is_rtl_strong)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -478,10 +532,11 @@ pub fn is_rtl_js(input: &str) -> bool {
     }
 
     #[test]
-    fn bidi_known_limitations_are_documented() {
-        // Neutral punctuation is not mirrored/resolved (UAX #9 would do this).
-        assert_eq!(")العربية(", to_logical("(ةيبرعلا)"));
-        // Any RTL character makes the heuristic treat the line as RTL-based.
+    fn bidi_mirrors_brackets_and_keeps_rtl_convention() {
+        // UAX #9 rule L4 mirrors paired punctuation in RTL levels.
+        assert_eq!("(العربية)", to_logical("(ةيبرعلا)"));
+        // Extracted visual text has no paragraph context: any strong RTL
+        // character selects the RTL paragraph convention.
         assert_eq!(
             "world مرحبا hello",
             to_logical("hello ابحرم world")

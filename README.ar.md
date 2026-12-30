@@ -32,7 +32,7 @@
   - استخراج وفهرسة نص الصفحة تلو الأخرى عبر FTS5 و`bm25()` في SQLite.
   - تطبيع عربي (تشكيل، ألِف، ياء، تاء مربوطة) وتطبيع الحروف اللاتينية ذات العلامات.
   - البحث بالكلمة أو البادئة، مقتطفات النتائج، واللجوء إلى OCR للصفحات الممسوحة.
-  - `ArabicText.toLogical` خوارزمية heuristic موثقة وليست تطبيقًا كاملًا لـUAX #9؛ راجع [docs/LANGUAGE_SUPPORT.md](docs/LANGUAGE_SUPPORT.md).
+  - `ArabicText.toLogical` تستخدم خوارزمية Unicode Bidirectional Algorithm (UAX #9) مع اعتماد اتجاه فقرة RTL عند وجود أي حرف RTL قوي؛ راجع [docs/LANGUAGE_SUPPORT.md](docs/LANGUAGE_SUPPORT.md).
 
 - **OCR (`bilanpdf-ocr`)**
   - Tesseract مع بيانات العربية والإنجليزية مضمّنة.

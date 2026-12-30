@@ -15,7 +15,7 @@ import java.nio.ByteOrder
  * [PdfiumSession]; when the Rust library is not packaged [isAvailable] is false
  * and callers keep using PDFBox. This layer returns raw PDFium text order and
  * geometry; it does not itself convert visual Arabic text to logical order
- * (use `ArabicText.toLogical` for that documented heuristic).
+ * (use `ArabicText.toLogical`, which applies UAX #9).
  */
 object NativePdfText {
 

@@ -36,8 +36,9 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
   - Arabic normalization and diacritic/alef/yaa/taa-marbuta folding, plus
     Latin diacritic folding.
   - Word/prefix queries, snippets and OCR fallback for scanned pages.
-  - `ArabicText.toLogical` is a documented heuristic, not a full UAX #9
-    implementation; see [docs/LANGUAGE_SUPPORT.md](docs/LANGUAGE_SUPPORT.md).
+  - `ArabicText.toLogical` uses the Unicode Bidirectional Algorithm
+    (UAX #9) with an RTL paragraph convention when any strong RTL character
+    is present; see [docs/LANGUAGE_SUPPORT.md](docs/LANGUAGE_SUPPORT.md).
 
 - **OCR (`bilanpdf-ocr`)**
   - Tesseract OCR with bundled Arabic and English data.

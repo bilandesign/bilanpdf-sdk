@@ -83,6 +83,13 @@ internal class TiledImageView(context: Context) : ImageView(context) {
         invalidate()
     }
 
+    /** True when [bitmap] is currently referenced by this view's drawable or tiles. */
+    internal fun isShowingBitmap(bitmap: Bitmap): Boolean {
+        val current = drawable
+        if (current is BitmapDrawable && current.bitmap === bitmap) return true
+        return tiles.any { it.bitmap === bitmap }
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (tiles.isEmpty()) return

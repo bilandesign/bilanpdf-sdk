@@ -32,7 +32,7 @@
   - Extraction et indexation page par page avec FTS5 et `bm25()` de SQLite.
   - Normalisation arabe (diacritiques, alif, ya, ta marbouta) et repli des accents latins.
   - Recherche par mot ou préfixe, extraits et recours à l'OCR pour les pages scannées.
-  - `ArabicText.toLogical` est une heuristique documentée, pas une implémentation complète de l'algorithme UAX #9 ; voir [docs/LANGUAGE_SUPPORT.md](docs/LANGUAGE_SUPPORT.md).
+  - `ArabicText.toLogical` utilise l'algorithme bidirectionnel Unicode (UAX #9) avec une convention de paragraphe RTL dès qu'un caractère RTL fort est présent ; voir [docs/LANGUAGE_SUPPORT.md](docs/LANGUAGE_SUPPORT.md).
 
 - **OCR (`bilanpdf-ocr`)**
   - Tesseract avec les données arabe et anglais intégrées.

@@ -37,7 +37,7 @@ object NativeText {
         }
     }
 
-    /** Rust visual-to-logical heuristic, or null when the library is unavailable. */
+    /** Rust visual-to-logical UAX #9 conversion, or null when the library is unavailable. */
     fun toLogicalOrNull(input: String): String? {
         if (!isAvailable()) return null
         return try {

@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-**آخر تحديث:** 28 ديسمبر 2026
+**آخر تحديث:** 30 ديسمبر 2026
 
 يستخدم BilanPDF مكونات مفتوحة المصدر، ولكل مكوّن ترخيصه الخاص. هذه القائمة ملخصة؛ راجع نصوص التراخيص المرفقة مع كل مكوّن للالتزامات الكاملة.
 
@@ -66,6 +66,13 @@
 - المصدر: <https://github.com/google/fonts/tree/main/ofl/amiri>
 - الترخيص: SIL Open Font License 1.1 (نص الترخيص في `sdk/bilanpdf-ocr/src/main/assets/fonts/OFL.txt`).
 - الاستخدام: طبقة النص غير المرئية في `OcrPdfWriter` (تغطي العربية واللاتينية)، والعلامة المائية العربية في `bilanpdf-tools` (`PdfTools.addWatermark`).
+
+## نواة Rust (`native/bilanpdf-text`)
+
+- [unicode-bidi](https://github.com/servo/unicode-bidi) — MIT OR Apache-2.0؛ تنفيذ خوارزمية UAX #9 للترتيب المنطقي/البصري.
+- [unicode-normalization](https://github.com/unicode-rs/unicode-normalization) — MIT OR Apache-2.0؛ تطبيع NFKC.
+- [jni](https://github.com/jni-rs/jni-rs) — MIT OR Apache-2.0؛ جسر JNI لأندرويد.
+- [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen) — MIT OR Apache-2.0؛ واجهة WebAssembly (هدف wasm32).
 
 ## مشاريع دُرست ولم تُضمَّن
 

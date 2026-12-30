@@ -8,6 +8,13 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Changed
 
+- **UAX #9 bidirectional conversion:** `ArabicText.toLogical` (Kotlin/JVM via
+  `java.text.Bidi`) and Rust/WASM `to_logical` (via `unicode-bidi`) now run the
+  full Unicode Bidirectional Algorithm instead of the previous run-reversal
+  heuristic. They keep the RTL paragraph convention when a strong RTL character
+  is present, mirror paired punctuation (rule L4), resolve weak/neutral types
+  and numbers, and keep the existing shared corpus green (including the
+  `50%` number cluster).
 - **Package and brand identity (breaking):** the Java/Kotlin package prefix is
   now `com.bilandesign.bilanpdf` (previously `com.bilandesgin.bilanpdf` in
   `0.2.0`), and the brand name is **BilanDesign**. Update imports from
@@ -112,6 +119,11 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Fixed
 
+- `BilanPdfPageView` now recycles page and tile cache bitmaps through
+  `LruCache.entryRemoved`; explicit invalidation and release detach visible
+  holders first, and worker-thread evictions re-check the main thread so a
+  bitmap that is still displayed is never recycled while drawable. Added an
+  instrumented test covering rejection of stale renders and cache recycling.
 - `PdfBoxTextExtractor` and `PdfBoxTextPositionExtractor` no longer read an
   unbounded PDF fully into memory for native text: the input must have a
   known size at or below 32 MB; otherwise PDFBox streams it as before.

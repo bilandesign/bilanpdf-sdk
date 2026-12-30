@@ -122,6 +122,14 @@ class BilanPdfPageView @JvmOverloads constructor(
 
     private val cache = object : LruCache<Int, Bitmap>(cacheSizeBytes()) {
         override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
+        override fun entryRemoved(
+            evicted: Boolean,
+            key: Int,
+            oldValue: Bitmap,
+            newValue: Bitmap?
+        ) {
+            if (oldValue !== newValue) recycleEvictedBitmap(oldValue)
+        }
     }
 
     /** One tile of a large page, in the full-page render space. */
@@ -143,6 +151,14 @@ class BilanPdfPageView @JvmOverloads constructor(
     /** Small bitmaps of huge pages; the viewport only keeps a few alive. */
     private val tileCache = object : LruCache<TileKey, Bitmap>(cacheSizeBytes()) {
         override fun sizeOf(key: TileKey, value: Bitmap): Int = value.byteCount
+        override fun entryRemoved(
+            evicted: Boolean,
+            key: TileKey,
+            oldValue: Bitmap,
+            newValue: Bitmap?
+        ) {
+            if (oldValue !== newValue) recycleEvictedBitmap(oldValue)
+        }
     }
 
     /** Tiles queued or rendering, and tiles that failed for this generation. */
@@ -632,6 +648,9 @@ class BilanPdfPageView @JvmOverloads constructor(
         if (bestQualityEnabled) bitmapPixelBudget * 2 else bitmapPixelBudget
 
     internal fun effectivePixelBudgetForTest(): Long = effectiveBitmapPixelBudget()
+
+    internal fun cachedBitmapForTest(page: Int): Bitmap? =
+        synchronized(renderLock) { cache.get(page) }
 
     internal fun isPageTiledForTest(position: Int): Boolean =
         (findViewHolderForAdapterPosition(position) as? PageHolder)?.tiles != null
@@ -1657,6 +1676,9 @@ class BilanPdfPageView @JvmOverloads constructor(
     }
 
     private fun invalidateRenders() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            clearVisibleBitmaps()
+        }
         synchronized(renderLock) {
             renderGeneration++
             cache.evictAll()
@@ -1664,6 +1686,43 @@ class BilanPdfPageView @JvmOverloads constructor(
             tilesRendering.clear()
             failedTiles.clear()
         }
+    }
+
+    /**
+     * Detaches bitmaps from attached holders before their cache entries are
+     * evicted, so [recycleEvictedBitmap] can recycle them synchronously without
+     * ever recycling a bitmap that is still being drawn.
+     */
+    private fun clearVisibleBitmaps() {
+        forEachVisibleHolder { holder ->
+            holder.image.setImageBitmap(null)
+            holder.image.clearTiles()
+            holder.tiles = null
+        }
+    }
+
+    /**
+     * Recycles a bitmap removed from an LRU cache. Evictions that happen on the
+     * render worker are re-checked on the main thread; a bitmap still attached to
+     * a visible holder is left to the GC instead of being recycled under it.
+     */
+    private fun recycleEvictedBitmap(bitmap: Bitmap) {
+        if (bitmap.isRecycled) return
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            if (!isBitmapDisplayed(bitmap)) bitmap.recycle()
+        } else {
+            mainHandler.post {
+                if (!bitmap.isRecycled && !isBitmapDisplayed(bitmap)) bitmap.recycle()
+            }
+        }
+    }
+
+    private fun isBitmapDisplayed(bitmap: Bitmap): Boolean {
+        var displayed = false
+        forEachVisibleHolder { holder ->
+            if (holder.image.isShowingBitmap(bitmap)) displayed = true
+        }
+        return displayed
     }
 
     private fun cachedBitmap(generation: Int, page: Int): Bitmap? =
