@@ -23,7 +23,11 @@ import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSObject
+import com.tom_roush.pdfbox.cos.COSObjectKey
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.io.RandomAccessRead
+import com.tom_roush.pdfbox.io.ScratchFile
+import com.tom_roush.pdfbox.pdfparser.PDFParser
 import com.tom_roush.pdfbox.pdmodel.fdf.FDFDocument
 import com.tom_roush.pdfbox.pdmodel.PDDocumentNameDictionary
 import com.tom_roush.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode
@@ -201,8 +205,9 @@ class PdfTools @JvmOverloads constructor(
         source: Uri,
         password: String? = null
     ): PdfDocumentInspection = operation {
-        load(source, password).use { document ->
-            PdfDocumentInspector.inspect(document)
+        val loaded = loadForInspection(source, password)
+        loaded.document.use { document ->
+            PdfDocumentInspector.inspect(document, loaded.objectLoadFailures)
         }
     }
 
@@ -2218,6 +2223,102 @@ class PdfTools @JvmOverloads constructor(
         return document
     }
 
+    /**
+     * Loads through a parser that stays available after [PDFParser.parse] so
+     * [inspect] can materialize every object present in the cross-reference
+     * table, including objects unreachable from the document root (unused
+     * objects). The source is still streamed through the configured input
+     * limit into PDFBox's scratch storage.
+     */
+    private fun loadForInspection(
+        uri: Uri,
+        password: String?
+    ): InspectionLoadResult {
+        val knownSize = knownSizeOf(uri)
+        if (knownSize != null && knownSize > limits.maxInputBytes) {
+            throw ResourceLimitExceededException(
+                "inputBytes",
+                limits.maxInputBytes,
+                knownSize
+            )
+        }
+        val raw = contentResolver.openInputStream(uri)
+            ?: throw BilanPdfException(
+                "Cannot open $uri",
+                null,
+                BilanPdfErrorCode.IO_ERROR
+            )
+        val input = BoundedInputStream(raw, limits.maxInputBytes, "inputBytes")
+        val scratchFile = try {
+            ScratchFile(MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY))
+        } catch (e: Exception) {
+            runCatching { input.close() }
+            throw BilanPdfException(
+                "Failed to create scratch storage",
+                e,
+                BilanPdfErrorCode.IO_ERROR
+            )
+        }
+        var document: PDDocument? = null
+        try {
+            val source = input.use { scratchFile.createBuffer(it) }
+            val parser = InspectionPdfParser(source, password, null, null, scratchFile)
+            parser.parse()
+            document = parser.getPDDocument()
+            if (document.numberOfPages > limits.maxPages) {
+                throw ResourceLimitExceededException(
+                    "pages",
+                    limits.maxPages.toLong(),
+                    document.numberOfPages.toLong()
+                )
+            }
+            val failures = LinkedHashMap<COSObjectKey, String>()
+            val xrefKeys = try {
+                document.document.xrefTable?.keys?.toList() ?: emptyList()
+            } catch (_: Throwable) {
+                emptyList()
+            }
+            for (key in xrefKeys) {
+                try {
+                    val parsed = parser.materializeObject(key.number, key.generation)
+                    if (parsed == null) {
+                        failures[key] = "Parser returned no object"
+                    }
+                } catch (t: Throwable) {
+                    failures[key] =
+                        t.message ?: t.javaClass.simpleName
+                }
+            }
+            return InspectionLoadResult(document, failures)
+        } catch (e: InvalidPasswordException) {
+            runCatching { document?.close() }
+            runCatching { scratchFile.close() }
+            throw DocumentPasswordException(
+                "The document requires a password or the password is incorrect",
+                e
+            )
+        } catch (e: BilanPdfException) {
+            runCatching { document?.close() }
+            runCatching { scratchFile.close() }
+            throw e
+        } catch (e: Exception) {
+            runCatching { document?.close() }
+            runCatching { scratchFile.close() }
+            if (input.limitExceeded) {
+                throw ResourceLimitExceededException(
+                    "inputBytes",
+                    limits.maxInputBytes,
+                    input.bytesRead
+                )
+            }
+            throw BilanPdfException(
+                "Failed to load PDF from $uri",
+                e,
+                BilanPdfErrorCode.IO_ERROR
+            )
+        }
+    }
+
     private fun knownSizeOf(uri: Uri): Long? = try {
         when (uri.scheme?.lowercase()) {
             ContentResolver.SCHEME_FILE -> uri.path?.let(::File)?.length()
@@ -2323,6 +2424,18 @@ class PdfTools @JvmOverloads constructor(
 }
 
 /** Counts bytes read from a stream and fails with RESOURCE_LIMIT above [limit]. */
+private class InspectionPdfParser(
+    source: RandomAccessRead,
+    password: String?,
+    keyStore: InputStream?,
+    alias: String?,
+    scratchFile: ScratchFile
+) : PDFParser(source, password, keyStore, alias, scratchFile) {
+
+    fun materializeObject(objectNumber: Long, generationNumber: Int): COSBase? =
+        parseObjectDynamically(objectNumber, generationNumber, false)
+}
+
 private class BoundedInputStream(
     input: InputStream,
     private val limit: Long,

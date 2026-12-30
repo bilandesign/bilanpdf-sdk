@@ -39,7 +39,7 @@
 | تحضير PDF/A | `preparePdfA(source, destination, profile, title, password)` | يكتب XMP PDF/A-oriented ويزيل OpenAction/AA ويشغل تطهير البنيوي؛ **ليس إثبات توافق PDF/A** ويحتاج veraPDF |
 | تحسين الصور | `optimizePdf(source, destination, maxImageDimension, jpegQuality, password)` | يعيد ترميز صور PDFBox ويعيد عدد الموارد التي أُعيد ترميزها؛ لا ضغط نص/بنية كامل |
 | المرفقات | `listAttachments(source, password)` / `addAttachments(...)` / `extractAttachment(...)` | `/Names /EmbeddedFiles` عبر PDFBox: قائمة، إضافة، استخراج بأسماء وصيغة MIME ووصف اختياري |
-| فاحص المستند | `inspect(source, password?)` | يعيد `PdfDocumentInspection`: metadata، صناديق الصفحات، روابط، مرفقات، عدد الفهرس/الحقول، إحصاءات الكائنات، وتقرير preflight؛ `toJson()`/`toMarkdown()` للتصدير |
+| فاحص المستند | `inspect(source, password?)` | يعيد `PdfDocumentInspection`: metadata، صناديق الصفحات، روابط، مرفقات، عدد الفهرس/الحقول، إحصاءات الكائنات بما فيها قوائم `unusedObjects` (رقم الكائن ونوعه ونوع القاموس) و`structuralObjects` و`brokenReferences` (الهدف والمصدر والمسار وسبب الفشل)، وتقرير preflight؛ `toJson()`/`toMarkdown()` للتصدير |
 | فرق نصي مفصّل | `diffText(left, right, leftPassword?, rightPassword?)` | يعيد `PdfTextDiffReport` لكل صفحة: النص المضاف والمحذوف والمقاطع `EQUAL`/`ADDED`/`REMOVED`؛ `toJson()`/`toMarkdown()` |
 | تصدير بيانات النماذج | `exportFormData(source, destination, format = XFDF, password?)` | يكتب قيم حقول AcroForm بصيغة `FDF` أو `XFDF` |
 | استيراد بيانات النماذج | `importFormData(source, formData, destination, format = XFDF, password?)` | يقرأ FDF/XFDF ويطبق القيم على نسخة جديدة من النموذج |

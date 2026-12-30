@@ -30,8 +30,11 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 - **Document inspection and exportable reports:** `PdfTools.inspect(source,
   password?)` returns `PdfDocumentInspection` with metadata, page boxes,
   link annotations, attachments, outline/form counts, object-graph statistics
-  and the preflight report. `toJson()` and `toMarkdown()` produce exportable
-  reports.
+  (including detailed `unusedObjects` and `brokenReferences` lists with source
+  paths, types and `structuralObjects`) and the preflight report. All
+  cross-reference entries are materialized through `InspectionPdfParser` so
+  unreachable objects are reported, not just objects PDFBox happens to load.
+  `toJson()` and `toMarkdown()` produce exportable reports.
 - **Word-level text PDF diff:** `PdfTools.diffText(left, right, ...)` returns
   `PdfTextDiffReport` with per-page added/removed text and ordered
   `EQUAL`/`ADDED`/`REMOVED` segments; `toJson()` and `toMarkdown()` produce

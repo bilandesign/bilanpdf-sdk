@@ -928,6 +928,34 @@ class PdfToolsTest {
         }
     }
 
+    private fun createPdfWithUnusedAndBrokenReference(file: File) {
+        val objects = listOf(
+            "<< /Type /Catalog /Pages 2 0 R /Broken 99 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+            "<< /Type /Unused /Note (orphan object) >>"
+        )
+        val out = StringBuilder("%PDF-1.4\n")
+        val offsets = IntArray(objects.size + 1)
+        for ((index, body) in objects.withIndex()) {
+            offsets[index + 1] = out.length
+            out.append(index + 1).append(" 0 obj\n")
+                .append(body).append("\nendobj\n")
+        }
+        val xrefOffset = out.length
+        out.append("xref\n0 ").append(objects.size + 1).append('\n')
+        out.append("0000000000 65535 f \n")
+        for (index in 1..objects.size) {
+            out.append(String.format("%010d 00000 n \n", offsets[index]))
+        }
+        out.append("trailer\n<< /Size ")
+            .append(objects.size + 1)
+            .append(" /Root 1 0 R >>\nstartxref\n")
+            .append(xrefOffset)
+            .append("\n%%EOF\n")
+        file.writeText(out.toString(), Charsets.ISO_8859_1)
+    }
+
     private fun createSimplePdf(file: File, vararg texts: String) {
         PDDocument().use { document ->
             for (text in texts) {
@@ -1486,6 +1514,41 @@ class PdfToolsTest {
         assertTrue(inspection.toJson().contains("https://example.com/inspect"))
         assertTrue(inspection.toMarkdown().contains("# BilanPDF Document Inspection"))
         assertTrue(inspection.toMarkdown().contains("## Links (1)"))
+    }
+
+    @Test
+    fun inspectReportsUnusedObjectsAndBrokenReferences() = runBlocking {
+        val file = File(outputDir, "object-graph-issues.pdf")
+        createPdfWithUnusedAndBrokenReference(file)
+
+        val inspection = tools.inspect(Uri.fromFile(file))
+        assertEquals(1, inspection.pageCount)
+        assertTrue(
+            "expected unused object 4 /Type /Unused, got ${inspection.objects.unusedObjects}",
+            inspection.objects.unusedObjects.any {
+                it.objectNumber == 4L &&
+                    it.dictionaryType == "Unused" &&
+                    it.kind == "dictionary"
+            }
+        )
+        assertTrue(
+            "expected broken reference to 99 0 R, got ${inspection.objects.brokenReferences}",
+            inspection.objects.brokenReferences.any {
+                it.targetObjectNumber == 99L &&
+                    it.sourceObjectNumber == 1L &&
+                    it.sourcePath.contains("/Broken")
+            }
+        )
+        assertEquals(1, inspection.objects.unusedObjects.size)
+        assertEquals(1, inspection.objects.brokenReferences.size)
+        assertEquals(1, inspection.objects.unresolvedReferences)
+        val json = inspection.toJson()
+        assertTrue(json.contains("\"unusedObjects\""))
+        assertTrue(json.contains("\"brokenReferences\""))
+        assertTrue(json.contains("\"dictionaryType\":\"Unused\""))
+        assertTrue(json.contains("\"targetObjectNumber\":99"))
+        assertTrue(inspection.toMarkdown().contains("## Unused objects (1)"))
+        assertTrue(inspection.toMarkdown().contains("## Broken references (1)"))
     }
 
     @Test

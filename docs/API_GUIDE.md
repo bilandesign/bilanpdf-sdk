@@ -457,6 +457,11 @@ val markdown = inspection.toMarkdown()
 ```
 
 - `PdfDocumentInspection` يحتوي: `pageCount`, `encrypted`, `metadata`, `pages` (MediaBox/CropBox/TrimBox/BleedBox/Rotation), `links` (تعليقات الروابط مع URI ونوع الإجراء والمستطيل), `attachments`, `outlineEntries`, `formFieldCount`, `objects` (`PdfObjectStatistics`), و`preflight` (`PdfPreflightReport` كاملًا مع `findings`).
+- `PdfObjectStatistics` يحتوي على:
+  - `totalObjects`, `reachableObjects`, `unreachableObjects`, `unresolvedReferences`, `structuralObjects` (كائنات XRef/Object Streams/Linearization البنيوية لا تُحسب غير مستخدمة).
+  - `unusedObjects: List<PdfUnusedObject>`: كل كائن معرف في جدول xref وغير قابل للوصول من trailer، مع `objectNumber`, `generationNumber`, `kind` (`dictionary`/`stream`/`array`...), `dictionaryType`, `dictionarySubtype`.
+  - `brokenReferences: List<PdfBrokenReference>`: كل مرجع غير قابل للحل مع `targetObjectNumber`, `targetGenerationNumber`, `sourceObjectNumber`, `sourcePath`, `reason`.
+  - يتم تحميل كل مدخلات xref عبر `InspectionPdfParser` قبل التحليل حتى تُكتشف الكائنات غير المستخدمة التي لا يصل إليها PDFBox عادةً.
 - `findings` و`hasErrors` و`hasWarnings` متاحة مباشرة من التقرير.
 - الفحص على مستوى شجرة الكائنات وليس شهادة PDF/A أو PDF/UA.
 

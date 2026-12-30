@@ -3,7 +3,11 @@ package com.bilandesign.bilanpdf.tools
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSNull
 import com.tom_roush.pdfbox.cos.COSObject
+import com.tom_roush.pdfbox.cos.COSObjectKey
+import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
@@ -57,12 +61,39 @@ data class PdfInspectionMetadata @JvmOverloads constructor(
     val modificationDate: String? = null
 )
 
+/** One indirect object defined in the PDF but not reachable from the trailer. */
+data class PdfUnusedObject @JvmOverloads constructor(
+    val objectNumber: Long,
+    val generationNumber: Int = 0,
+    val kind: String,
+    val dictionaryType: String? = null,
+    val dictionarySubtype: String? = null
+)
+
+/** One indirect reference that could not be resolved to a PDF object. */
+data class PdfBrokenReference @JvmOverloads constructor(
+    val targetObjectNumber: Long,
+    val targetGenerationNumber: Int = 0,
+    val sourceObjectNumber: Long? = null,
+    val sourcePath: String,
+    val reason: String = "Referenced object could not be resolved"
+)
+
 /** Indirect object graph statistics. */
 data class PdfObjectStatistics @JvmOverloads constructor(
     val totalObjects: Int = 0,
     val reachableObjects: Int = 0,
     val unreachableObjects: Int = 0,
-    val unresolvedReferences: Int = 0
+    val unresolvedReferences: Int = 0,
+    val structuralObjects: Int = 0,
+    val unusedObjects: List<PdfUnusedObject> = emptyList(),
+    val brokenReferences: List<PdfBrokenReference> = emptyList()
+)
+
+/** Loaded document plus per-xref-entry parse failures found by the inspector. */
+internal class InspectionLoadResult(
+    val document: PDDocument,
+    val objectLoadFailures: Map<COSObjectKey, String>
 )
 
 /**
@@ -146,8 +177,29 @@ data class PdfDocumentInspection @JvmOverloads constructor(
         out.append("\"total\":").append(objects.totalObjects).append(',')
         out.append("\"reachable\":").append(objects.reachableObjects).append(',')
         out.append("\"unreachable\":").append(objects.unreachableObjects).append(',')
-        out.append("\"unresolved\":").append(objects.unresolvedReferences)
-        out.append("},\n")
+        out.append("\"unresolved\":").append(objects.unresolvedReferences).append(',')
+        out.append("\"structural\":").append(objects.structuralObjects).append(',')
+        out.append("\"unusedObjects\":[")
+        for ((i, obj) in objects.unusedObjects.withIndex()) {
+            if (i > 0) out.append(',')
+            out.append("{\"objectNumber\":").append(obj.objectNumber)
+            out.append(",\"generationNumber\":").append(obj.generationNumber)
+            out.append(",\"kind\":").append(jsonQuote(obj.kind))
+            out.append(",\"dictionaryType\":").append(jsonQuoteOrNull(obj.dictionaryType))
+            out.append(",\"dictionarySubtype\":").append(jsonQuoteOrNull(obj.dictionarySubtype))
+            out.append('}')
+        }
+        out.append("],\"brokenReferences\":[")
+        for ((i, ref) in objects.brokenReferences.withIndex()) {
+            if (i > 0) out.append(',')
+            out.append("{\"targetObjectNumber\":").append(ref.targetObjectNumber)
+            out.append(",\"targetGenerationNumber\":").append(ref.targetGenerationNumber)
+            out.append(",\"sourceObjectNumber\":").append(ref.sourceObjectNumber?.toString() ?: "null")
+            out.append(",\"sourcePath\":").append(jsonQuote(ref.sourcePath))
+            out.append(",\"reason\":").append(jsonQuote(ref.reason))
+            out.append('}')
+        }
+        out.append("]},\n")
         out.append("  \"preflight\": ")
         out.append(preflight.toJson())
         out.append("\n}")
@@ -165,7 +217,7 @@ data class PdfDocumentInspection @JvmOverloads constructor(
         appendLine("- Image count: ${preflight.imageCount}")
         appendLine("- Outline entries: $outlineEntries")
         appendLine("- Form fields: $formFieldCount")
-        appendLine("- Objects: total=${objects.totalObjects} reachable=${objects.reachableObjects} unreachable=${objects.unreachableObjects} unresolved=${objects.unresolvedReferences}")
+        appendLine("- Objects: total=${objects.totalObjects} reachable=${objects.reachableObjects} unreachable=${objects.unreachableObjects} unresolved=${objects.unresolvedReferences} structural=${objects.structuralObjects}")
         appendLine()
         appendLine("## Metadata")
         appendLine("- Title: ${metadata.title ?: ""}")
@@ -211,6 +263,27 @@ data class PdfDocumentInspection @JvmOverloads constructor(
                 appendLine("- ${attachment.name} (${attachment.sizeBytes} bytes, ${attachment.mimeType ?: "unknown"})")
             }
         }
+        appendLine()
+        appendLine("## Unused objects (${objects.unusedObjects.size})")
+        if (objects.unusedObjects.isEmpty()) {
+            appendLine("- None")
+        } else {
+            for (obj in objects.unusedObjects) {
+                val type = obj.dictionaryType?.let { " /Type=$it" } ?: ""
+                val subtype = obj.dictionarySubtype?.let { " /Subtype=$it" } ?: ""
+                appendLine("- Object ${obj.objectNumber} ${obj.generationNumber}: ${obj.kind}$type$subtype")
+            }
+        }
+        appendLine()
+        appendLine("## Broken references (${objects.brokenReferences.size})")
+        if (objects.brokenReferences.isEmpty()) {
+            appendLine("- None")
+        } else {
+            for (ref in objects.brokenReferences) {
+                val source = ref.sourceObjectNumber?.let { "object $it" } ?: "direct object"
+                appendLine("- ${ref.targetObjectNumber} ${ref.targetGenerationNumber} R from $source at ${ref.sourcePath}: ${ref.reason}")
+            }
+        }
     }.trimEnd()
 }
 
@@ -249,7 +322,10 @@ private fun PdfPreflightReport.toJson(): String {
 
 internal object PdfDocumentInspector {
 
-    fun inspect(document: PDDocument): PdfDocumentInspection {
+    fun inspect(
+        document: PDDocument,
+        objectLoadFailures: Map<COSObjectKey, String> = emptyMap()
+    ): PdfDocumentInspection {
         val preflight = PdfPreflightAnalyzer.analyze(document)
         val info = document.documentInformation
         val metadata = PdfInspectionMetadata(
@@ -338,7 +414,7 @@ internal object PdfDocumentInspector {
         } catch (_: Throwable) {
             0
         }
-        val objectStats = inspectObjects(document)
+        val objectStats = inspectObjects(document, objectLoadFailures)
 
         return PdfDocumentInspection(
             pageCount = document.numberOfPages,
@@ -395,9 +471,24 @@ internal object PdfDocumentInspector {
         return count
     }
 
-    private fun inspectObjects(document: PDDocument): PdfObjectStatistics {
+    private class Frame(
+        val base: COSBase,
+        val path: String,
+        val ownerObjectNumber: Long?
+    )
+
+    private fun inspectObjects(
+        document: PDDocument,
+        objectLoadFailures: Map<COSObjectKey, String>
+    ): PdfObjectStatistics {
         val cos = document.document
         val allObjects = cos.objects ?: emptyList()
+        val xrefKeys: Set<COSObjectKey> = try {
+            cos.xrefTable?.keys?.toSet() ?: emptySet()
+        } catch (_: Throwable) {
+            emptySet()
+        }
+
         val identityToNumber: MutableMap<COSBase, Long> = IdentityHashMap()
         for (obj in allObjects) {
             val resolved = try {
@@ -411,60 +502,172 @@ internal object PdfDocumentInspector {
         val visited: MutableSet<COSBase> =
             Collections.newSetFromMap(IdentityHashMap())
         val reachableNumbers = HashSet<Long>()
-        var unresolved = 0
-        val stack = ArrayDeque<COSBase>()
-        cos.trailer?.let { stack.add(it) }
+        val brokenReferences = ArrayList<PdfBrokenReference>()
+        val brokenKeys = HashSet<String>()
+
+        fun recordBroken(
+            targetNumber: Long,
+            targetGeneration: Int,
+            sourceNumber: Long?,
+            sourcePath: String,
+            reason: String
+        ) {
+            val key = "$targetNumber|$targetGeneration|${sourceNumber ?: 0L}|$sourcePath"
+            if (brokenKeys.add(key)) {
+                brokenReferences.add(
+                    PdfBrokenReference(
+                        targetObjectNumber = targetNumber,
+                        targetGenerationNumber = targetGeneration,
+                        sourceObjectNumber = sourceNumber,
+                        sourcePath = sourcePath,
+                        reason = reason
+                    )
+                )
+            }
+        }
+
+        for ((key, message) in objectLoadFailures) {
+            recordBroken(
+                key.number,
+                key.generation,
+                null,
+                "xref object ${key.number} ${key.generation}",
+                "Object exists in the cross-reference table but could not be parsed: $message"
+            )
+        }
+
+        val stack = ArrayDeque<Frame>()
+        cos.trailer?.let { stack.add(Frame(it, "trailer", null)) }
+
         while (stack.isNotEmpty()) {
-            val base = stack.removeLast()
+            val frame = stack.removeLast()
+            val base = frame.base
+
+            if (base is COSObject) {
+                val resolved = try {
+                    base.getObject()
+                } catch (_: Throwable) {
+                    null
+                }
+                val targetKey = COSObjectKey(base.objectNumber, base.generationNumber)
+                val defined = xrefKeys.contains(targetKey)
+                if (resolved == null || (resolved is COSNull && !defined)) {
+                    recordBroken(
+                        base.objectNumber,
+                        base.generationNumber,
+                        frame.ownerObjectNumber,
+                        frame.path,
+                        if (defined) {
+                            "Referenced object is null or could not be resolved"
+                        } else {
+                            "Referenced object is not defined in the cross-reference table"
+                        }
+                    )
+                    continue
+                }
+                reachableNumbers.add(base.objectNumber)
+                if (!visited.add(base)) continue
+                stack.add(
+                    Frame(
+                        resolved,
+                        "object ${base.objectNumber} ${base.generationNumber} obj",
+                        base.objectNumber
+                    )
+                )
+                continue
+            }
+
             if (!visited.add(base)) continue
             identityToNumber[base]?.let { reachableNumbers.add(it) }
+
             when (base) {
-                is COSObject -> {
-                    val resolved = try {
-                        base.getObject()
-                    } catch (_: Throwable) {
-                        null
-                    }
-                    if (resolved == null) {
-                        unresolved++
-                    } else {
-                        reachableNumbers.add(base.objectNumber)
-                        stack.add(resolved)
-                    }
-                }
                 is COSDictionary -> {
-                    for (key in base.keySet()) {
+                    val owner = frame.ownerObjectNumber ?: identityToNumber[base]
+                    for (key in base.keySet().toList()) {
                         val item = try {
                             base.getItem(key)
                         } catch (_: Throwable) {
                             null
                         }
-                        if (item != null) stack.add(item)
+                        if (item != null) {
+                            stack.add(
+                                Frame(item, frame.path + "/" + key.name, owner)
+                            )
+                        }
                     }
                 }
                 is COSArray -> {
+                    val owner = frame.ownerObjectNumber ?: identityToNumber[base]
                     for (index in 0 until base.size()) {
                         val item = try {
                             base.get(index)
                         } catch (_: Throwable) {
                             null
                         }
-                        if (item != null) stack.add(item)
+                        if (item != null) {
+                            stack.add(
+                                Frame(item, frame.path + "[" + index + "]", owner)
+                            )
+                        }
                     }
                 }
             }
         }
 
-        val total = allObjects.size
-        val reachable = reachableNumbers.count { number ->
-            allObjects.any { it.objectNumber == number }
+        val xrefNumbers = xrefKeys.map { it.number }.toSet()
+        val definedObjects = if (xrefKeys.isEmpty()) {
+            allObjects
+        } else {
+            allObjects.filter {
+                COSObjectKey(it.objectNumber, it.generationNumber) in xrefKeys
+            }
         }
-        val unreachable = (total - reachable).coerceAtLeast(0)
+
+        var structuralObjects = 0
+        val unusedObjects = definedObjects.mapNotNull { obj ->
+            if (obj.objectNumber in reachableNumbers) return@mapNotNull null
+            val resolved = try {
+                obj.getObject()
+            } catch (_: Throwable) {
+                null
+            } ?: return@mapNotNull null
+            val dictionary = resolved as? COSDictionary
+            val type = dictionary?.getNameAsString(COSName.TYPE)
+            val subtype = dictionary?.getNameAsString(COSName.SUBTYPE)
+            val isStructural = type == "XRef" || type == "ObjStm" ||
+                dictionary?.containsKey(COSName.getPDFName("Linearized")) == true
+            if (isStructural) {
+                structuralObjects++
+                return@mapNotNull null
+            }
+            PdfUnusedObject(
+                objectNumber = obj.objectNumber,
+                generationNumber = obj.generationNumber,
+                kind = when (resolved) {
+                    is COSStream -> "stream"
+                    is COSDictionary -> "dictionary"
+                    is COSArray -> "array"
+                    else -> resolved.javaClass.simpleName
+                },
+                dictionaryType = type,
+                dictionarySubtype = subtype
+            )
+        }.sortedBy { it.objectNumber }
+
+        val reachable = reachableNumbers.count {
+            if (xrefKeys.isEmpty()) true else it in xrefNumbers
+        }
+        val total = if (xrefKeys.isNotEmpty()) xrefKeys.size else definedObjects.size
         return PdfObjectStatistics(
             totalObjects = total,
             reachableObjects = reachable,
-            unreachableObjects = unreachable,
-            unresolvedReferences = unresolved
+            unreachableObjects = unusedObjects.size,
+            unresolvedReferences = brokenReferences.size,
+            structuralObjects = structuralObjects,
+            unusedObjects = unusedObjects,
+            brokenReferences = brokenReferences.sortedWith(
+                compareBy({ it.sourceObjectNumber ?: -1L }, { it.sourcePath })
+            )
         )
     }
 }
