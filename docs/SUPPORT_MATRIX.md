@@ -13,7 +13,7 @@ in [TESTING.md](../TESTING.md).
 |---|---|
 | Platform | Android |
 | `minSdk` | 23 (Android 6.0) |
-| `compileSdk` | 37.1 |
+| `compileSdk` | 35.0+ for all modules except `bilanpdf-compose`; 37.1 for `bilanpdf-compose` |
 | Build JDK | 17+ |
 | Kotlin language/API level | 2.2 |
 | Kotlin stdlib (Maven metadata) | 2.2.0 |
@@ -84,5 +84,7 @@ in [TESTING.md](../TESTING.md).
   fallback renderer with an annotation filter, while `true` uses the platform
   `PdfRenderer`.
 - iOS has no verified build or automated tests.
-- The `bilanpdf-compat-androidpdfviewer` module requires `compileSdk 37.1` and
-  `minSdk 23`; the published `0.2.0` artifact contains the earlier subset.
+- The `bilanpdf-compat-androidpdfviewer` module declares `minCompileSdk 35` and
+  requires `minSdk 23`; the published `0.2.0` artifact contains the earlier
+  subset and the older metadata. `bilanpdf-compose` remains on `compileSdk 37.1`
+  because Compose UI 1.13.1 declares it.

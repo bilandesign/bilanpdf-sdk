@@ -7,10 +7,9 @@ plugins {
 android {
     namespace = "com.bilandesign.bilanpdf.java"
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
-        }
+        version = release(35)
     }
+
 
     defaultConfig {
         minSdk = 23

@@ -27,6 +27,50 @@ val publishedSdkModules = listOf(
     "bilanpdf-viewer",
 )
 
+// Modules that must stay consumable by apps on compileSdk 35/36/37.0.
+// bilanpdf-compose is excluded because Compose UI 1.13.1 declares minCompileSdk 37.1.
+val compatibilityModules = publishedSdkModules.filter { it != "bilanpdf-compose" }
+
+val verifyCompatAarMetadata = tasks.register("verifyCompatAarMetadata") {
+    group = "verification"
+    description = "Verifies that non-Compose SDK AARs do not require compileSdk above 35.0"
+    dependsOn(compatibilityModules.map { ":sdk:$it:assembleDebug" })
+    doLast {
+        val problems = mutableListOf<String>()
+        for (module in compatibilityModules) {
+            val file = file(
+                "sdk/$module/build/intermediates/aar_metadata/debug/" +
+                    "writeDebugAarMetadata/aar-metadata.properties"
+            )
+            if (!file.isFile) {
+                problems.add("$module: missing $file")
+                continue
+            }
+            val properties = java.util.Properties()
+            file.inputStream().use { properties.load(it) }
+            val major = properties.getProperty("minCompileSdk")?.toIntOrNull()
+            val minor = properties.getProperty("minCompileMinorSdk")?.toIntOrNull() ?: 0
+            if (major == null) {
+                problems.add("$module: missing minCompileSdk")
+            } else if (major > 35 || (major == 35 && minor > 0)) {
+                problems.add(
+                    "$module: minCompileSdk=$major.$minor (expected <= 35.0)"
+                )
+            }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Compatibility AAR metadata check failed:\n - " +
+                    problems.joinToString("\n - ")
+            )
+        }
+        logger.lifecycle(
+            "Compatibility AAR metadata check passed: " +
+                "${compatibilityModules.size} modules require compileSdk <= 35.0"
+        )
+    }
+}
+
 val generateReleasePoms = tasks.register("generateReleasePoms") {
     group = "publishing"
     description = "Generates the release POM of every published SDK module without publishing"

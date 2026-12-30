@@ -7,7 +7,7 @@ current pass/fail status by platform is in
 ## Environment
 
 - Windows, Linux or macOS with JDK 21
-- Android SDK Platform 37.1, Build-Tools 37+, `ANDROID_HOME` set
+- Android SDK Platforms 35.0 and 37.1 (37.1 for `bilanpdf-compose`), Build-Tools 37+, `ANDROID_HOME` set
 - An emulator or device for instrumented tests
   (`ANDROID_SERIAL` selects one when several are connected)
 - Flutter 3.50+ with Dart 3.14.3+ for the plugin tests (optional)

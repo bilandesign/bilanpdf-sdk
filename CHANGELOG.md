@@ -8,6 +8,15 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Changed
 
+- **Lower consumer `compileSdk` for non-Compose modules:** all SDK modules
+  except `bilanpdf-compose` now compile against Android API 35 and declare
+  `minCompileSdk 35` (minor 0), so apps on `compileSdk 35`, `36` or `37.0`
+  can use `bilanpdf-compat-androidpdfviewer` (verified with a real consumer on
+  `compileSdk 37.0`) without changing their build configuration.
+  `bilanpdf-compose` keeps `compileSdk 37.1` because Compose UI 1.13.1
+  declares that minimum. Added the `verifyCompatAarMetadata` Gradle task and
+  a CI step to prevent the non-Compose AAR metadata from regressing above
+  35.0.
 - **UAX #9 bidirectional conversion:** `ArabicText.toLogical` (Kotlin/JVM via
   `java.text.Bidi`) and Rust/WASM `to_logical` (via `unicode-bidi`) now run the
   full Unicode Bidirectional Algorithm instead of the previous run-reversal

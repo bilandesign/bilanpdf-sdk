@@ -35,7 +35,7 @@ jobs:
           packages: platform-tools
 
       - name: Install SDK packages
-        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "ndk;28.2.13676358"
+        run: sdkmanager "platforms;android-35" "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "ndk;28.2.13676358"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -54,6 +54,10 @@ jobs:
 
       - name: Build and run unit tests (native required)
         run: ./gradlew assembleDebug testDebugUnitTest -PbilanpdfRequireNative=true --stacktrace
+
+      - name: Verify compatibility AAR metadata
+        # Non-Compose modules must stay usable from compileSdk 35/36/37.0 consumers.
+        run: ./gradlew verifyCompatAarMetadata -PbilanpdfRequireNative=true --stacktrace
 
       - name: Verify release POM metadata
         # Structural checks only (public SCM/URL, stdlib 2.2.0, no SNAPSHOT).
@@ -114,7 +118,7 @@ jobs:
           packages: platform-tools
 
       - name: Install SDK packages
-        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-35" "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
 
       - name: Publish SDK to mavenLocal for the example
         run: ./gradlew publishToMavenLocal -PbilanpdfSkipJavadoc=true
@@ -180,7 +184,7 @@ jobs:
           packages: platform-tools
 
       - name: Install SDK packages
-        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
+        run: sdkmanager "platforms;android-35" "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
 
       - name: Generate SBOM
         run: ./gradlew cyclonedxBom
@@ -222,7 +226,7 @@ jobs:
           packages: platform-tools
 
       - name: Install SDK packages
-        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "ndk;28.2.13676358"
+        run: sdkmanager "platforms;android-35" "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "ndk;28.2.13676358"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable

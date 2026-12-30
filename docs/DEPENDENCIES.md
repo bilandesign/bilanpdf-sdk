@@ -23,7 +23,7 @@ io.github.bilandesign:<module>:0.2.0
 | تطبيق Android Views بـ Kotlin/Java يستخدم واجهات BilanPDF | `bilanpdf-viewer:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-viewer` لا يجلب محرك PDFium تلقائياً؛ أضف `bilanpdf-engine-pdfium` معه. `bilanpdf-core` يأتي تلقائياً مع `bilanpdf-viewer`. أضف باقي الوحدات (بحث، أدوات، ...) عند الحاجة فقط |
 | تطبيق Jetpack Compose | `bilanpdf-compose:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-compose` يجلب `core` و`viewer` و`tools` و`search` و`storage` و`ocr` و`signatures` و`export` و`annotations` تلقائياً، لكنه **لا يجلب** `bilanpdf-engine-pdfium` |
 | تطبيق Java يستخدم الواجهات الحاجزة | `bilanpdf-java:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-java` لا يجلب محرك PDFium؛ أضفه معه |
-| تطبيق Android Views قديم تريد استبدال AndroidPdfViewer فيه | `bilanpdf-compat-androidpdfviewer:0.2.0` فقط | أزل تبعية AndroidPdfViewer الأصلية بالكامل. تدعم الطبقة مجموعة فرعية من الواجهة فقط وتشترط `compileSdk 37.1` و`minSdk 23`. ليست لتطبيقات Compose أو Flutter |
+| تطبيق Android Views قديم تريد استبدال AndroidPdfViewer فيه | `bilanpdf-compat-androidpdfviewer:0.2.0` فقط | أزل تبعية AndroidPdfViewer الأصلية بالكامل. تدعم الطبقة مجموعة فرعية من الواجهة فقط وتشترط `compileSdk 35` أو أحدث و`minSdk 23`. ليست لتطبيقات Compose أو Flutter |
 | تطبيق Flutter | إضافة [flutter/bilanpdf_flutter](../flutter/bilanpdf_flutter) | ليست اعتماد Maven |
 
 ### تحذيرات مهمة
@@ -43,7 +43,7 @@ io.github.bilandesign:<module>:0.2.0
 ## 2. المتطلبات لجميع وحدات Android
 
 - `minSdk 23` (Android 6.0 أو أحدث)
-- `compileSdk 37.1` (الـAAR يعلن `minCompileSdk 37` و`minCompileMinorSdk 1`)
+- `compileSdk 35` أو أحدث لجميع الوحدات عدا `bilanpdf-compose` (الـAAR يعلن `minCompileSdk 35`)؛ `bilanpdf-compose` يتطلب `compileSdk 37.1` بسبب Compose UI 1.13.1
 - JDK 17 أو أحدث
 - `kotlin-stdlib:2.2.0`؛ أي تطبيق يترجم Kotlin يجب أن يستخدم Kotlin 2.2 أو أحدث
 - مستودع `mavenCentral()` في إعداد Gradle
@@ -139,7 +139,7 @@ dependencies {
 }
 ```
 
-تتطلب الحزمة `compileSdk 37.1` و`minSdk 23` ومنفذة عبر
+تتطلب الحزمة `compileSdk 35` أو أحدث و`minSdk 23` ومنفذة عبر
 `bilanpdf-compat-androidpdfviewer` التي تجلب `bilanpdf-core` و`bilanpdf-viewer`
 و`bilanpdf-engine-pdfium` و`pdfium-android` تلقائياً.
 
@@ -201,7 +201,7 @@ dependencies {
 | الخطأ أو الأعراض | السبب المحتمل | الحل |
 |---|---|---|
 | `Could not find io.github.bilandesign:bilanpdf-...` | اسم وحدة أو إصدار خاطئ، أو `mavenCentral()` غير مضاف | تحقق من الاسم والإصدار `0.2.0` وأضف `mavenCentral()` |
-| `Dependency ... requires ... compileSdk 37` أو `minCompileSdk` | التطبيق على `compileSdk` أقل من 37.1 | ارفع `compileSdk` إلى 37.1 و`minSdk` إلى 23 وحدّث AGP إذا لزم |
+| `Dependency ... requires ... compileSdk 35` أو `minCompileSdk` | التطبيق على `compileSdk` أقل من 35.0 | ارفع `compileSdk` إلى 35 أو أحدث (`37.1` عند استخدام `bilanpdf-compose`) و`minSdk` إلى 23 وحدّث AGP إذا لزم |
 | `uses-sdk:minSdkVersion ... cannot be smaller than version 23` | `minSdk` في التطبيق أقل من 23 | ارفع `minSdk` إلى 23 |
 | `Duplicate class com.github.barteksc.pdfviewer...` | بقاء تبعية AndroidPdfViewer الأصلية مع طبقة التوافق | احذف التبعية القديمة بالكامل |
 | `Unresolved reference: ...` لاستدعاء من AndroidPdfViewer غير مدعوم أو من توسعة `main` غير المنشورة في `0.2.0` | استخدام API غير متوفر في إصدار طبقة التوافق المستخدم | راجع [نطاق التوافق](ANDROIDPDFVIEWER_COMPAT.md)؛ حدّث الحزمة عند نشر التوسعة، أو اطلب إضافة الـAPI، أو استخدم `BilanPdfPageView`/`BilanPdfViewer` |

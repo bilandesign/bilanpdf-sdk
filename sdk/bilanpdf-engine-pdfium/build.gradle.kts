@@ -7,10 +7,9 @@ plugins {
 android {
     namespace = "com.bilandesign.bilanpdf.engine.pdfium"
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
-        }
+        version = release(35)
     }
+
 
     defaultConfig {
         minSdk = 23

@@ -64,14 +64,16 @@ classes. The compatibility module transitively provides `bilanpdf-core`,
 
 Consumer requirements:
 
-- `compileSdk 37.1` (the AAR metadata declares `minCompileSdk 37` and
-  `minCompileMinorSdk 1`)
-- `minSdk 23` (Android 6.0 or newer; required by the current AndroidX/Compose dependency versions)
+- `compileSdk 35` or newer (the AAR metadata declares `minCompileSdk 35`;
+  verified with a consumer project on `compileSdk 37.0`)
+- `minSdk 23` (Android 6.0 or newer; required by the current AndroidX dependency versions)
 - JDK 17+; Kotlin 2.2 is required when the app itself compiles Kotlin
   (the module declares `kotlin-stdlib:2.2.0`)
 
-Apps still on `compileSdk 36`, `minSdk 21` or an older Android Gradle Plugin
+Apps still on `compileSdk 34`, `minSdk 21` or an older Android Gradle Plugin
 must update their build configuration before adding this module.
+`bilanpdf-compose` is a separate module that still requires `compileSdk 37.1`
+because Compose UI 1.13.1 declares it.
 
 ### Implemented legacy API
 

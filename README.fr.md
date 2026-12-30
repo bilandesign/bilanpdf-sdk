@@ -100,7 +100,8 @@
 
 ## Exigences
 
-- Android `minSdk 23` (Android 6.0+) et `compileSdk 37.1`.
+- Android `minSdk 23` (Android 6.0+).
+- `compileSdk 35` ou plus récent pour tous les modules sauf `bilanpdf-compose` ; `bilanpdf-compose` exige `compileSdk 37.1` car Compose UI 1.13.1 le déclare. La chaîne de remplacement `bilanpdf-compat-androidpdfviewer` déclare `minCompileSdk 35` et a été vérifiée avec un consommateur en `compileSdk 37.0`.
 - JDK 17+ pour compiler ; le dépôt utilise Android Gradle Plugin 9.5.3 et Gradle 9.9.4.
 - Niveau de langage/API Kotlin 2.2 et `kotlin-stdlib:2.2.0` pour les consommateurs.
 - Un appareil ou émulateur Android pour les tests instrumentés.
@@ -213,7 +214,7 @@ Voir [TESTING.md](TESTING.md) pour la liste complète et les prérequis.
 - La préparation PDF/A ne constitue pas une certification PDF/A ; utilisez un validateur externe.
 - Les résultats LTV et de vérification des signatures n'ont pas encore été contrôlés par Adobe, veraPDF ou DSS.
 - Les tests s'exécutent sur émulateur, pas sur un appareil ARM64 réel.
-- `compileSdk 37.1` et `minSdk 23` sont requis ; le module de compatibilité publié en `0.2.0` expose le sous-ensemble précédent jusqu'au prochain release.
+- `minSdk 23` est requis. Tous les modules sauf `bilanpdf-compose` sont compilés avec `compileSdk 35` (la chaîne de compatibilité a été vérifiée depuis un consommateur en `compileSdk 37.0`) ; `bilanpdf-compose` exige `compileSdk 37.1` à cause de Compose UI 1.13.1. Le module de compatibilité publié en `0.2.0` expose le sous-ensemble précédent jusqu'au prochain release.
 
 ## Contribution, support et licence
 

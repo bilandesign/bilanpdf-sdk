@@ -23,7 +23,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 Requirements:
 
 - JDK 21 (17 minimum)
-- Android SDK with Platform 37.1 and Build-Tools 37+
+- Android SDK with Platforms 35.0 and 37.1 (37.1 for `bilanpdf-compose`) and Build-Tools 37+
 - The included Gradle wrapper (no Gradle installation needed)
 
 Optional, for the Rust text core:

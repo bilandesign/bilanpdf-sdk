@@ -125,7 +125,8 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
 
 ## Requirements
 
-- Android `minSdk 23` (Android 6.0+) and `compileSdk 37.1`.
+- Android `minSdk 23` (Android 6.0+).
+- `compileSdk 35` or newer for all modules except `bilanpdf-compose`; `bilanpdf-compose` requires `compileSdk 37.1` because Compose UI 1.13.1 declares it. The `bilanpdf-compat-androidpdfviewer` replacement chain declares `minCompileSdk 35` and was verified with a consumer on `compileSdk 37.0`.
 - JDK 17+ to build; Android Gradle Plugin 9.5.3 and Gradle 9.9.4 are used by this repository.
 - Kotlin 2.2 language/API level and `kotlin-stdlib:2.2.0` for consumers.
 - A device or emulator for instrumented tests.
@@ -246,8 +247,11 @@ See [TESTING.md](TESTING.md) for the full list and prerequisites.
 - LTV and signature validation results have not been checked with Adobe,
   veraPDF or DSS yet.
 - Tests run on emulators, not on real ARM64 devices.
-- `compileSdk 37.1` and `minSdk 23` are required; the published `0.2.0`
-  compatibility module exposes the earlier subset until the next release.
+- `minSdk 23` is required. All modules except `bilanpdf-compose` are built with
+  `compileSdk 35` (the compatibility chain was verified from a `compileSdk 37.0`
+  consumer); `bilanpdf-compose` requires `compileSdk 37.1` because of Compose UI
+  1.13.1. The published `0.2.0` compatibility module exposes the earlier subset
+  until the next release.
 
 ## Contributing, support and license
 
