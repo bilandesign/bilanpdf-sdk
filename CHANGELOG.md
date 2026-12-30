@@ -181,6 +181,17 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   original public entry point. Added instrumented tests for `computeScroll()`
   after load, for a custom `ScrollHandle` receiving setup, page, scroll and
   destroy callbacks, and for XML inflation of `com.github.barteksc.pdfviewer.PDFView`.
+- **AndroidPdfViewer lifecycle/utility parity:** `PDFView` now explicitly
+  overrides the original protected `onAttachedToWindow()`,
+  `onSizeChanged()` and `onDraw(Canvas)` hooks; `onDraw` preserves the
+  legacy white/night background fill while page content and draw listeners
+  remain delegated to the inner `BilanPdfPageView`. The package-private
+  `DecodingAsyncTask` placeholder now also exposes the original
+  `onPostExecute(Throwable)` bridge and `onCancelled()` lifecycle surface.
+  Added instrumented coverage for `FileUtils.copy`/`fileFromAsset` and for
+  safe direct invocation of the protected lifecycle/draw hooks. A normalized
+  API audit reports no missing public/protected methods on classes present in
+  both the original AAR and the compatibility jar.
 - `PdfTools.visualDiff` now recycles the already-rendered left page bitmap if
   rendering the right page throws, so the failure path does not retain it.
 - `BilanPdfPageView` stress tests cover invalidation while a document is

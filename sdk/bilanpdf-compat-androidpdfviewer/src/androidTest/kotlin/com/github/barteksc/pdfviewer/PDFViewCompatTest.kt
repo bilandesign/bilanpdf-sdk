@@ -35,12 +35,14 @@ import com.github.barteksc.pdfviewer.source.FileSource
 import com.github.barteksc.pdfviewer.source.InputStreamSource
 import com.github.barteksc.pdfviewer.util.ArrayUtils
 import com.github.barteksc.pdfviewer.util.Constants
+import com.github.barteksc.pdfviewer.util.FileUtils
 import com.github.barteksc.pdfviewer.util.FitPolicy
 import com.github.barteksc.pdfviewer.util.MathUtils
 import com.github.barteksc.pdfviewer.util.PageSizeCalculator
 import com.shockwave.pdfium.PdfDocument
 import com.shockwave.pdfium.PdfiumCore
 import com.shockwave.pdfium.util.Size
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -1457,6 +1459,66 @@ class PDFViewCompatTest {
             }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun fileUtilsCopyAndAssetHelpersMatchLegacyContract() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val payload = "BilanPDF FileUtils".toByteArray()
+        val copied = File(context.cacheDir, "fileutils-copy-${System.nanoTime()}.bin")
+        copied.delete()
+        try {
+            FileUtils.copy(ByteArrayInputStream(payload), copied)
+            assertArrayEquals(payload, copied.readBytes())
+
+            val assetFile = FileUtils.fileFromAsset(context, "sample.pdf")
+            try {
+                assertEquals(File(context.cacheDir, "sample.pdf-pdfview.pdf"), assetFile)
+                assertTrue(assetFile.isFile)
+                assertArrayEquals(sampleBytes(), assetFile.readBytes())
+            } finally {
+                assetFile.delete()
+            }
+        } finally {
+            copied.delete()
+        }
+    }
+
+    @Test
+    fun legacyProtectedLifecycleAndDrawHooksAreDeclaredAndSafe() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        try {
+            instrumentation.runOnMainSync {
+                val view = PDFView(context)
+                layout(view, 320, 480)
+
+                val attached = PDFView::class.java.getDeclaredMethod("onAttachedToWindow")
+                val sizeChanged = PDFView::class.java.getDeclaredMethod(
+                    "onSizeChanged",
+                    Int::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType
+                )
+                val draw = PDFView::class.java.getDeclaredMethod("onDraw", Canvas::class.java)
+                listOf(attached, sizeChanged, draw).forEach { it.isAccessible = true }
+
+                attached.invoke(view)
+                sizeChanged.invoke(view, 320, 480, 240, 320)
+                draw.invoke(view, canvas)
+                sizeChanged.invoke(view, 320, 480, 320, 480)
+                draw.invoke(view, canvas)
+
+                assertEquals(android.graphics.Color.WHITE, bitmap.getPixel(0, 0))
+                view.recycle()
+            }
+        } finally {
+            bitmap.recycle()
         }
     }
 

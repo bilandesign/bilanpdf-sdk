@@ -151,6 +151,12 @@ public class LegacyJavaApiCompatTest {
                 renderingHandler.start();
                 renderingHandler.stop();
 
+                DecodingAsyncTask decodingAsyncTask =
+                        new DecodingAsyncTask(null, null, null, view, null);
+                decodingAsyncTask.onCancelled();
+                decodingAsyncTask.onPostExecute(null);
+                decodingAsyncTask.onPostExecute(new RuntimeException("expected placeholder result"));
+
                 try {
                     assertNotNull(Class.forName("com.github.barteksc.pdfviewer.AnimationManager"));
                     assertNotNull(Class.forName("com.github.barteksc.pdfviewer.CacheManager"));

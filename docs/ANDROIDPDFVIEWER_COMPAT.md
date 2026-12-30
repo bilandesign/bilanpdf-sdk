@@ -257,9 +257,16 @@ Helper types:
   AndroidPdfViewer is provided (including `PageSizeCalculator`, `PagePart` and
   `Callbacks`). The package-private classes (`AnimationManager`, `CacheManager`,
   `DecodingAsyncTask`, `DragPinchManager`, `PagesLoader`, `PdfFile`,
-  `RenderingHandler`) are also provided as compatibility types, though the
-  viewer's rendering is done by `BilanPdfPageView`. `PDFView$State` and
-  `PDFView$ScrollDir` were private in AndroidPdfViewer and are not exposed.
+  `RenderingHandler`) are also provided as compatibility types, including
+  legacy `DecodingAsyncTask.onPostExecute(Throwable)`/`onCancelled()`
+  lifecycle methods; these are intentionally no-op bridges because decoding
+  and rendering are owned by BilanPDF. The viewer's rendering is done by
+  `BilanPdfPageView`. A normalized `javap` audit after this batch reports
+  **zero missing public/protected methods** on classes present in both jars.
+  The only absent original types are 15 internal nested/anonymous types
+  (`PDFView$State`, `PDFView$ScrollDir`, animation/loader/handler internals
+  and anonymous listeners); they are not ordinary public app API and are not
+  revived as placeholder classes.
 - **Approximate layout and coordinate APIs.** The viewer is a
   `RecyclerView`-backed page view, not AndroidPdfViewer's custom canvas.
   Both vertical and horizontal modes use `PageLayoutCalculator`:
@@ -372,7 +379,7 @@ directly from a ViewModel or coroutine in a Compose app.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
 - The main module is verified by the instrumented tests in
-  `bilanpdf-compat-androidpdfviewer` (19 tests on the Android emulator: 18
+  `bilanpdf-compat-androidpdfviewer` (21 tests on the Android emulator: 20
   Kotlin tests in `PDFViewCompatTest` and 1 Java source-compatibility test in
   `LegacyJavaApiCompatTest`). The
   tests cover the legacy load/listeners, `pages` subset/order, recycle and
@@ -392,11 +399,12 @@ directly from a ViewModel or coroutine in a Compose app.
   `ValueAnimator` zoom animation on an attached view, the declared
   `computeScroll()` entry point, a custom `ScrollHandle` receiving
   lifecycle/page/scroll callbacks, XML layout inflation of
-  `com.github.barteksc.pdfviewer.PDFView`, and the legacy
-  drawable/color/styleable resources. They
-  do not exercise
-  every animation/drawing path or compare rendering pixel-for-pixel with
-  the original AndroidPdfViewer.
+  `com.github.barteksc.pdfviewer.PDFView`, `FileUtils.copy` and
+  `FileUtils.fileFromAsset`, direct protected-hook safety for
+  `onAttachedToWindow()`, `onSizeChanged()` and `onDraw()`, and the legacy
+  drawable/color/styleable resources. They do not exercise every
+  animation/drawing path or compare rendering pixel-for-pixel with the
+  original AndroidPdfViewer.
 
 ## References
 

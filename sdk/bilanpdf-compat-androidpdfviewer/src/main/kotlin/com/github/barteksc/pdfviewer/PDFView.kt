@@ -4,6 +4,8 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.PointF
 import android.graphics.RectF
 import android.net.Uri
@@ -354,6 +356,20 @@ open class PDFView @JvmOverloads constructor(
         inner.computeScroll()
     }
 
+    /**
+     * Explicit legacy drawing entry point. Page bitmaps, overlays and
+     * [com.github.barteksc.pdfviewer.listener.OnDrawListener] callbacks are
+     * drawn by the inner [BilanPdfPageView]; this override preserves the
+     * original protected method and the legacy background fill.
+     */
+    override fun onDraw(canvas: Canvas) {
+        if (isInEditMode) return
+        if (background == null) {
+            canvas.drawColor(if (nightModeFlag) Color.BLACK else Color.WHITE)
+        }
+        super.onDraw(canvas)
+    }
+
     open fun toRealScale(size: Float): Float = size / getZoom()
 
     open fun toCurrentScale(size: Float): Float = size * getZoom()
@@ -665,6 +681,18 @@ open class PDFView @JvmOverloads constructor(
         inner.displayPositionForDocumentPage(documentPage)
 
     // ---------------------------------------------------------------- lifecycle
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // The inner BilanPdfPageView owns its render executors. The legacy
+        // "PDF renderer" HandlerThread is therefore intentionally absent.
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // The MATCH_PARENT inner view receives its own size change, and
+        // RecyclerView restores the document position for the new viewport.
+    }
 
     override fun onDetachedFromWindow() {
         recycle()
