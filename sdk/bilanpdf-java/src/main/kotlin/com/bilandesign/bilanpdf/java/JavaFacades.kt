@@ -37,11 +37,14 @@ import com.bilandesign.bilanpdf.storage.repository.ReadingStatistics
 import com.bilandesign.bilanpdf.tools.PdfAttachment
 import com.bilandesign.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesign.bilanpdf.tools.PdfDocumentComparison
+import com.bilandesign.bilanpdf.tools.PdfDocumentInspection
 import com.bilandesign.bilanpdf.tools.PdfDocumentVisualDiff
 import com.bilandesign.bilanpdf.tools.PdfEditResult
+import com.bilandesign.bilanpdf.tools.PdfFormDataFormat
 import com.bilandesign.bilanpdf.tools.PdfNupOptions
 import com.bilandesign.bilanpdf.tools.PdfPreflightReport
 import com.bilandesign.bilanpdf.tools.PdfResourceLimits
+import com.bilandesign.bilanpdf.tools.PdfTextDiffReport
 import com.bilandesign.bilanpdf.tools.PdfVisualDiffOptions
 import com.bilandesign.bilanpdf.tools.PdfAProfile
 import com.bilandesign.bilanpdf.tools.PdfAPreparationResult
@@ -169,6 +172,38 @@ class PdfToolsJava @JvmOverloads constructor(
     @JvmOverloads
     fun preflight(source: Uri, password: String? = null): PdfPreflightReport = blocking {
         tools.preflight(source, password)
+    }
+
+    fun inspect(source: Uri, password: String? = null): PdfDocumentInspection = blocking {
+        tools.inspect(source, password)
+    }
+
+    fun diffText(
+        left: Uri,
+        right: Uri,
+        leftPassword: String? = null,
+        rightPassword: String? = null
+    ): PdfTextDiffReport = blocking {
+        tools.diffText(left, right, leftPassword, rightPassword)
+    }
+
+    fun exportFormData(
+        source: Uri,
+        destination: Uri,
+        format: PdfFormDataFormat = PdfFormDataFormat.XFDF,
+        password: String? = null
+    ): Int = blocking {
+        tools.exportFormData(source, destination, format, password)
+    }
+
+    fun importFormData(
+        source: Uri,
+        formData: Uri,
+        destination: Uri,
+        format: PdfFormDataFormat = PdfFormDataFormat.XFDF,
+        password: String? = null
+    ): Int = blocking {
+        tools.importFormData(source, formData, destination, format, password)
     }
 
     @JvmOverloads

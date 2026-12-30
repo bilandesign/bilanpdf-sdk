@@ -39,6 +39,10 @@
 | تحضير PDF/A | `preparePdfA(source, destination, profile, title, password)` | يكتب XMP PDF/A-oriented ويزيل OpenAction/AA ويشغل تطهير البنيوي؛ **ليس إثبات توافق PDF/A** ويحتاج veraPDF |
 | تحسين الصور | `optimizePdf(source, destination, maxImageDimension, jpegQuality, password)` | يعيد ترميز صور PDFBox ويعيد عدد الموارد التي أُعيد ترميزها؛ لا ضغط نص/بنية كامل |
 | المرفقات | `listAttachments(source, password)` / `addAttachments(...)` / `extractAttachment(...)` | `/Names /EmbeddedFiles` عبر PDFBox: قائمة، إضافة، استخراج بأسماء وصيغة MIME ووصف اختياري |
+| فاحص المستند | `inspect(source, password?)` | يعيد `PdfDocumentInspection`: metadata، صناديق الصفحات، روابط، مرفقات، عدد الفهرس/الحقول، إحصاءات الكائنات، وتقرير preflight؛ `toJson()`/`toMarkdown()` للتصدير |
+| فرق نصي مفصّل | `diffText(left, right, leftPassword?, rightPassword?)` | يعيد `PdfTextDiffReport` لكل صفحة: النص المضاف والمحذوف والمقاطع `EQUAL`/`ADDED`/`REMOVED`؛ `toJson()`/`toMarkdown()` |
+| تصدير بيانات النماذج | `exportFormData(source, destination, format = XFDF, password?)` | يكتب قيم حقول AcroForm بصيغة `FDF` أو `XFDF` |
+| استيراد بيانات النماذج | `importFormData(source, formData, destination, format = XFDF, password?)` | يقرأ FDF/XFDF ويطبق القيم على نسخة جديدة من النموذج |
 | الحجب الآمن (تنقيح) | `redact(source, regionsByPage, destination, password, dpi)` | `RedactionMode.SECURE` (الافتراضي): يعيد رسم الصفحات المتأثرة عند `dpi` ويستبدل محتواها بصورة بعد رسم المستطيلات بالأسود؛ يبقي نص الصفحات الأخرى مع تطهير بيانات مستوى المستند |
 | الحجب الجراحي (تنقيح) | `redact(source, regionsByPage, destination, RedactionMode.SURGICAL, password, dpi)` | `RedactionMode.SURGICAL` (تجريبي): يزيل كائنات PDFium والتعليقات المتقاطعة مع المستطيلات ويرسم مستطيلات سوداء؛ يبقي بقية النص والمتجهات مع تطهير بيانات مستوى المستند. يتطلب مكتبة Rust/PDFium الأصلية ويتجاهل `dpi` |
 
@@ -83,7 +87,7 @@
 
 ## الاختبارات
 
-52 اختباراً instrumented على محاكي 16 KB تغطي كل عملية أعلاه (بما فيها التحرير التعاملي وحدود الموارد)، بما فيها:
+55 اختباراً instrumented على محاكي 16 KB تغطي كل عملية أعلاه (بما فيها التحرير التعاملي وحدود الموارد وDocument Inspector وFDF/XFDF وText Diff)، بما فيها:
 
 - جلسة التحرير التعاملي: تطبيق تدوير + حذف صفحة + علامة مائية + بيانات وصفية ثم commit، والتحقق من الناتج؛ وإلغاء الجلسة عند فشل عملية مع بقاء الوجهة الأصلية دون تعديل؛ و`trimMemory`/`release` وحالات إغلاق الجلسة.
 - حدود الموارد: رفض حجم الإدخال، وعدد الصفحات، وحجم الإخراج بـ`ResourceLimitExceededException` ورمز `RESOURCE_LIMIT`.

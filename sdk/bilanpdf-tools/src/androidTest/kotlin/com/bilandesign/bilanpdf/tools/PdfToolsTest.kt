@@ -31,6 +31,8 @@ import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionJavaScript
+import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
@@ -1456,6 +1458,88 @@ class PdfToolsTest {
         assertTrue("expected RESOURCE_LIMIT for output", outputError != null)
         assertEquals("outputBytes", outputError!!.limitName)
         assertEquals(BilanPdfErrorCode.RESOURCE_LIMIT, outputError.errorCode)
+    }
+
+    @Test
+    fun inspectReportsStructureLinksAndExports() = runBlocking {
+        val linkFile = File(outputDir, "inspection-link.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            val link = PDAnnotationLink()
+            link.rectangle = PDRectangle(10f, 10f, 100f, 30f)
+            link.action = PDActionURI().apply { uri = "https://example.com/inspect" }
+            page.annotations.add(link)
+            document.save(linkFile)
+        }
+
+        val inspection = tools.inspect(Uri.fromFile(linkFile))
+        assertEquals(1, inspection.pageCount)
+        assertEquals(1, inspection.pages.size)
+        assertEquals(595f, inspection.pages[0].mediaBox.width, 1f)
+        assertEquals(1, inspection.links.size)
+        assertEquals("URI", inspection.links[0].actionType)
+        assertEquals("https://example.com/inspect", inspection.links[0].uri)
+        assertTrue(inspection.objects.totalObjects > 0)
+        assertEquals(0, inspection.objects.unresolvedReferences)
+        assertTrue(inspection.toJson().contains("\"pageCount\": 1"))
+        assertTrue(inspection.toJson().contains("https://example.com/inspect"))
+        assertTrue(inspection.toMarkdown().contains("# BilanPDF Document Inspection"))
+        assertTrue(inspection.toMarkdown().contains("## Links (1)"))
+    }
+
+    @Test
+    fun exportAndImportFormDataSupportsFdfAndXfdf() = runBlocking {
+        val formSource = File(outputDir, "form-source.pdf").also { createFormPdf(it) }
+        val filled = output("form-filled.pdf")
+        tools.fillForm(Uri.fromFile(formSource), mapOf("name" to "Bilan Design"), filled)
+
+        val fdf = output("form-data.fdf")
+        val xfdf = output("form-data.xfdf")
+        assertEquals(1, tools.exportFormData(filled, fdf, PdfFormDataFormat.FDF))
+        assertEquals(1, tools.exportFormData(filled, xfdf, PdfFormDataFormat.XFDF))
+        val xfdfText = File(xfdf.path!!).readText(Charsets.UTF_8)
+        assertTrue("XFDF should contain the value", xfdfText.contains("Bilan Design"))
+
+        val fromFdf = output("from-fdf.pdf")
+        tools.importFormData(Uri.fromFile(formSource), fdf, fromFdf, PdfFormDataFormat.FDF)
+        assertEquals(
+            "Bilan Design",
+            tools.formFields(fromFdf).first { it.name == "name" }.value
+        )
+
+        val fromXfdf = output("from-xfdf.pdf")
+        tools.importFormData(Uri.fromFile(formSource), xfdf, fromXfdf, PdfFormDataFormat.XFDF)
+        assertEquals(
+            "Bilan Design",
+            tools.formFields(fromXfdf).first { it.name == "name" }.value
+        )
+    }
+
+    @Test
+    fun diffTextReportsAddedAndRemovedWordsAndExports() = runBlocking {
+        val left = File(outputDir, "diff-left.pdf").also {
+            createSimplePdf(it, "alpha beta gamma")
+        }
+        val right = File(outputDir, "diff-right.pdf").also {
+            createSimplePdf(it, "alpha delta gamma")
+        }
+
+        val diff = tools.diffText(Uri.fromFile(left), Uri.fromFile(right))
+        assertFalse(diff.identicalText)
+        assertEquals(1, diff.leftPageCount)
+        assertEquals(1, diff.rightPageCount)
+        val page = diff.pages.single()
+        assertTrue(page.changed)
+        assertTrue(page.added.contains("delta"))
+        assertTrue(page.removed.contains("beta"))
+        assertTrue(page.segments.any { it.type == PdfTextChangeType.ADDED && it.text.contains("delta") })
+        assertTrue(diff.toJson().contains("delta"))
+        assertTrue(diff.toMarkdown().contains("Added:"))
+
+        val same = tools.diffText(Uri.fromFile(left), Uri.fromFile(left))
+        assertTrue(same.identicalText)
+        assertTrue(same.pages.single().segments.all { it.type == PdfTextChangeType.EQUAL })
     }
 
     @Test

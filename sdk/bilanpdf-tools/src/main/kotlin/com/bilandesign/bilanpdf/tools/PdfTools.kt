@@ -24,6 +24,7 @@ import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.fdf.FDFDocument
 import com.tom_roush.pdfbox.pdmodel.PDDocumentNameDictionary
 import com.tom_roush.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode
 import com.tom_roush.pdfbox.pdmodel.PDPage
@@ -68,6 +69,7 @@ import java.io.FilterInputStream
 import java.io.FilterOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.OutputStreamWriter
 import java.util.Collections
 import java.util.IdentityHashMap
 
@@ -183,6 +185,24 @@ class PdfTools @JvmOverloads constructor(
     ): PdfPreflightReport = operation {
         load(source, password).use { document ->
             PdfPreflightAnalyzer.analyze(document)
+        }
+    }
+
+    /**
+     * Full structural inspection: preflight findings plus metadata, page boxes,
+     * link annotations, attachments, outline/form counts and object-graph
+     * statistics. The result can be exported with [PdfDocumentInspection.toJson]
+     * and [PdfDocumentInspection.toMarkdown].
+     *
+     * This is an object-graph inspection, not an ISO PDF/A or PDF/UA
+     * conformance validator.
+     */
+    suspend fun inspect(
+        source: Uri,
+        password: String? = null
+    ): PdfDocumentInspection = operation {
+        load(source, password).use { document ->
+            PdfDocumentInspector.inspect(document)
         }
     }
 
@@ -438,6 +458,55 @@ class PdfTools @JvmOverloads constructor(
                     pages = pages,
                     leftPageCount = leftCount,
                     rightPageCount = rightCount
+                )
+            }
+        }
+    }
+
+    /**
+     * Page-by-page word-level text diff of [left] and [right]. Each page
+     * reports added/removed text and the ordered segments (EQUAL/ADDED/REMOVED).
+     * [PdfTextDiffReport.toJson] and [PdfTextDiffReport.toMarkdown] produce
+     * exportable reports.
+     */
+    suspend fun diffText(
+        left: Uri,
+        right: Uri,
+        leftPassword: String? = null,
+        rightPassword: String? = null
+    ): PdfTextDiffReport = operation {
+        load(left, leftPassword).use { leftDocument ->
+            load(right, rightPassword).use { rightDocument ->
+                val leftCount = leftDocument.numberOfPages
+                val rightCount = rightDocument.numberOfPages
+                val count = maxOf(leftCount, rightCount)
+                val pages = ArrayList<PdfPageTextDiffDetail>(count)
+                for (index in 0 until count) {
+                    val leftText = if (index < leftCount) pageText(leftDocument, index) else ""
+                    val rightText = if (index < rightCount) pageText(rightDocument, index) else ""
+                    val segments = PdfTextDiffEngine.diff(leftText, rightText)
+                    val added = segments
+                        .filter { it.type == PdfTextChangeType.ADDED }
+                        .joinToString(" ") { it.text }
+                    val removed = segments
+                        .filter { it.type == PdfTextChangeType.REMOVED }
+                        .joinToString(" ") { it.text }
+                    pages.add(
+                        PdfPageTextDiffDetail(
+                            pageIndex = index,
+                            added = added,
+                            removed = removed,
+                            segments = segments,
+                            leftLength = leftText.length,
+                            rightLength = rightText.length
+                        )
+                    )
+                }
+                PdfTextDiffReport(
+                    identicalText = pages.all { !it.changed },
+                    leftPageCount = leftCount,
+                    rightPageCount = rightCount,
+                    pages = pages
                 )
             }
         }
@@ -1029,6 +1098,89 @@ class PdfTools @JvmOverloads constructor(
                 // The field values stay valid even if an appearance cannot be built.
             }
             write(document, destination)
+        }
+    }
+
+    /**
+     * Exports the AcroForm field values of [source] to [destination] as FDF or
+     * XFDF. Returns the number of fields in the form.
+     */
+    suspend fun exportFormData(
+        source: Uri,
+        destination: Uri,
+        format: PdfFormDataFormat = PdfFormDataFormat.XFDF,
+        password: String? = null
+    ): Int = operation {
+        load(source, password).use { document ->
+            val form = document.documentCatalog.acroForm
+                ?: throw BilanPdfException("The document has no form")
+            val fdf = form.exportFDF()
+            try {
+                val output = contentResolver.openOutputStream(destination, "w")
+                    ?: throw BilanPdfException(
+                        "Cannot open output $destination",
+                        null,
+                        BilanPdfErrorCode.IO_ERROR
+                    )
+                output.use { stream ->
+                    when (format) {
+                        PdfFormDataFormat.FDF -> fdf.save(stream)
+                        PdfFormDataFormat.XFDF -> OutputStreamWriter(
+                            stream,
+                            Charsets.UTF_8
+                        ).use { writer -> fdf.saveXFDF(writer) }
+                    }
+                }
+            } finally {
+                try {
+                    fdf.close()
+                } catch (_: Exception) {
+                }
+            }
+            form.fieldTree.count()
+        }
+    }
+
+    /**
+     * Imports FDF or XFDF field values from [formData] into a copy of [source]
+     * and writes the result to [destination]. Returns the number of fields in
+     * the resulting form.
+     */
+    suspend fun importFormData(
+        source: Uri,
+        formData: Uri,
+        destination: Uri,
+        format: PdfFormDataFormat = PdfFormDataFormat.XFDF,
+        password: String? = null
+    ): Int = operation {
+        load(source, password).use { document ->
+            val form = document.documentCatalog.acroForm
+                ?: throw BilanPdfException("The document has no form")
+            val fdf = contentResolver.openInputStream(formData)?.use { input ->
+                when (format) {
+                    PdfFormDataFormat.FDF -> FDFDocument.load(input)
+                    PdfFormDataFormat.XFDF -> PdfFormDataCodec.loadXfdf(input)
+                }
+            } ?: throw BilanPdfException(
+                "Cannot open $formData",
+                null,
+                BilanPdfErrorCode.IO_ERROR
+            )
+            try {
+                form.importFDF(fdf)
+            } finally {
+                try {
+                    fdf.close()
+                } catch (_: Exception) {
+                }
+            }
+            try {
+                form.refreshAppearances()
+            } catch (_: Exception) {
+                // The imported values stay valid even if an appearance cannot be built.
+            }
+            write(document, destination)
+            form.fieldTree.count()
         }
     }
 

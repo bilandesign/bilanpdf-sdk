@@ -27,6 +27,19 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Document inspection and exportable reports:** `PdfTools.inspect(source,
+  password?)` returns `PdfDocumentInspection` with metadata, page boxes,
+  link annotations, attachments, outline/form counts, object-graph statistics
+  and the preflight report. `toJson()` and `toMarkdown()` produce exportable
+  reports.
+- **Word-level text PDF diff:** `PdfTools.diffText(left, right, ...)` returns
+  `PdfTextDiffReport` with per-page added/removed text and ordered
+  `EQUAL`/`ADDED`/`REMOVED` segments; `toJson()` and `toMarkdown()` produce
+  exportable reports.
+- **FDF/XFDF form data:** `PdfTools.exportFormData` and
+  `PdfTools.importFormData` exchange AcroForm values as
+  `PdfFormDataFormat.FDF` or `PdfFormDataFormat.XFDF`. The new APIs are also
+  exposed through `PdfToolsJava` and `BilanPdfComposeTools`.
 - **Transactional PDF editing:** `PdfTools.openEditSession(source, password?)`
   and `PdfTools.edit(source, destination, password?, block)` operate on one
   in-memory working copy through `DocumentEditSession`. Supported operations

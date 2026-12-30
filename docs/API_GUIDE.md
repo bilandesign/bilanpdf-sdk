@@ -443,6 +443,48 @@ report.findings.forEach { finding -> println("${finding.code}: ${finding.message
 
 هذا فحص على شجرة كائنات PDF وليس إثبات توافق PDF/A أو PDF/UA؛ استخدم veraPDF أو أداة معادلة للاعتماد الرسمي. الواجهة متاحة أيضاً في `PdfToolsJava.preflight` و`BilanPdfComposeTools.preflight`.
 
+### فاحص المستند (Document Inspector)
+
+```kotlin
+val inspection = tools.inspect(source, password = null)
+println(inspection.pageCount)
+println(inspection.metadata.title)
+inspection.pages.forEach { page -> println("${page.pageIndex}: ${page.mediaBox.width}x${page.mediaBox.height}") }
+inspection.links.forEach { link -> println(link.uri ?: link.actionType) }
+println(inspection.objects) // totalObjects, reachableObjects, unreachableObjects, unresolvedReferences
+val json = inspection.toJson()
+val markdown = inspection.toMarkdown()
+```
+
+- `PdfDocumentInspection` يحتوي: `pageCount`, `encrypted`, `metadata`, `pages` (MediaBox/CropBox/TrimBox/BleedBox/Rotation), `links` (تعليقات الروابط مع URI ونوع الإجراء والمستطيل), `attachments`, `outlineEntries`, `formFieldCount`, `objects` (`PdfObjectStatistics`), و`preflight` (`PdfPreflightReport` كاملًا مع `findings`).
+- `findings` و`hasErrors` و`hasWarnings` متاحة مباشرة من التقرير.
+- الفحص على مستوى شجرة الكائنات وليس شهادة PDF/A أو PDF/UA.
+
+### مقارنة نصية مفصلة (Text PDF Diff)
+
+```kotlin
+val diff = tools.diffText(leftUri, rightUri)
+diff.pages.forEach { page ->
+    println("page=${page.pageIndex} added=${page.added} removed=${page.removed}")
+    page.segments.forEach { segment -> println("${segment.type}: ${segment.text}") }
+}
+val json = diff.toJson()
+val markdown = diff.toMarkdown()
+```
+
+- كل صفحة تعطي `PdfPageTextDiffDetail`: `added`, `removed`, `segments` (`EQUAL`/`ADDED`/`REMOVED`) وأطوال النص.
+- المقارنة على مستوى الكلمات (LCS) وليست مقارنة تخطيطية أو بصرية؛ للمقارنة البصرية استخدم `visualDiff`.
+
+### تصدير واستيراد بيانات النماذج (FDF/XFDF)
+
+```kotlin
+tools.exportFormData(source, destination, PdfFormDataFormat.XFDF)
+tools.importFormData(source, formDataUri, destination, PdfFormDataFormat.XFDF)
+```
+
+- `PdfFormDataFormat.FDF` (صيغة PDF) أو `PdfFormDataFormat.XFDF` (XML).
+- يعمل مع AcroForm عبر PDFBox (`exportFDF` / `importFDF` / `saveXFDF`)، مع محلل XFDF محلي يعتمد `XmlPullParser` لتجاوز فشل `XMLUtil.parse` (`disallow-doctype-decl`) في PDFBox-Android، ويحدّث المظاهر بعد الاستيراد إن أمكن.
+
 ### مقارنة المستندات بصريًا (PDF Visual Diff)
 
 ```kotlin

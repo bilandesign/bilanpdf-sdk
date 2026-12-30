@@ -7,10 +7,13 @@ import com.bilandesign.bilanpdf.tools.DocumentEditSession
 import com.bilandesign.bilanpdf.tools.PdfAttachment
 import com.bilandesign.bilanpdf.tools.PdfAttachmentInput
 import com.bilandesign.bilanpdf.tools.PdfDocumentComparison
+import com.bilandesign.bilanpdf.tools.PdfDocumentInspection
 import com.bilandesign.bilanpdf.tools.PdfDocumentVisualDiff
 import com.bilandesign.bilanpdf.tools.PdfEditResult
+import com.bilandesign.bilanpdf.tools.PdfFormDataFormat
 import com.bilandesign.bilanpdf.tools.PdfNupOptions
 import com.bilandesign.bilanpdf.tools.PdfPreflightReport
+import com.bilandesign.bilanpdf.tools.PdfTextDiffReport
 import com.bilandesign.bilanpdf.tools.PdfVisualDiffOptions
 import com.bilandesign.bilanpdf.tools.PdfAProfile
 import com.bilandesign.bilanpdf.tools.PdfAPreparationResult
@@ -126,6 +129,31 @@ class BilanPdfComposeTools(context: Context) {
 
     suspend fun preflight(source: Uri, password: String? = null): PdfPreflightReport =
         tools.preflight(source, password)
+
+    suspend fun inspect(source: Uri, password: String? = null): PdfDocumentInspection =
+        tools.inspect(source, password)
+
+    suspend fun diffText(
+        left: Uri,
+        right: Uri,
+        leftPassword: String? = null,
+        rightPassword: String? = null
+    ): PdfTextDiffReport = tools.diffText(left, right, leftPassword, rightPassword)
+
+    suspend fun exportFormData(
+        source: Uri,
+        destination: Uri,
+        format: PdfFormDataFormat = PdfFormDataFormat.XFDF,
+        password: String? = null
+    ): Int = tools.exportFormData(source, destination, format, password)
+
+    suspend fun importFormData(
+        source: Uri,
+        formData: Uri,
+        destination: Uri,
+        format: PdfFormDataFormat = PdfFormDataFormat.XFDF,
+        password: String? = null
+    ): Int = tools.importFormData(source, formData, destination, format, password)
 
     suspend fun visualDiff(
         left: Uri,
