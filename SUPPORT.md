@@ -12,16 +12,18 @@
 ## Supported versions
 
 The SDK follows Semantic Versioning. Only the latest release (currently
-`0.2.x`) receives fixes; pre-releases are best effort. Android support starts
-at API 23.
+`0.2.x`) receives fixes; pre-releases are best effort. Published `0.2.x`
+artifacts require Android API 23+. On current `main`/the upcoming `0.3.0`, the
+AndroidPdfViewer compatibility chain (`compat`, `viewer`, `engine-pdfium`,
+`core`) supports API 21+, while the remaining modules still require API 23+.
 
 ## What we support
 
 | Area | Support |
 |---|---|
 | Android SDK (Kotlin/Java) | Maintained and tested |
-| Jetpack Compose | Maintained and tested: viewer, lifecycle ViewModel/Host, all 32 PDF tools (surgical redaction requires the Rust native library; 7 newer wrappers are tested at the PdfTools level), forms, search/library/reading/backup, OCR, signing and export |
-| Flutter plugin on Android | Maintained and tested: broad coverage (all 32 PDF tools including secure redaction; verified by mocked-channel Dart tests and an on-device integration test covering a subset; surgical redaction requires the native library) |
+| Jetpack Compose | Maintained and tested: viewer, lifecycle ViewModel/Host, the Compose-exposed PDF tool set (surgical redaction requires the Rust native library; newer SDK tools may be available directly through Kotlin/Java), forms, search/library/reading/backup, OCR, signing and export |
+| Flutter plugin on Android | Maintained and tested: broad coverage (32 bridged PDF tools including secure redaction; verified by mocked-channel Dart tests and an on-device integration test covering a subset; surgical redaction requires the native library) |
 | Flutter plugin on iOS | Community: code exists, unverified |
 | Web/WASM | Partial: text core, browser demo, OCR and IndexedDB library verified; no npm package or signatures yet |
 | Real-device ARM64 results | Community help welcome |

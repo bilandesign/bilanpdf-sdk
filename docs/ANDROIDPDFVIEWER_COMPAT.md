@@ -66,8 +66,7 @@ classes. The compatibility module transitively provides `bilanpdf-core`,
 
 Consumer requirements:
 
-- `compileSdk 35` or newer (the AAR metadata declares `minCompileSdk 35`;
-  verified with a consumer project on `compileSdk 37.0`)
+- On current `main`/`0.3.0`: `compileSdk 35` or newer (the AAR metadata declares `minCompileSdk 35`; verified with a consumer project on `compileSdk 37.0`). The published `0.2.0` AAR requires `compileSdk 37.1`.
 - `minSdk 21` (Android 5.0 or newer) for this compatibility chain (`bilanpdf-compat-androidpdfviewer` → `bilanpdf-viewer` → `bilanpdf-engine-pdfium` → `bilanpdf-core`); the 23-test compat suite was verified on both API 21 and API 22 x86 emulators (Android 5.0.2 and 5.1.1).
 - JDK 17+; Kotlin 2.2 is required when the app itself compiles Kotlin
   (the module declares `kotlin-stdlib:2.2.0`)
@@ -417,14 +416,14 @@ directly from a ViewModel or coroutine in a Compose app.
   animation/drawing path or compare rendering pixel-for-pixel with the
   original AndroidPdfViewer.
 
-A separate real-consumer smoke check used a local-only `0.3.0-local3`
+A separate real-consumer smoke check used a local-only `0.3.0-local4`
 Maven publication and the unmodified `PDFViewerexample` Android app
 (compileSdk 37, minSdk 23). Both `:app:assembleDebug` and
 `:app:assembleRelease` (with R8/resource shrinking) succeeded. The debug APK
 was installed on the API 36 emulator; after navigating from the app's book
 menu to `Book_Pdf`, its legacy XML `PDFView` opened the bundled
-`my_book.pdf` (**1587 pages**), rendered the cover, and the app's Next
-button moved the indicator from `1 / 1587` to `2 / 1587` with no app
+`my_book.pdf` (**1587 pages**), rendered the page, and the app's Next
+button moved the indicator from `2 / 1587` to `3 / 1587` with no app
 crash or missing-class/native-link error. This is a build and runtime smoke
 test, not a pixel-parity or release-APK runtime test.
 

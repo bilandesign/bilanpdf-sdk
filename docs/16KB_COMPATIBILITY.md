@@ -62,16 +62,12 @@ bundletool build-apks --bundle=app.aab --output=app.apks --mode=universal
 
 ```kotlin
 android {
-    compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
-        }
-    }
+    compileSdk = 35
 
     defaultConfig {
         // مثال تطبيق؛ متطلبات مكتبات SDK تختلف: سلسلة AndroidPdfViewer على main/0.3.0 تدعم 21.
         minSdk = 23
-        targetSdk = 37
+        targetSdk = 35
         ndk {
             // مثال: اقتصر على 64-bit إن أردت تقليل الحجم.
             abiFilters += listOf("arm64-v8a", "x86_64")

@@ -7,7 +7,7 @@
 [![CI](https://github.com/bilandesign/bilanpdf-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/bilandesign/bilanpdf-sdk/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Maven Central](https://img.shields.io/badge/maven-io.github.bilandesign-orange.svg)](https://central.sonatype.com/namespace/io.github.bilandesign)
-[![minSdk](https://img.shields.io/badge/Android-minSdk%2023-green.svg)](#requirements)
+[![minSdk](https://img.shields.io/badge/Android-minSdk%2021%2F23-green.svg)](#requirements)
 
 **English** | [العربية](README.ar.md) | [Français](README.fr.md)
 
@@ -16,7 +16,7 @@ Arabic-first text handling and a set of independent modules for rendering,
 viewing, search, OCR, editing, storage, annotations and digital signatures.
 
 - Everything runs on the device: no tracking and no cloud services.
-- 16 Maven modules under `io.github.bilandesign`, so applications depend only
+- 16 Maven modules on current `main` (15 in the published `0.2.0` release) under `io.github.bilandesign`, so applications depend only
   on what they need.
 - Bindings for Kotlin, Java, Jetpack Compose and Flutter (Android).
 - Apache-2.0 licensed.

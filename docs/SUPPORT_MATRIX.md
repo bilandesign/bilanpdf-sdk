@@ -13,7 +13,7 @@ in [TESTING.md](../TESTING.md).
 |---|---|
 | Platform | Android |
 | `minSdk` | 23 (Android 6.0) for most modules; 21 (Android 5.0) for the AndroidPdfViewer compatibility chain on current `main`/next `0.3.0`. Published `0.2.0` still requires 23. |
-| `compileSdk` | 35.0+ for all modules except `bilanpdf-compose`; 37.1 for `bilanpdf-compose` |
+| `compileSdk` | Current `main`/`0.3.0`: 35.0+ for all modules except `bilanpdf-compose` (37.1). Published `0.2.0` artifacts require 37.1. |
 | Build JDK | 17+ |
 | Kotlin language/API level | 2.2 |
 | Kotlin stdlib (Maven metadata) | 2.2.0 |

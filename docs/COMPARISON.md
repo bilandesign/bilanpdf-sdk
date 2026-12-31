@@ -1,7 +1,7 @@
 # How BilanPDF compares
 
-**Last updated:** 28 December 2026
-**Version:** 0.2.0
+**Last updated:** 31 December 2026
+**Version:** feature status tracks current `main` (16 modules); published Maven release is `0.2.0` (15 modules)
 
 This is a positioning overview, not a benchmark. Competitor products change
 often; verify their current feature lists and prices with each vendor.

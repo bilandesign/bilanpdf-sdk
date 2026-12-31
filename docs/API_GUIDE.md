@@ -11,12 +11,13 @@
 
 ## 1. الوحدات والاعتماديات
 
-كل وحدة منشورة باسم `io.github.bilandesign:<module>:0.2.0` على Maven Central. راجع [`DEPENDENCIES.md`](DEPENDENCIES.md) لدليل اختيار التبعية حسب نوع التطبيق (Android Views / Compose / Java / استبدال AndroidPdfViewer / Flutter)، والغرض من كل وحدة، وما تجلبه تلقائياً، وحل الأخطاء الشائعة.
+الوحدات الخمس عشرة المنشورة في `0.2.0` متاحة باسم `io.github.bilandesign:<module>:0.2.0` على Maven Central؛ الوحدة السادسة عشرة `bilanpdf-engine-androidpdfrenderer` أُضيفت على `main` وستصدر في `0.3.0`. راجع [`DEPENDENCIES.md`](DEPENDENCIES.md) لدليل اختيار التبعية حسب نوع التطبيق (Android Views / Compose / Java / استبدال AndroidPdfViewer / Flutter)، والغرض من كل وحدة، وما تجلبه تلقائياً، وحل الأخطاء الشائعة.
 
 | الوحدة | الحزمة | الدور |
 |---|---|---|
 | `bilanpdf-core` | `com.bilandesign.bilanpdf` | المستند، دورة الحياة، عقد المحرك، الأخطاء |
 | `bilanpdf-engine-pdfium` | `...engine.pdfium` | تنفيذ PDFium (مطلوب صراحةً مع `viewer`/`compose`/`java`) |
+| `bilanpdf-engine-androidpdfrenderer` | `...engine.pdfium` | محرك اختياري عبر `android.graphics.pdf.PdfRenderer` + PDFBox؛ على `main`/`0.3.0` فقط |
 | `bilanpdf-viewer` | `...viewer` | `BilanPdfPageView` |
 | `bilanpdf-compose` | `...compose` | `BilanPdfViewer` + ViewModel/Host + أدوات/تخزين/OCR/توقيع/تصدير |
 | `bilanpdf-storage` | `...storage` | Room + SAF + بيانات القراءة |
@@ -765,7 +766,7 @@ Button(onClick = {
 
 merge.error?.let { Text(it.message.orEmpty()) }
 
-kit.tools          // 34 عملية PDF + النماذج + redact
+kit.tools          // عمليات PDF الأساسية + النماذج + redact
 kit.storage        // البحث والفهرسة، المكتبة، بيانات القراءة، النسخ الاحتياطي
 kit.ocr            // استخراج النص وPDF قابل للبحث
 kit.signing        // التوقيع والتحقق (PAdES)
@@ -774,7 +775,7 @@ kit.export         // نص/Markdown/صور الصفحات/التعليقات/DOC
 
 - كل دوال `kit.tools` و`kit.storage` و`kit.ocr` و`kit.export` هي `suspend` وآمنة للاستدعاء من الخيط الرئيسي. `BilanPdfOperationState.run` يتتبع `isRunning` و`result` و`error` ويعيد رمي `CancellationException`.
 - يمكن إنشاء الواجهات منفصلة (`BilanPdfComposeTools(context)`، `BilanPdfComposeStorage(context, database)`، `BilanPdfComposeOcr(context)`، `BilanPdfComposeSigning()`، `BilanPdfComposeExport(context)`). عند تمرير قاعدة بيانات خاصة استخدم `BilanPdfComposeKit(context, database)` واغلق القاعدة بنفسك.
-- `BilanPdfComposeTools` يغطي 34 عملية: `merge`, `extractPages`, `removePages`, `reorderPages`, `insertPages`, `cropPages`, `setMetadata`, `rotatePages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `imagesToPdf`, `stampImage`, `extractText`, `formFields`, `fillForm`, `extractImages`, `compressPdf`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `flattenForm`, `listAttachments`, `nUp`, `compareText`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `redact`. الحجب الافتراضي آمن:
+- توفر `BilanPdfComposeTools` واجهات معلّقة لعمليات PDF؛ القائمة التالية من 32 عملية شائعة: `merge`, `extractPages`, `removePages`, `reorderPages`, `insertPages`, `cropPages`, `setMetadata`, `rotatePages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `imagesToPdf`, `stampImage`, `extractText`, `formFields`, `fillForm`, `extractImages`, `compressPdf`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `flattenForm`, `listAttachments`, `nUp`, `compareText`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `redact`. الحجب الافتراضي آمن:
 
 ```kotlin
 kit.tools.redact(
@@ -927,7 +928,7 @@ AddDocumentResult added = blocking(cont -> library.addDocument(uri, null, cont))
 implementation("io.github.bilandesign:bilanpdf-compat-androidpdfviewer:0.2.0")
 ```
 
-على `main`/الإصدار القادم `0.3.0` تتطلب سلسلة التوافق `minSdk 21` (بقية وحدات SDK تبقى 23) و`compileSdk 35` أو أحدث؛ أما القطعة المنشورة `0.2.0` في السطر أعلاه فتتطلب `minSdk 23` (الـAAR يعلن `minCompileSdk 35`)؛ وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. توفر الوحدة الواجهة العامة القديمة: `fromStream`/`fromSource` و`pages` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` والمستمعات (`OnErrorListener` و`OnPageErrorListener` و`OnDrawListener` و`OnTapListener` و`OnLongPressListener` وغيرها) وأدوات التكبير/التمرير و`recycle()` القابل لإعادة الاستخدام، مع جسر `DocumentSource` المخصصة والأصناف العامة `PagePart` و`Callbacks` و`util.*` (`ArrayUtils`، `Constants`، `FileUtils`، `MathUtils`، `PageSizeCalculator`، `SnapEdge`، `Util`) والموارد الأصلية (`default_scroll_handle_*`، `handle_bg`، `handle_stroke`، `ScrollBar` styleable). التخطيط والتكبير والـsnap/fling والروابط والتدوير تعمل في الوضعين العمودي والأفقي، و`zoomWithAnimation`/`resetZoomWithAnimation` تستخدمان `ValueAnimator` (400ms، `DecelerateInterpolator`) عند الالتصاق، و`jumpTo(page, true)` تمرير ناعم. قيود موثقة: الطبقة توفر أسماء الأصناف package-private كأنواع توافق خفيفة، و`zoomTo` غير مقيّد كما في الأصل بينما `zoomCenteredTo` وغيرها مقيّدة، و`getPageSize` يعيد الحجم الأساسي عند zoom 1. AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل وقائمة النطاق الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md). أحدث إصدار منشور على Maven Central هو `0.2.0`، وقد لا يتضمن كل الإضافات اللاحقة.
+على `main`/الإصدار القادم `0.3.0` تتطلب سلسلة التوافق `minSdk 21` (بقية وحدات SDK تبقى 23) و`compileSdk 35` أو أحدث؛ أما القطعة المنشورة `0.2.0` في السطر أعلاه فتتطلب `minSdk 23` و`minCompileSdk 37.1`؛ وتوفر تلقائياً `bilanpdf-core` و`bilanpdf-viewer` و`bilanpdf-engine-pdfium` و`pdfium-android`. توفر الوحدة الواجهة العامة القديمة: `fromStream`/`fromSource` و`pages` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` والمستمعات (`OnErrorListener` و`OnPageErrorListener` و`OnDrawListener` و`OnTapListener` و`OnLongPressListener` وغيرها) وأدوات التكبير/التمرير و`recycle()` القابل لإعادة الاستخدام، مع جسر `DocumentSource` المخصصة والأصناف العامة `PagePart` و`Callbacks` و`util.*` (`ArrayUtils`، `Constants`، `FileUtils`، `MathUtils`، `PageSizeCalculator`، `SnapEdge`، `Util`) والموارد الأصلية (`default_scroll_handle_*`، `handle_bg`، `handle_stroke`، `ScrollBar` styleable). التخطيط والتكبير والـsnap/fling والروابط والتدوير تعمل في الوضعين العمودي والأفقي، و`zoomWithAnimation`/`resetZoomWithAnimation` تستخدمان `ValueAnimator` (400ms، `DecelerateInterpolator`) عند الالتصاق، و`jumpTo(page, true)` تمرير ناعم. قيود موثقة: الطبقة توفر أسماء الأصناف package-private كأنواع توافق خفيفة، و`zoomTo` غير مقيّد كما في الأصل بينما `zoomCenteredTo` وغيرها مقيّدة، و`getPageSize` يعيد الحجم الأساسي عند zoom 1. AndroidPdfViewer لا توفر API أصلياً لـ Compose أو Flutter، لذلك لا تُغلف في `bilanpdf-compose`؛ التفاصيل وقائمة النطاق الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md). أحدث إصدار منشور على Maven Central هو `0.2.0`، وقد لا يتضمن كل الإضافات اللاحقة.
 
 
 ---

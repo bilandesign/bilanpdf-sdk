@@ -14,6 +14,6 @@ application (`flutter/bilanpdf_flutter/example`), which is built by CI.
 | [web](web) | WASM/JS | 🟡 partial (WASM text core + browser demo verified; no npm package) |
 
 Every snippet assumes the corresponding dependencies are installed; see the
-[README](../README.md#modules-and-dependencies) and the
+[README](../README.md#modules) and the
 [dependency guide](../docs/DEPENDENCIES.md) for which module to add per
 language/platform.

@@ -7,14 +7,14 @@
 [![CI](https://github.com/bilandesign/bilanpdf-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/bilandesign/bilanpdf-sdk/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Maven Central](https://img.shields.io/badge/maven-io.github.bilandesign-orange.svg)](https://central.sonatype.com/namespace/io.github.bilandesign)
-[![minSdk](https://img.shields.io/badge/Android-minSdk%2023-green.svg)](#المتطلبات)
+[![minSdk](https://img.shields.io/badge/Android-minSdk%2021%2F23-green.svg)](#المتطلبات)
 
 [English](README.md) | **العربية** | [Français](README.fr.md)
 
 **BilanPDF** مكتبة PDF مفتوحة المصدر تعمل بالكامل داخل جهاز Android، مكتوبة بـKotlin مع اهتمام خاص بالعربية، وتتكون من وحدات مستقلة لعرض المستندات والبحث والتعرّف الضوئي (OCR) وتحرير PDF والتخزين والتعليقات والتوقيعات الرقمية.
 
 - كل شيء يعمل محليًا: بلا تتبّع وبلا خدمات سحابية.
-- 16 وحدة Maven تحت `io.github.bilandesign`، فيضيف التطبيق ما يحتاجه فقط.
+- 16 وحدة Maven على `main` (15 في الإصدار المنشور `0.2.0`) تحت `io.github.bilandesign`، فيضيف التطبيق ما يحتاجه فقط.
 - واجهات Kotlin وJava وJetpack Compose وFlutter (Android).
 - مرخصة بـApache-2.0.
 

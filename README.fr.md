@@ -7,14 +7,14 @@
 [![CI](https://github.com/bilandesign/bilanpdf-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/bilandesign/bilanpdf-sdk/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Maven Central](https://img.shields.io/badge/maven-io.github.bilandesign-orange.svg)](https://central.sonatype.com/namespace/io.github.bilandesign)
-[![minSdk](https://img.shields.io/badge/Android-minSdk%2023-green.svg)](#exigences)
+[![minSdk](https://img.shields.io/badge/Android-minSdk%2021%2F23-green.svg)](#exigences)
 
 [English](README.md) | [العربية](README.ar.md) | **Français**
 
 **BilanPDF** est un SDK PDF open source pour Android qui fonctionne entièrement sur l'appareil, écrit en Kotlin avec un traitement du texte arabe prioritaire, et organisé en modules indépendants : rendu, visionneuse, recherche, OCR, édition, stockage, annotations et signatures numériques.
 
 - Tout reste sur l'appareil : aucun suivi, aucun service cloud.
-- 16 modules Maven sous `io.github.bilandesign`, pour ne dépendre que de ce dont on a besoin.
+- 16 modules Maven sur `main` (15 dans la version publiée `0.2.0`) sous `io.github.bilandesign`, pour ne dépendre que de ce dont on a besoin.
 - Liaisons Kotlin, Java, Jetpack Compose et Flutter (Android).
 - Licence Apache-2.0.
 
