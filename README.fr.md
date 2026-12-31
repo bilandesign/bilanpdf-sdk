@@ -101,7 +101,7 @@
 
 ## Exigences
 
-- La chaîne de remplacement d'AndroidPdfViewer (`bilanpdf-core`, `bilanpdf-engine-pdfium`, `bilanpdf-viewer`, `bilanpdf-compat-androidpdfviewer`) prend en charge Android `minSdk 21` (5.0+) ; les autres modules SDK restent à `minSdk 23` (6.0+).
+- Sur `main`/la prochaine version `0.3.0`, la chaîne de remplacement d'AndroidPdfViewer (`bilanpdf-core`, `bilanpdf-engine-pdfium`, `bilanpdf-viewer`, `bilanpdf-compat-androidpdfviewer`) prend en charge Android `minSdk 21` (5.0+) ; la version publiée `0.2.0` reste à 23. Les autres modules SDK restent à `minSdk 23` (6.0+).
 - `compileSdk 35` ou plus récent pour tous les modules sauf `bilanpdf-compose` ; `bilanpdf-compose` exige `compileSdk 37.1` car Compose UI 1.13.1 le déclare. La chaîne de remplacement `bilanpdf-compat-androidpdfviewer` déclare `minCompileSdk 35` et a été vérifiée avec un consommateur en `compileSdk 37.0`.
 - JDK 17+ pour compiler ; le dépôt utilise Android Gradle Plugin 9.5.3 et Gradle 9.9.4.
 - Niveau de langage/API Kotlin 2.2 et `kotlin-stdlib:2.2.0` pour les consommateurs.
@@ -215,7 +215,7 @@ Voir [TESTING.md](TESTING.md) pour la liste complète et les prérequis.
 - La préparation PDF/A ne constitue pas une certification PDF/A ; utilisez un validateur externe.
 - Les résultats LTV et de vérification des signatures n'ont pas encore été contrôlés par Adobe, veraPDF ou DSS.
 - Les tests s'exécutent sur émulateur, pas sur un appareil ARM64 réel.
-- La chaîne de compatibilité PDF prend en charge `minSdk 21` ; les autres modules SDK restent à `minSdk 23`. Tous les modules sauf `bilanpdf-compose` sont compilés avec `compileSdk 35` (la chaîne de compatibilité a été vérifiée depuis un consommateur en `compileSdk 37.0`) ; `bilanpdf-compose` exige `compileSdk 37.1` à cause de Compose UI 1.13.1. Le module de compatibilité publié en `0.2.0` expose le sous-ensemble précédent jusqu'au prochain release.
+- La chaîne de compatibilité PDF prend en charge `minSdk 21` sur `main`/`0.3.0` (la `0.2.0` publiée reste à 23) ; les autres modules SDK restent à `minSdk 23`. Tous les modules sauf `bilanpdf-compose` sont compilés avec `compileSdk 35` (la chaîne de compatibilité a été vérifiée depuis un consommateur en `compileSdk 37.0`) ; `bilanpdf-compose` exige `compileSdk 37.1` à cause de Compose UI 1.13.1. Le module de compatibilité publié en `0.2.0` expose le sous-ensemble précédent jusqu'au prochain release.
 
 ## Contribution, support et licence
 

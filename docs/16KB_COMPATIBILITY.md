@@ -69,6 +69,7 @@ android {
     }
 
     defaultConfig {
+        // مثال تطبيق؛ متطلبات مكتبات SDK تختلف: سلسلة AndroidPdfViewer على main/0.3.0 تدعم 21.
         minSdk = 23
         targetSdk = 37
         ndk {

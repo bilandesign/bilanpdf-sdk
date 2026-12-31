@@ -10,7 +10,9 @@ Lightweight compatibility types with the original package-private class names
 are included as well.
 
 > **Release note:** the latest Maven Central release is `0.2.0`; API additions
-> marked below as current source will be included in the next release.
+> marked below as current source will be included in the next release. The
+> `minSdk 21` support described below is current-source/next-release only;
+> published `0.2.0` requires `minSdk 23`.
 
 ## What AndroidPdfViewer supports
 

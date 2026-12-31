@@ -112,8 +112,9 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   `PdfFile`, `RenderingHandler`) are provided as compatibility types;
   `DefaultScrollHandle` uses the original 52×38/38×52 dp dimensions and touch
   behavior; `AndroidPdfRendererEngine` honors `renderAnnotations=false` via a
-  PDFBox renderer with an annotation filter. `minSdk 23` remains required by
-  the current AndroidX/Compose dependencies.
+  PDFBox renderer with an annotation filter. At that point `minSdk 23` remained
+  required; later Unreleased work lowered only the AndroidPdfViewer compatibility
+  chain to 21.
 - **Visual PDF diff:** new `PdfTools.visualDiff(left, right, options, leftPassword?, rightPassword?)`
   renders corresponding pages with PDFBox (up to `maxDimension`, default 1024),
   compares pixels with a configurable colour tolerance and change threshold,

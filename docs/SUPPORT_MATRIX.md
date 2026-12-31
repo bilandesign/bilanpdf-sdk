@@ -1,6 +1,6 @@
 # Support matrix
 
-**Last updated:** 30 December 2026
+**Last updated:** 31 December 2026
 **Latest published release:** `0.2.0` on Maven Central.
 
 This page describes what BilanPDF SDK implements, what has been tested, and
@@ -12,7 +12,7 @@ in [TESTING.md](../TESTING.md).
 | Requirement | Value |
 |---|---|
 | Platform | Android |
-| `minSdk` | 23 (Android 6.0) |
+| `minSdk` | 23 (Android 6.0) for most modules; 21 (Android 5.0) for the AndroidPdfViewer compatibility chain on current `main`/next `0.3.0`. Published `0.2.0` still requires 23. |
 | `compileSdk` | 35.0+ for all modules except `bilanpdf-compose`; 37.1 for `bilanpdf-compose` |
 | Build JDK | 17+ |
 | Kotlin language/API level | 2.2 |
@@ -52,7 +52,8 @@ in [TESTING.md](../TESTING.md).
 | Flutter plugin, iOS | 🟡 | Swift/PDFKit code exists but has never been compiled or tested (needs macOS/Xcode); many operations return `not_implemented` or `FlutterMethodNotImplemented` |
 | Web/WASM | 🟡 | WASM text core, pdf.js demo, OCR and IndexedDB demo verified in headless Chrome; no published npm package, full Web SDK or Web signatures |
 | Real ARM64 device | ⏸ | Emulator only; real-device memory/performance tests have not been run |
-| Android 6–9 (API 23–28) | 🟡 | `minSdk` is 23, but automated tests run on API 36 locally and API 37.2 in CI |
+| Android 5.0–5.1 (API 21–22), compat chain | 🟡 | The four-module AndroidPdfViewer chain declares `minSdk 21`; its 23 instrumented compatibility tests pass on x86 API 21 and API 22 emulators. Old ARM devices are not tested. |
+| Android 6–9 (API 23–28) | 🟡 | Most modules declare `minSdk 23`; automated tests run on API 36 locally and API 37.2 in CI |
 
 ## Known limitations
 
@@ -86,8 +87,9 @@ in [TESTING.md](../TESTING.md).
   `PdfRenderer`.
 - iOS has no verified build or automated tests.
 - The `bilanpdf-compat-androidpdfviewer` module declares `minCompileSdk 35`;
-  the compatibility chain (`compat` → `viewer` → `engine-pdfium` → `core`)
-  supports `minSdk 21`, with an API 21 x86 instrumented run passing. Other SDK
+  on current `main`/the next release, the compatibility chain
+  (`compat` → `viewer` → `engine-pdfium` → `core`) supports `minSdk 21`, with
+  23 compatibility tests passing on x86 API 21 and API 22 emulators. Other SDK
   modules remain at `minSdk 23`; the published `0.2.0` artifact contains the
-  earlier subset and older metadata. `bilanpdf-compose` remains on `compileSdk 37.1`
-  because Compose UI 1.13.1 declares it.
+  earlier subset and still requires `minSdk 23`. `bilanpdf-compose` remains on
+  `compileSdk 37.1` because Compose UI 1.13.1 declares it.
