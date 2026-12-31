@@ -77,6 +77,16 @@ class ArabicTextTest {
     fun `neutral punctuation is mirrored in rtl runs`() {
         // UAX #9 rule L4 mirrors paired characters on RTL levels.
         assertEquals("(العربية)", ArabicText.toLogical("(ةيبرعلا)"))
+        assertEquals("[العربية]", ArabicText.toLogical("[ةيبرعلا]"))
+        assertEquals("{العربية}", ArabicText.toLogical("{ةيبرعلا}"))
+        assertEquals("<العربية>", ArabicText.toLogical("<ةيبرعلا>"))
+        assertEquals("«العربية»", ArabicText.toLogical("«ةيبرعلا»"))
+    }
+
+    @Test
+    fun `removes explicit isolates after reordering`() {
+        assertEquals("العربية", ArabicText.toLogical("\u2067ةيبرعلا\u2069"))
+        assertEquals("اختبار BilanPDF", ArabicText.toLogical("\u2067BilanPDF رابتخا\u2069"))
     }
 
     @Test

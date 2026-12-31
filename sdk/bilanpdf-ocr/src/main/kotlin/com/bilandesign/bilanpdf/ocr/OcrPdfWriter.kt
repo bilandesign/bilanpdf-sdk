@@ -14,6 +14,7 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
 import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.util.Matrix
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,7 +25,10 @@ import kotlinx.coroutines.withContext
  * Adds an invisible OCR text layer to scanned pages, producing a searchable
  * PDF that other readers can query, copy and read aloud.
  *
- * Pages that already have a text layer are copied untouched. The bundled
+ * Pages that already have a text layer are copied untouched. Pages without
+ * text are recognized even when they carry a `/Rotate` value: the recognized
+ * words are mapped back from the displayed bitmap to the unrotated page space
+ * and the invisible text matrix is rotated to match the display. The bundled
  * Amiri font (SIL OFL) covers Arabic and Latin; words the font cannot encode
  * are skipped instead of failing the page.
  */
@@ -71,14 +75,15 @@ class OcrPdfWriter @JvmOverloads constructor(
                                     val page = document.pages[pageIndex]
                                     val hasText = pageHasText(document, stripper, pageIndex)
 
-                                    if (!hasText && page.rotation == 0) {
+                                    if (!hasText) {
                                         val recognized = recognizePage(renderer, pageIndex, engine)
                                         val placed = OcrTextPlacement.place(
                                             words = recognized.words,
                                             bitmapWidth = recognized.width,
                                             bitmapHeight = recognized.height,
                                             pageWidth = page.cropBox.width,
-                                            pageHeight = page.cropBox.height
+                                            pageHeight = page.cropBox.height,
+                                            rotation = normalizedRotation(page.rotation)
                                         )
                                         if (writeInvisibleText(document, page, font, placed) > 0) {
                                             ocrPages++
@@ -172,7 +177,17 @@ class OcrPdfWriter @JvmOverloads constructor(
                 try {
                     stream.beginText()
                     stream.setFont(font, word.fontSize)
-                    stream.newLineAtOffset(word.x, word.y)
+                    if (word.rotationDegrees == 0f) {
+                        stream.newLineAtOffset(word.x, word.y)
+                    } else {
+                        stream.setTextMatrix(
+                            Matrix.getRotateInstance(
+                                Math.toRadians(word.rotationDegrees.toDouble()),
+                                word.x,
+                                word.y
+                            )
+                        )
+                    }
                     stream.showText(word.text)
                     stream.endText()
                     written++
@@ -182,6 +197,14 @@ class OcrPdfWriter @JvmOverloads constructor(
             }
         }
         return written
+    }
+
+    private fun normalizedRotation(rotation: Int): Int {
+        val normalized = ((rotation % 360) + 360) % 360
+        return when (normalized) {
+            90, 180, 270 -> normalized
+            else -> 0
+        }
     }
 
     private companion object {

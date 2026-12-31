@@ -58,4 +58,19 @@ class NativeTextLayoutTest {
             NativeTextLayout.chooseLayer(partialNative, pdfBox)
         )
     }
+
+    @Test
+    fun `uses native layer when the PDFBox layer is empty`() {
+        val nativeLayer = PageTextLayer(
+            595f,
+            842f,
+            listOf(PageTextRun("نص أصلي", 0.1f, 0.1f, 0.4f, 0.2f))
+        )
+        val emptyPdfBox = PageTextLayer(595f, 842f, emptyList())
+
+        assertEquals(
+            nativeLayer,
+            NativeTextLayout.chooseLayer(nativeLayer, emptyPdfBox)
+        )
+    }
 }

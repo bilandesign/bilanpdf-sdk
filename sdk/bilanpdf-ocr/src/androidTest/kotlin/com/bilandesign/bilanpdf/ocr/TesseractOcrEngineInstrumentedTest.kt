@@ -34,6 +34,21 @@ class TesseractOcrEngineInstrumentedTest {
         return bitmap
     }
 
+    /** Renders Arabic with the bundled Amiri font (the same font OcrPdfWriter embeds). */
+    private fun arabicBitmap(text: String): Bitmap {
+        val bitmap = Bitmap.createBitmap(1200, 400, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = 140f
+            typeface = Typeface.createFromAsset(context.assets, "fonts/Amiri-Regular.ttf")
+            textAlign = Paint.Align.RIGHT
+        }
+        canvas.drawText(text, 1150f, 260f, paint)
+        return bitmap
+    }
+
     @Test
     fun recognizesEnglishTextOnDevice() {
         val root = File(context.filesDir, "ocr-test-en")
@@ -82,6 +97,29 @@ class TesseractOcrEngineInstrumentedTest {
             }
             assertTrue(File(tessdataDir, "ara.traineddata").isFile)
             assertTrue(File(tessdataDir, "eng.traineddata").isFile)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun recognizesArabicTextOnDevice() {
+        val root = File(context.filesDir, "ocr-test-ar")
+        val tessdataDir = File(root, "tessdata")
+        root.deleteRecursively()
+
+        val bitmap = arabicBitmap("العلم نور")
+        try {
+            TesseractOcrEngine(context, listOf("ara"), tessdataDir).use { engine ->
+                val result = engine.recognize(bitmap)
+                assertFalse("Expected recognized Arabic text, got ''", result.text.isBlank())
+                assertTrue(
+                    "Expected العلم or نور in '${result.text}'",
+                    result.text.contains("العلم") || result.text.contains("نور")
+                )
+                assertEquals("ara", result.language)
+            }
+            assertTrue(File(tessdataDir, "ara.traineddata").isFile)
         } finally {
             bitmap.recycle()
         }

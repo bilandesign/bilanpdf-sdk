@@ -17,6 +17,7 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.util.Matrix
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -106,6 +107,70 @@ class OcrPdfWriterInstrumentedTest {
             PDDocument.load(destination).use { document ->
                 val text = PDFTextStripper().getText(document).uppercase()
                 assertTrue("Expected OCR text, got '$text'", text.contains("HELLO") || text.contains("WORLD"))
+                assertEquals(1, document.numberOfPages)
+            }
+            source.delete()
+            destination.delete()
+        }
+    }
+
+    /**
+     * Scanned page with /Rotate 90. The stored 600x160 bitmap is rotated +90
+     * counter-clockwise inside a 160x600 unrotated page, so the page's
+     * clockwise /Rotate 90 displays the text upright.
+     */
+    private fun rotatedScannedPdf(): File {
+        val bitmap = textBitmap("HELLO WORLD")
+        val png = try {
+            ByteArrayOutputStream().use { output ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                output.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+
+        val file = File(context.filesDir, "searchable-rotated-source.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle(160f, 600f))
+            page.rotation = 90
+            document.addPage(page)
+            val image = PDImageXObject.createFromByteArray(document, png, "scan")
+            PDPageContentStream(document, page).use { stream ->
+                stream.saveGraphicsState()
+                stream.transform(Matrix.getRotateInstance(Math.toRadians(90.0), 160f, 0f))
+                stream.drawImage(image, 0f, 0f, 600f, 160f)
+                stream.restoreGraphicsState()
+            }
+            document.save(file)
+        }
+        return file
+    }
+
+    @Test
+    fun addsAnInvisibleTextLayerToRotatedScannedPages() {
+        runBlocking {
+            val source = rotatedScannedPdf()
+            val destination = File(context.filesDir, "searchable-rotated-output.pdf")
+            val progress = mutableListOf<Triple<Int, Int, Boolean>>()
+
+            val ocrPages = OcrPdfWriter(
+                context,
+                languages = listOf("eng"),
+                onProgress = { page, count, usedOcr ->
+                    progress.add(Triple(page, count, usedOcr))
+                }
+            ).makeSearchable(
+                Uri.fromFile(source),
+                Uri.fromFile(destination)
+            )
+
+            assertEquals(1, ocrPages)
+            assertEquals(listOf(Triple(0, 1, true)), progress)
+            PDDocument.load(destination).use { document ->
+                val text = PDFTextStripper().getText(document).uppercase()
+                assertTrue("Expected OCR text, got '$text'", text.contains("HELLO") || text.contains("WORLD"))
+                assertEquals(90, document.pages[0].rotation)
                 assertEquals(1, document.numberOfPages)
             }
             source.delete()
