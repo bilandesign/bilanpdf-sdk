@@ -127,7 +127,7 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
 ## Requirements
 
 - On current `main`/the upcoming `0.3.0`, the AndroidPdfViewer replacement chain (`bilanpdf-core`, `bilanpdf-engine-pdfium`, `bilanpdf-viewer`, `bilanpdf-compat-androidpdfviewer`) supports Android `minSdk 21` (5.0+); published `0.2.0` still requires 23. Other SDK modules still require `minSdk 23` (6.0+).
-- `compileSdk 35` or newer for all modules except `bilanpdf-compose`; `bilanpdf-compose` requires `compileSdk 37.1` because Compose UI 1.13.1 declares it. The `bilanpdf-compat-androidpdfviewer` replacement chain declares `minCompileSdk 35` and was verified with a consumer on `compileSdk 37.0`.
+- On current `main`/`0.3.0`: `compileSdk 35` or newer for all modules except `bilanpdf-compose`; `bilanpdf-compose` requires `compileSdk 37.1` because Compose UI 1.13.1 declares it. The `bilanpdf-compat-androidpdfviewer` replacement chain declares `minCompileSdk 35` and was verified with a consumer on `compileSdk 37.0`. Published `0.2.0` artifacts were built with `compileSdk 37.1`.
 - JDK 17+ to build; Android Gradle Plugin 9.5.3 and Gradle 9.9.4 are used by this repository.
 - Kotlin 2.2 language/API level and `kotlin-stdlib:2.2.0` for consumers.
 - A device or emulator for instrumented tests.
