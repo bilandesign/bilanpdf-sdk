@@ -1304,6 +1304,53 @@ class PdfToolsTest {
     }
 
     @Test
+    fun secureRedactionOnRotatedPageBakesDisplayedGeometry() = runBlocking {
+        val source = File(outputDir, "secure-rotated-source.pdf")
+        createPdfWithLayout(
+            source,
+            listOf(
+                Triple("SECRET", 72f, 700f),
+                Triple("KEEP", 72f, 500f)
+            ),
+            rotation = 90
+        )
+
+        val destination = output("secure-rotated.pdf")
+        tools.redact(
+            source = Uri.fromFile(source),
+            regionsByPage = mapOf(0 to listOf(RectF(0.75f, 0.05f, 0.95f, 0.35f))),
+            destination = destination,
+            mode = RedactionMode.SECURE
+        )
+
+        val file = File(destination.path!!)
+        PDDocument.load(file).use { document ->
+            val page = document.pages[0]
+            assertEquals(0, page.rotation)
+            // A4 portrait (595x842) rotated 90 is displayed as 842x595.
+            // Resetting /Rotate without swapping the box stretched the image.
+            assertEquals(842f, page.cropBox.width, 2f)
+            assertEquals(595f, page.cropBox.height, 2f)
+            assertTrue(page.cropBox.width > page.cropBox.height)
+
+            val bitmap = PDFRenderer(document).renderImage(0, 1f)
+            try {
+                assertTrue(bitmap.width > bitmap.height)
+                val pixel = bitmap.getPixel(
+                    (0.85f * bitmap.width).toInt().coerceIn(0, bitmap.width - 1),
+                    (0.20f * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
+                )
+                assertTrue(
+                    "expected black redaction box, got #${Integer.toHexString(pixel)}",
+                    Color.red(pixel) < 16 && Color.green(pixel) < 16 && Color.blue(pixel) < 16
+                )
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    @Test
     fun surgicalRedactionRespectsTheCropBox() = runBlocking {
         requireNativeOrSkip()
         val source = File(outputDir, "surgical-crop-source.pdf")

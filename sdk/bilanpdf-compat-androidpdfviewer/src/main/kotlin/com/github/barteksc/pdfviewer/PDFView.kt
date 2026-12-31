@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bilandesign.bilanpdf.BilanPDF
 import com.bilandesign.bilanpdf.BilanPdfDocument
 import com.bilandesign.bilanpdf.engine.PdfBookmark
+import com.bilandesign.bilanpdf.engine.PdfLink
 import com.bilandesign.bilanpdf.engine.pdfium.PdfiumEngine
 import com.bilandesign.bilanpdf.source.DocumentSource as BilanSource
 import com.bilandesign.bilanpdf.viewer.BilanPdfPageView
@@ -483,6 +484,9 @@ open class PDFView @JvmOverloads constructor(
     }
 
     open fun zoomTo(zoom: Float) {
+        // The legacy view ignored invalid zoom values instead of throwing;
+        // preserve that lenient behavior for Java/Kotlin callers.
+        if (!zoom.isFinite() || zoom <= 0f) return
         inner.setZoomUnchecked(zoom)
     }
 
@@ -552,7 +556,9 @@ open class PDFView @JvmOverloads constructor(
         }
         val viewWidth = width.takeIf { it > 0 }?.toFloat() ?: 0f
         if (pageWidth > 0f && viewWidth > 0f) {
-            inner.setZoom(viewWidth / pageWidth)
+            // AndroidPdfViewer's fitToWidth uses zoomTo() and is not clamped
+            // by min/max zoom; use the unchecked path for exact width fit.
+            inner.setZoomUnchecked(viewWidth / pageWidth)
         } else {
             inner.setZoom(1f)
         }
@@ -774,11 +780,20 @@ open class PDFView @JvmOverloads constructor(
                     }
                     return@execute
                 }
+                // Link extraction opens/queries every page through JNI. Do it
+                // on the loader thread so very large documents (e.g. 1,500+
+                // pages) do not block the main thread before loadComplete.
+                val documentLinks = ArrayList<List<PdfLink>>(opened.pageCount)
+                for (pageIndex in 0 until opened.pageCount) {
+                    if (generation != loadGeneration) break
+                    documentLinks += runCatching { opened.links(pageIndex) }
+                        .getOrDefault(emptyList())
+                }
                 mainHandler.post {
                     if (generation != loadGeneration) {
                         runCatching { opened.close() }
                     } else {
-                        applyLoaded(configurator, opened)
+                        applyLoaded(configurator, opened, documentLinks)
                     }
                 }
             }
@@ -812,7 +827,11 @@ open class PDFView @JvmOverloads constructor(
         }
     }
 
-    private fun applyLoaded(configurator: Configurator, opened: BilanPdfDocument) {
+    private fun applyLoaded(
+        configurator: Configurator,
+        opened: BilanPdfDocument,
+        documentLinks: List<List<PdfLink>>
+    ) {
         ownedDocument = opened
         isRecycledFlag = false
         renderNotified = false
@@ -896,9 +915,11 @@ open class PDFView @JvmOverloads constructor(
         configurator.pageNumbers?.let { pages ->
             inner.setPageOrder(pages.toList())
         }
+        // Link parsing already happened on the loader thread; only the
+        // display-position mapping and view updates stay on the main thread.
         for (position in 0 until inner.pageCount) {
             val sourcePage = inner.documentPageAt(position)
-            val pageLinks = runCatching { opened.links(sourcePage) }.getOrDefault(emptyList())
+            val pageLinks = documentLinks.getOrNull(sourcePage).orEmpty()
             if (pageLinks.isNotEmpty()) inner.setLinks(position, pageLinks)
         }
 

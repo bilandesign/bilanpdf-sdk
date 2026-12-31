@@ -286,15 +286,17 @@ Helper types:
   `spacing`, per-page origins, `getPageSize` (base size at zoom 1),
   `documentFitsView`, `pageFillsScreen`, `getPageAtPositionOffset`,
   `moveTo`, `fitToWidth` and `canScrollHorizontally`/`canScrollVertically`
-  follow the same document geometry. `fitToWidth` currently goes through the
-  clamped viewer zoom setter, so extreme page aspect ratios may not reach the
-  exact original-library fit ratio. In horizontal mode each page item is
+  follow the same document geometry. `fitToWidth` uses the unchecked zoom path
+  (like the original `zoomTo`), so it can reach the exact width-fit ratio even
+  outside the configured min/max zoom; gesture and centered zoom remain clamped.
+  In horizontal mode each page item is
   the page frame itself (no per-item `HorizontalScrollView`); the page is
   positioned by its layout offset and secondary offset, zoom is applied,
   secondary/cross-axis offsets are driven by touch `onScroll` and
   `moveDocumentTo`, and links/overlays/tiling map through the same frame
   coordinates as vertical mode. `zoomTo` follows AndroidPdfViewer
-  and is not clamped by `minZoom`/`maxZoom`; `zoomCenteredTo` uses the official
+  and is not clamped by `minZoom`/`maxZoom`; non-finite or non-positive values
+  are ignored instead of throwing. `zoomCenteredTo` uses the official
   document-space pivot formula and is clamped. Remaining differences: the
   package-private compatibility types are not the rendering pipeline of the
   viewer.
@@ -336,7 +338,7 @@ Helper types:
   `pdfium-android` version plus bundled libpng/zlib banners can be
   audited with `tools/upstream/check-pdfium-upstream.ps1`. Neither fixes
   native PDFium crashes, missing-font rendering, or upstream CVEs.
-- **Main-thread link collection is a known performance risk.** After load, the compatibility layer currently requests links for every opened page on the main thread before `onLoadComplete`; this can add JNI/page-open work for very large documents. The 1,587-page consumer smoke test did not measure frame/ANR performance. Move link collection to a worker or make it lazy before treating this path as performance-validated.
+- **Link collection runs on the loader thread.** Links for every document page are extracted while the document is opened on the single-thread loader, then only display-position mapping and `setLinks` updates run on the main thread. Very large documents still pay sequential JNI/page-open cost, but it no longer blocks the main thread before `onLoadComplete`; lazy/per-page loading remains a future optimization.
 - **Cross-axis touch panning is wired and tested.** `GestureDetector.onScroll` forwards the cross-axis drag component to the existing offset helpers (disabled while text/marker selection owns gestures); an instrumented test dispatches real drag sequences in both display modes.
 - **URL loading is additive, not legacy.** AndroidPdfViewer never had a
   URL API; `fromUrl`/`UrlSource` are BilanPDF additions (download to a

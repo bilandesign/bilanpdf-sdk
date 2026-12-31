@@ -1590,7 +1590,17 @@ class PdfTools @JvmOverloads constructor(
                 if (regions.isEmpty()) continue
 
                 val page = document.pages[pageIndex]
-                val box = page.cropBox
+                val sourceCrop = page.cropBox
+                val sourceRotation = page.rotation
+                val swapRotatedAxes = sourceRotation == 90 || sourceRotation == 270
+                // PDFRenderer returns the bitmap in displayed (rotated)
+                // orientation. When /Rotate is baked out below, the page box
+                // must use those same axes; otherwise a 90/270 page is drawn
+                // stretched into the old unrotated CropBox.
+                val targetWidth = if (swapRotatedAxes) sourceCrop.height else sourceCrop.width
+                val targetHeight = if (swapRotatedAxes) sourceCrop.width else sourceCrop.height
+                val targetX = if (swapRotatedAxes) 0f else sourceCrop.lowerLeftX
+                val targetY = if (swapRotatedAxes) 0f else sourceCrop.lowerLeftY
                 val bitmap = renderer.renderImage(pageIndex, dpi / 72f)
                 try {
                     val canvas = Canvas(bitmap)
@@ -1616,7 +1626,14 @@ class PdfTools @JvmOverloads constructor(
                     }
 
                     // The rendered image already includes the page rotation.
+                    // Bake that orientation into the page box before clearing
+                    // /Rotate so the replacement image keeps its aspect ratio.
                     page.rotation = 0
+                    if (swapRotatedAxes) {
+                        val displayedBox = PDRectangle(targetWidth, targetHeight)
+                        page.mediaBox = displayedBox
+                        page.cropBox = PDRectangle(targetWidth, targetHeight)
+                    }
                     try {
                         page.annotations.clear()
                     } catch (_: Exception) {
@@ -1634,10 +1651,10 @@ class PdfTools @JvmOverloads constructor(
                     ).use { stream ->
                         stream.drawImage(
                             image,
-                            box.lowerLeftX,
-                            box.lowerLeftY,
-                            box.width,
-                            box.height
+                            targetX,
+                            targetY,
+                            targetWidth,
+                            targetHeight
                         )
                     }
                 } finally {

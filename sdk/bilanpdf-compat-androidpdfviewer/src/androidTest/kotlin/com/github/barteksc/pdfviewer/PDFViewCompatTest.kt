@@ -432,6 +432,13 @@ class PDFViewCompatTest {
             view.setMinZoom(1.25f)
             view.zoomTo(0.5f)
             assertEquals(0.5f, view.getZoom(), 0.001f)
+            // Invalid legacy zoom values are ignored instead of throwing.
+            view.zoomTo(0f)
+            assertEquals(0.5f, view.getZoom(), 0.001f)
+            view.zoomTo(-2f)
+            assertEquals(0.5f, view.getZoom(), 0.001f)
+            view.zoomTo(Float.NaN)
+            assertEquals(0.5f, view.getZoom(), 0.001f)
             view.zoomCenteredTo(3f, android.graphics.PointF(10f, 10f))
             assertEquals(2f, view.getZoom(), 0.001f)
             view.setMinZoom(0.75f)
