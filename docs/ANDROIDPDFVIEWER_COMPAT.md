@@ -66,12 +66,15 @@ Consumer requirements:
 
 - `compileSdk 35` or newer (the AAR metadata declares `minCompileSdk 35`;
   verified with a consumer project on `compileSdk 37.0`)
-- `minSdk 23` (Android 6.0 or newer; required by the current AndroidX dependency versions)
+- `minSdk 21` (Android 5.0 or newer) for this compatibility chain (`bilanpdf-compat-androidpdfviewer` → `bilanpdf-viewer` → `bilanpdf-engine-pdfium` → `bilanpdf-core`); the 23-test compat suite was verified on an API 21 x86 emulator. API 22 uses the same old-linker compatibility path but was not separately executed.
 - JDK 17+; Kotlin 2.2 is required when the app itself compiles Kotlin
   (the module declares `kotlin-stdlib:2.2.0`)
 
-Apps still on `compileSdk 34`, `minSdk 21` or an older Android Gradle Plugin
-must update their build configuration before adding this module.
+Apps still on `compileSdk 34` or an older Android Gradle Plugin must update
+their build configuration before adding this module. `minSdk 21` is supported
+by this compatibility chain; other BilanPDF modules outside the chain still
+require `minSdk 23`. The published `0.2.0` artifact retains its original
+metadata; API 21 support here applies to current `main` and the next release.
 `bilanpdf-compose` is a separate module that still requires `compileSdk 37.1`
 because Compose UI 1.13.1 declares it.
 
@@ -229,6 +232,10 @@ Helper types:
   `com.github.barteksc.pdfviewer`.
 - `recycle()` is idempotent and recycles on detach; calling `load()` again
   recycles the previous document first instead of leaking it.
+- On API 21/22, `PdfiumNativeCompatibility` works around the pdfium-android
+  SONAME/linker mismatch by loading private patched copies of the bundled
+  libraries before `PdfiumCore`; this is an internal compatibility shim and
+  does not change the public PDFium API.
 - `zoomTo(float)` follows the original unclamped behavior; `zoomCenteredTo`,
   `zoomCenteredRelativeTo`, `zoomWithAnimation` and pinch zoom are clamped to
   `minZoom`/`maxZoom`. The original pinch clamp computed both limits with

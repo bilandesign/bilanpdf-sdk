@@ -28,6 +28,11 @@ import java.net.URL
 class PdfiumEngine(context: Context) : PdfEngine {
 
     private val appContext = context.applicationContext
+
+    init {
+        PdfiumNativeCompatibility.ensure(appContext)
+    }
+
     private val core = PdfiumCore(appContext)
 
     @Throws(BilanPdfException::class)
@@ -160,7 +165,10 @@ class PdfiumEngine(context: Context) : PdfEngine {
             if (code !in 200..299) {
                 throw BilanPdfException("Remote PDF request failed with HTTP $code for ${source.url}")
             }
-            val declared = connection.contentLengthLong
+            // URLConnection.getContentLengthLong() requires API 24. Remote
+            // PDF limits are well below Int.MAX_VALUE, so the legacy header
+            // value is sufficient on the minSdk 21 path.
+            val declared = connection.contentLength.toLong()
             if (declared > source.maxBytes) {
                 throw BilanPdfException(
                     "Remote PDF exceeds the ${source.maxBytes}-byte limit: $declared bytes"

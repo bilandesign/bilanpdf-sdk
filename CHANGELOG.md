@@ -8,6 +8,18 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Changed
 
+- **Android 5.0 / API 21 support for the AndroidPdfViewer replacement chain:**
+  `bilanpdf-core`, `bilanpdf-engine-pdfium`, `bilanpdf-viewer` and
+  `bilanpdf-compat-androidpdfviewer` now declare `minSdk 21`; all other SDK
+  modules remain at `minSdk 23`. Replaced API 24-only calls with API 21-safe
+  equivalents (`URLConnection.contentLength` instead of
+  `contentLengthLong`, and `Collections.newSetFromMap(ConcurrentHashMap)`
+  instead of `ConcurrentHashMap.newKeySet`). On API 21/22 a small native
+  compatibility loader copies the bundled pdfium libraries to private files and
+  rewrites the three legacy SONAME dependency names before `PdfiumCore` loads,
+  working around the old linker/system-PDFium conflict; the original AAR files
+  are not modified. The 23-test compat instrumented suite passes on an API 21
+  x86 emulator, and `lintDebug` is clean for the four-module chain.
 - **Smaller AndroidPdfViewer replacement footprint (breaking for `AndroidPdfRendererEngine` users):**
   moved `AndroidPdfRendererEngine` out of `bilanpdf-engine-pdfium` into the new
   optional module `bilanpdf-engine-androidpdfrenderer`. `bilanpdf-engine-pdfium`,

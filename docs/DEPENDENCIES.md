@@ -23,7 +23,7 @@ io.github.bilandesign:<module>:0.2.0
 | تطبيق Android Views بـ Kotlin/Java يستخدم واجهات BilanPDF | `bilanpdf-viewer:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-viewer` لا يجلب محرك PDFium تلقائياً؛ أضف `bilanpdf-engine-pdfium` معه. `bilanpdf-core` يأتي تلقائياً مع `bilanpdf-viewer`. أضف باقي الوحدات (بحث، أدوات، ...) عند الحاجة فقط |
 | تطبيق Jetpack Compose | `bilanpdf-compose:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-compose` يجلب `core` و`viewer` و`tools` و`search` و`storage` و`ocr` و`signatures` و`export` و`annotations` تلقائياً، لكنه **لا يجلب** `bilanpdf-engine-pdfium` |
 | تطبيق Java يستخدم الواجهات الحاجزة | `bilanpdf-java:0.2.0` + `bilanpdf-engine-pdfium:0.2.0` | `bilanpdf-java` لا يجلب محرك PDFium؛ أضفه معه |
-| تطبيق Android Views قديم تريد استبدال AndroidPdfViewer فيه | `bilanpdf-compat-androidpdfviewer:0.2.0` فقط | أزل تبعية AndroidPdfViewer الأصلية بالكامل. تدعم الطبقة مجموعة فرعية من الواجهة فقط وتشترط `compileSdk 35` أو أحدث و`minSdk 23`. ليست لتطبيقات Compose أو Flutter |
+| تطبيق Android Views قديم تريد استبدال AndroidPdfViewer فيه | `bilanpdf-compat-androidpdfviewer:0.2.0` فقط | أزل تبعية AndroidPdfViewer الأصلية بالكامل. تدعم الطبقة مجموعة فرعية من الواجهة فقط وتشترط `compileSdk 35` أو أحدث و`minSdk 21` لسلسلة التوافق (بقية وحدات BilanPDF تبقى على 23). ليست لتطبيقات Compose أو Flutter |
 | تطبيق Flutter | إضافة [flutter/bilanpdf_flutter](../flutter/bilanpdf_flutter) | ليست اعتماد Maven |
 
 ### تحذيرات مهمة
@@ -42,7 +42,7 @@ io.github.bilandesign:<module>:0.2.0
 
 ## 2. المتطلبات لجميع وحدات Android
 
-- `minSdk 23` (Android 6.0 أو أحدث)
+- سلسلة AndroidPdfViewer (`bilanpdf-core` و`bilanpdf-engine-pdfium` و`bilanpdf-viewer` و`bilanpdf-compat-androidpdfviewer`) على `minSdk 21` (Android 5.0 أو أحدث)؛ جميع وحدات Android الأخرى على `minSdk 23` (Android 6.0 أو أحدث)
 - `compileSdk 35` أو أحدث لجميع الوحدات عدا `bilanpdf-compose` (الـAAR يعلن `minCompileSdk 35`)؛ `bilanpdf-compose` يتطلب `compileSdk 37.1` بسبب Compose UI 1.13.1
 - JDK 17 أو أحدث
 - `kotlin-stdlib:2.2.0`؛ أي تطبيق يترجم Kotlin يجب أن يستخدم Kotlin 2.2 أو أحدث
@@ -139,7 +139,7 @@ dependencies {
 }
 ```
 
-تتطلب الحزمة `compileSdk 35` أو أحدث و`minSdk 23` ومنفذة عبر
+تتطلب الحزمة `compileSdk 35` أو أحدث و`minSdk 21` ومنفذة عبر
 `bilanpdf-compat-androidpdfviewer` التي تجلب `bilanpdf-core` و`bilanpdf-viewer`
 و`bilanpdf-engine-pdfium` و`pdfium-android` تلقائياً.
 
@@ -158,7 +158,7 @@ pdfView.jumpTo(page, true);
 pdfView.recycle();
 ```
 
-**مهم:** هذه الطبقة توفر الواجهة العامة لـ AndroidPdfViewer في الحزمة نفسها `com.github.barteksc.pdfviewer` (بما فيها `PDFView`، `Configurator`، المستمعات، `PagePart`، `Callbacks`، `util.*` والموارد الأصلية) فوق BilanPDF، مع دعم `fromStream`/`fromSource` و`pages(int...)` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` والمستمعات وأدوات التكبير والتمرير وحركات التكبير `ValueAnimator` وجسر `DocumentSource` المخصصة. توجد فروق سلوكية موثقة (الأصناف الداخلية غير العامة، و`zoomTo` المقيّد، و`minSdk 23`)؛ راجع القائمة الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md). أحدث إصدار منشور على Maven Central هو `0.2.0` وقد يحتوي مجموعة فرعية من الإضافات اللاحقة.
+**مهم:** هذه الطبقة توفر الواجهة العامة لـ AndroidPdfViewer في الحزمة نفسها `com.github.barteksc.pdfviewer` (بما فيها `PDFView`، `Configurator`، المستمعات، `PagePart`، `Callbacks`، `util.*` والموارد الأصلية) فوق BilanPDF، مع دعم `fromStream`/`fromSource` و`pages(int...)` و`password` و`pageFitPolicy` و`scrollHandle` و`linkHandler` والمستمعات وأدوات التكبير والتمرير وحركات التكبير `ValueAnimator` وجسر `DocumentSource` المخصصة. توجد فروق سلوكية موثقة (الأصناف الداخلية غير العامة، و`zoomTo` المقيّد، ونطاق minSdk الخاص بسلسلة التوافق)؛ راجع القائمة الكاملة في [`ANDROIDPDFVIEWER_COMPAT.md`](ANDROIDPDFVIEWER_COMPAT.md). أحدث إصدار منشور على Maven Central هو `0.2.0` وقد يحتوي مجموعة فرعية من الإضافات اللاحقة.
 
 ### 3.5 الوحدات الاختيارية
 

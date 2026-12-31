@@ -59,6 +59,11 @@ jobs:
         # Non-Compose modules must stay usable from compileSdk 35/36/37.0 consumers.
         run: ./gradlew verifyCompatAarMetadata -PbilanpdfRequireNative=true --stacktrace
 
+      - name: Lint minSdk 21 compatibility chain
+        # The AndroidPdfViewer replacement chain supports API 21; lint catches
+        # API 24+ calls such as ConcurrentHashMap.newKeySet/contentLengthLong.
+        run: ./gradlew :sdk:bilanpdf-core:lintDebug :sdk:bilanpdf-engine-pdfium:lintDebug :sdk:bilanpdf-viewer:lintDebug :sdk:bilanpdf-compat-androidpdfviewer:lintDebug --stacktrace
+
       - name: Verify release POM metadata
         # Structural checks only (public SCM/URL, stdlib 2.2.0, no SNAPSHOT).
         # This does not publish or approve any real release version.

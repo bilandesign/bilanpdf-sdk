@@ -32,6 +32,7 @@ import com.bilandesign.bilanpdf.engine.BitmapRenderResult
 import com.bilandesign.bilanpdf.engine.PdfLink
 import com.bilandesign.bilanpdf.engine.RenderOptions
 import com.bilandesign.bilanpdf.engine.RenderRegion
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -162,8 +163,10 @@ class BilanPdfPageView @JvmOverloads constructor(
     }
 
     /** Tiles queued or rendering, and tiles that failed for this generation. */
-    private val tilesRendering = ConcurrentHashMap.newKeySet<TileKey>()
-    private val failedTiles = ConcurrentHashMap.newKeySet<TileKey>()
+    private val tilesRendering =
+        Collections.newSetFromMap(ConcurrentHashMap<TileKey, Boolean>())
+    private val failedTiles =
+        Collections.newSetFromMap(ConcurrentHashMap<TileKey, Boolean>())
 
     /** Pixel budget for one rendered page: the cache budget at 4 bytes per pixel. */
     private val bitmapPixelBudget: Long = cacheSizeBytes().toLong() / BYTES_PER_PIXEL
@@ -176,7 +179,8 @@ class BilanPdfPageView @JvmOverloads constructor(
     private val renderLock = Any()
 
     /** Prefetched pages currently queued or rendering, keyed by generation and page. */
-    private val prefetching = ConcurrentHashMap.newKeySet<Long>()
+    private val prefetching =
+        Collections.newSetFromMap(ConcurrentHashMap<Long, Boolean>())
 
     @Volatile
     private var renderGeneration = 0

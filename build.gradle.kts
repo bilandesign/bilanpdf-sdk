@@ -32,6 +32,15 @@ val publishedSdkModules = listOf(
 // bilanpdf-compose is excluded because Compose UI 1.13.1 declares minCompileSdk 37.1.
 val compatibilityModules = publishedSdkModules.filter { it != "bilanpdf-compose" }
 
+// The AndroidPdfViewer replacement chain supports Android 5.0/API 21.
+// Other SDK modules continue to require API 23.
+val minSdk21Modules = setOf(
+    "bilanpdf-core",
+    "bilanpdf-engine-pdfium",
+    "bilanpdf-viewer",
+    "bilanpdf-compat-androidpdfviewer"
+)
+
 val verifyCompatAarMetadata = tasks.register("verifyCompatAarMetadata") {
     group = "verification"
     description = "Verifies that non-Compose SDK AARs do not require compileSdk above 35.0"
@@ -59,15 +68,37 @@ val verifyCompatAarMetadata = tasks.register("verifyCompatAarMetadata") {
                 )
             }
         }
+
+        for (module in compatibilityModules) {
+            val expectedMinSdk = if (module in minSdk21Modules) 21 else 23
+            val manifest = file(
+                "sdk/$module/build/intermediates/aapt_friendly_merged_manifests/debug/" +
+                    "processDebugManifest/aapt/AndroidManifest.xml"
+            )
+            if (!manifest.isFile) {
+                problems.add("$module: missing merged manifest $manifest")
+                continue
+            }
+            val minSdk = Regex("""android:minSdkVersion="(\d+)"""")
+                .find(manifest.readText())
+                ?.groupValues
+                ?.get(1)
+                ?.toIntOrNull()
+            if (minSdk != expectedMinSdk) {
+                problems.add("$module: minSdk=$minSdk (expected $expectedMinSdk)")
+            }
+        }
+
         if (problems.isNotEmpty()) {
             throw GradleException(
-                "Compatibility AAR metadata check failed:\n - " +
+                "Compatibility metadata check failed:\n - " +
                     problems.joinToString("\n - ")
             )
         }
         logger.lifecycle(
-            "Compatibility AAR metadata check passed: " +
-                "${compatibilityModules.size} modules require compileSdk <= 35.0"
+            "Compatibility metadata check passed: " +
+                "${compatibilityModules.size} modules require compileSdk <= 35.0; " +
+                "${minSdk21Modules.size} legacy-chain modules require minSdk 21"
         )
     }
 }

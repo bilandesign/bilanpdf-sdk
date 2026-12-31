@@ -85,7 +85,9 @@ in [TESTING.md](../TESTING.md).
   fallback renderer with an annotation filter, while `true` uses the platform
   `PdfRenderer`.
 - iOS has no verified build or automated tests.
-- The `bilanpdf-compat-androidpdfviewer` module declares `minCompileSdk 35` and
-  requires `minSdk 23`; the published `0.2.0` artifact contains the earlier
-  subset and the older metadata. `bilanpdf-compose` remains on `compileSdk 37.1`
+- The `bilanpdf-compat-androidpdfviewer` module declares `minCompileSdk 35`;
+  the compatibility chain (`compat` → `viewer` → `engine-pdfium` → `core`)
+  supports `minSdk 21`, with an API 21 x86 instrumented run passing. Other SDK
+  modules remain at `minSdk 23`; the published `0.2.0` artifact contains the
+  earlier subset and older metadata. `bilanpdf-compose` remains on `compileSdk 37.1`
   because Compose UI 1.13.1 declares it.

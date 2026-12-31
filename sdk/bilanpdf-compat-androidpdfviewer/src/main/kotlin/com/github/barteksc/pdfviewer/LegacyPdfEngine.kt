@@ -14,6 +14,7 @@ import com.bilandesign.bilanpdf.engine.PdfMetadata
 import com.bilandesign.bilanpdf.engine.PdfPageInfo
 import com.bilandesign.bilanpdf.engine.RenderOptions
 import com.bilandesign.bilanpdf.engine.RenderResult
+import com.bilandesign.bilanpdf.engine.pdfium.PdfiumNativeCompatibility
 import com.bilandesign.bilanpdf.source.DocumentSource as BilanSource
 import com.github.barteksc.pdfviewer.source.DocumentSource as LegacySource
 import com.shockwave.pdfium.PdfDocument
@@ -38,6 +39,7 @@ internal class LegacyPdfEngine(
     private val appContext = context.applicationContext
 
     override fun open(source: BilanSource, password: String?): PdfDocumentHandle {
+        PdfiumNativeCompatibility.ensure(appContext)
         val core = PdfiumCore(appContext)
         val document = try {
             legacySource.createDocument(appContext, core, password)

@@ -101,7 +101,7 @@
 
 ## المتطلبات
 
-- Android `minSdk 23` (Android 6.0+).
+- سلسلة استبدال AndroidPdfViewer (`bilanpdf-core` و`bilanpdf-engine-pdfium` و`bilanpdf-viewer` و`bilanpdf-compat-androidpdfviewer`) تدعم Android `minSdk 21` (5.0+)؛ وبقية وحدات SDK لا تزال تتطلب `minSdk 23` (6.0+).
 - `compileSdk 35` أو أحدث لكل الوحدات عدا `bilanpdf-compose`؛ الوحدة `bilanpdf-compose` تتطلب `compileSdk 37.1` لأن Compose UI 1.13.1 يعلن ذلك. سلسلة الاستبدال `bilanpdf-compat-androidpdfviewer` تعلن `minCompileSdk 35` وتم التحقق منها بمشروع مستهلك على `compileSdk 37.0`.
 - JDK 17+ للبناء؛ المشروع يستخدم Android Gradle Plugin 9.5.3 وGradle 9.9.4.
 - مستوى لغة/API Kotlin 2.2 و`kotlin-stdlib:2.2.0` للمستهلك.
@@ -214,7 +214,7 @@ flutter test
 - تجهيز PDF/A ليس ادعاءً بمطابقة PDF/A؛ استخدم أداة preflight خارجية للمعاينة والاعتماد.
 - نتائج LTV والتحقق من التوقيعات لم تُفحص بعد بأدوات Adobe أو veraPDF أو DSS.
 - الاختبارات جرت على المحاكي وليس على أجهزة ARM64 حقيقية.
-- يتطلب `minSdk 23`. تُبنى كل الوحدات عدا `bilanpdf-compose` بـ`compileSdk 35` (وسلسلة التوافق متحققة من مستهلك على `compileSdk 37.0`)؛ `bilanpdf-compose` يتطلب `compileSdk 37.1` بسبب Compose UI 1.13.1. طبقة التوافق المنشورة في `0.2.0` تعرض المجموعة السابقة حتى الإصدار التالي.
+- سلسلة التوافق مع AndroidPdfViewer تدعم `minSdk 21`، بينما تبقى بقية الوحدات على `minSdk 23`. تُبنى كل الوحدات عدا `bilanpdf-compose` بـ`compileSdk 35` (وسلسلة التوافق متحققة من مستهلك على `compileSdk 37.0`)؛ `bilanpdf-compose` يتطلب `compileSdk 37.1` بسبب Compose UI 1.13.1. طبقة التوافق المنشورة في `0.2.0` تعرض المجموعة السابقة حتى الإصدار التالي.
 
 ## المساهمة والدعم والترخيص
 
