@@ -1,7 +1,7 @@
 package com.bilandesign.bilanpdf.search
 
 /**
- * Converts normalized user text into a safe FTS4 query.
+ * Converts normalized user text into a safe FTS5 query.
  *
  * Every whitespace-separated token is quoted, so characters with FTS syntax
  * (quotes, `*`, `-`, `OR`, `NEAR`, ...) are treated literally. Tokens are

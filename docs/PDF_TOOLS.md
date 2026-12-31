@@ -2,7 +2,7 @@
 
 **آخر تحديث:** 30 ديسمبر 2026
 
-الوحدة `sdk/bilanpdf-tools` مبنية على PDFBox-Android (Apache-2.0). كل عملية تقرأ المصدر وتكتب **ملفاً جديداً** عند الوجهة؛ لا يُعدّل الأصل أبداً.
+الوحدة `sdk/bilanpdf-tools` مبنية على PDFBox-Android (Apache-2.0). عمليات التعديل والإنشاء تقرأ المصدر وتكتب **ملفاً جديداً** عند الوجهة؛ لا يُعدّل الأصل أبداً. عمليات الفحص والاستخراج والمقارنة والقوائم للقراءة فقط ولا تكتب PDF وجهة.
 
 ## العمليات المدعومة
 
@@ -21,7 +21,7 @@
 | حقول النموذج | `formFields(source)` | قائمة الحقول: الاسم، النوع، القيمة، الخيارات |
 | تعبئة نموذج | `fillForm(source, values, destination)` | يكتب نسخة جديدة ويحدّث المظاهر إن أمكن |
 | إدراج صورة/توقيع | `stampImage(source, image, placement, destination)` | صورة في موضع مطبّع على صفحة محددة |
-| صور إلى PDF | `imagesToPdf(images, destination)` | صفحة لكل صورة بأبعادها |
+| صور إلى PDF | `imagesToPdf(images, destination)` | صفحة لكل صورة بأبعادها بعد فك التشفير/التصغير؛ الصور الأكبر من 2048px تُصغَّر أثناء فك التشفير |
 | إنشاء حقل نص | `addTextField(source, PdfTextWidget, destination)` | يُنشئ AcroForm وwidget عند الحاجة، ثم يمكن تعبئته بـ `fillForm` |
 | إنشاء Checkbox | `addCheckBox(source, PdfCheckBoxWidget, destination)` | مع مظهر on/off مضمّن |
 | إنشاء حقل اختيار | `addChoiceField(source, PdfChoiceWidget, destination)` | ComboBox أو ListBox متعدد الاختيار |
@@ -36,7 +36,7 @@
 | ضغط المستند | `compressPdf(source, destination, maxImageDimension, jpegQuality)` | يعيد ترميز الصور فقط إن صارت أصغر، مع تصغيرها أثناء الفك |
 | N-up | `nUp(source, destination, options, password)` | تجميع معاينة صفحية/طباعة مع rasterization، لا يحافظ على text/vector live |
 | مقارنة نصية | `compareText(left, right, passwords)` | يقارن استخراج النص صفحةً بصفحة ويعطي تشابهًا تقريبيًا؛ ليست مقارنة بصريّة أو تخطيطية |
-| تحضير PDF/A | `preparePdfA(source, destination, profile, title, password)` | يكتب XMP PDF/A-oriented ويزيل OpenAction/AA ويشغل تطهير البنيوي؛ **ليس إثبات توافق PDF/A** ويحتاج veraPDF |
+| تحضير PDF/A | `preparePdfA(source, destination, profile, title, password)` | يكتب XMP ويضيف معرف PDF/A التعريفي (`pdfaid:part/conformance`) مع تطهير بنيوي وإزالة OpenAction/AA؛ هذا ليس شهادة توافق PDF/A وقد يفشل في veraPDF |
 | تحسين الصور | `optimizePdf(source, destination, maxImageDimension, jpegQuality, password)` | يعيد ترميز صور PDFBox ويعيد عدد الموارد التي أُعيد ترميزها؛ لا ضغط نص/بنية كامل |
 | المرفقات | `listAttachments(source, password)` / `addAttachments(...)` / `extractAttachment(...)` | `/Names /EmbeddedFiles` عبر PDFBox: قائمة، إضافة، استخراج بأسماء وصيغة MIME ووصف اختياري |
 | فاحص المستند | `inspect(source, password?)` | يعيد `PdfDocumentInspection`: metadata، صناديق الصفحات، روابط، مرفقات، عدد الفهرس/الحقول، إحصاءات الكائنات بما فيها قوائم `unusedObjects` (رقم الكائن ونوعه ونوع القاموس) و`structuralObjects` و`brokenReferences` (الهدف والمصدر والمسار وسبب الفشل)، وتقرير preflight؛ `toJson()`/`toMarkdown()` للتصدير |
@@ -53,7 +53,7 @@
 - `PdfTools.openEditSession(source, password?)` يعيد `DocumentEditSession` يعمل على نسخة ذاكرة من المستند.
 - العمليات المدعومة في الجلسة: `rotatePages`، `removePages`، `cropPages`، `setMetadata`، `addWatermark`، `fillForm`، و`apply(PdfEditOperation)`؛ ويمكن تسجيلها في قائمة `operations`.
 - `PdfTools.edit(source, destination, password, block)` يطبّق البلوك كاملًا ثم يلتزم (commit) إلى `destination`؛ إذا رمي البلوك استثناءً تُلغى التغييرات ولا تُفتح الوجهة.
-- `commit(destination)` يحفظ في ملف مؤقت داخل `cacheDir` أولًا، يفحص حدود الإخراج والصفحات، ثم ينسخ للوجهة؛ ثم يغلق المستند. `rollback()`/`close()` يلغيان كل شيء.
+- `commit(destination)` يحفظ في ملف مؤقت داخل `cacheDir` أولًا، يفحص حدود الإخراج والصفحات، ثم ينسخ للوجهة؛ عند نجاح النسخ يُغلق المستند. عند فشل النسخ النهائي قد يبقى المستند مفتوحًا حتى `rollback()`/`close()` (مسار `PdfTools.edit` يعالج ذلك). `rollback()`/`close()` يلغيان كل شيء.
 - لا تُستخدم كتابة PDF تزايدية بعد Redaction/التطهير/التوقيع.
 - متاح من Java: `PdfToolsJava.edit(...)`، ومن Compose: `BilanPdfComposeTools.edit(...)`.
 
@@ -61,7 +61,7 @@
 
 - `PdfTools(context, limits = PdfResourceLimits(maxInputBytes, maxOutputBytes, maxPages))`.
 - الافتراضي: 256 MB إدخال، 512 MB إخراج، 10,000 صفحة.
-- يُطبَّق على كل العمليات عبر `load` و`write` وعلى جلسات التحرير.
+- يُطبَّق على عمليات PDFBox عبر `load` و`write` وعلى جلسات التحرير. استثناء مؤكد: مسار `RedactionMode.SURGICAL` يقرأ البايتات ويمررها إلى Rust/PDFium ثم يحفظ الناتج عبر مسار مباشر، لذا لا تمر حاليًا بفحوص `BoundedInputStream`/`BoundedOutputStream` أو حد الصفحات نفسه؛ تعامل مع ملفات SURGICAL الكبيرة كموارد غير محدودة حتى يُقوّى المسار.
 - عند التجاوز: `ResourceLimitExceededException` مع `limitName` و`limitValue` و`actualValue`.
 - كل `BilanPdfException` يحمل `errorCode: BilanPdfErrorCode` (انظر `API_GUIDE.md` و`docs/RESOURCE_MANAGEMENT.md`).
 - في العمليات المباشرة قد تترك الكتابة المتجاوزة للحد جزءًا من الوجهة؛ استخدم جلسة التحرير إن أردت عدم لمس الوجهة عند الفشل.
@@ -69,20 +69,20 @@
 ## الحجب (redaction)
 
 - `regionsByPage` خريطة صفحة (0-based) إلى قائمة مستطيلات `RectF` مطبّعة 0..1 نسبةً إلى الصفحة المعروضة (بعد `/Rotate` و`CropBox`)، وأصل الإحداثيات أعلى اليسار.
-- `RedactionMode.SECURE` هو الافتراضي ويحافظ على السلوك السابق: يعيد رسم الصفحات المتأثرة ويستبدل محتواها بصورة، لذا لا يمكن استرجاع النص أو الصور تحت المستطيلات ولا بقية محتوى الصفحة المتجهي؛ الصفحات الأخرى تبقى نصية.
+- `RedactionMode.SECURE` هو الافتراضي ويحافظ على السلوك السابق: يعيد رسم الصفحات المتأثرة ويستبدل محتواها بصورة، لذا لا يمكن استرجاع النص أو الصور تحت المستطيلات ولا بقية محتوى الصفحة المتجهي؛ الصفحات الأخرى تبقى نصية. ملاحظة هندسية: الصفحات ذات `/Rotate=90/270` في الوضع الآمن قد تحتاج تبديل أبعاد مستطيل الإخراج؛ الاختبارات الحالية تغطي التدوير في الوضع الجراحي فقط، لذا تحقق بصريًا من ملف مدوّر قبل اعتماد نتيجة SECURE.
 - `RedactionMode.SURGICAL` يعدّل كائنات صفحة PDFium مباشرة عبر Rust/JNI: يُزال كل كائن أو تعليق يتقاطع مستطيله مع أي منطقة، ويُرسم مستطيل أسود فوق كل منطقة، ويُعاد توليد تدفق المحتوى. يحتفظ ما لم يتقاطع بالنص والمتجهات، لكن أي كائن يتجاوز حدود المنطقة يُزال كاملاً. يتطلب وجود `libbilanpdf_text.so` (arm64-v8a/x86_64) ويرمي `BilanPdfException` إذا لم تتوفر المكتبة الأصلية. يُعدّ **تجريبياً** حتى يخضع لمدقق خارجي.
 - **تطهير مستوى المستند في الوضعين:** بعد الحجب في الصفحات — وحتى عند تمرير مناطق فارغة أو منكمشة — يمر الناتج بخطوة تطهير بنيوية تزيل مدخلات `/Info`، وXMP `/Metadata` المتاح من الكتالوج (الكتالوج والصفحات والموارد وForm XObjects والتعليقات)، وصور المصغرات المدمجة `/Thumb`، و`/PieceInfo` و`/LastModified`، و`/AcroForm` وتعليقات widgets ومرفقات الملفات، والملفات المدمجة (`/Names /EmbeddedFiles` و`/AF` و`/Collection`)، وJavaScript (`/Names /JavaScript` و`/OpenAction` و`/AA` على الكتالوج والصفحات وأفعال التعليقات)، و`/Outlines` و`/StructTreeRoot` و`/MarkInfo`، إضافة إلى `/Metadata` و`/AA` و`/AF` على مستوى الصفحة. تحتفظ التعليقات المتبقية في الصفحات غير المتأثرة بمحتواها لكن تُزال أفعال JavaScript و`/AA` منها. هذا **تطهير بنيوي** للكائنات المتاحة من الكتالوج وليس ضماناً شكلياً ضد كل بنية مخفية أو مشوّهة؛ للمستندات عالية الحساسية تحقق من الناتج بمدقق خارجي (Adobe/veraPDF). `SECURE` هو الافتراضي والأكثر أماناً لمحتوى الصفحة، و`SURGICAL` ما زال تجريبياً وتقريبياً عند حدود الكائن.
 - في الوضعين، إذا كان المصدر مشفراً وكُتبت كلمة المرور الصحيحة فالناتج غير مشفر؛ أعد حمايته بـ `protectWithPassword` عند الحاجة. التوقيع القديم `redact(source, regionsByPage, destination, password, dpi)` ما زال متاحاً ويعادل الوضع الآمن.
-- العمليات التي تقبل `password` وتنتج ملفًا جديدًا (`preparePdfA`، `optimizePdf`، `nUp`، `addAttachments`) تزيل التشفير من الناتج عند فتح مستند مشفر بشكل صحيح؛ أعد الحماية بـ `protectWithPassword` عند الحاجة. أخطاء كلمة المرور تُرجع `DocumentPasswordException` موحّدًا.
+- العمليات التي تقبل `password` وتنتج ملفًا جديدًا (`preparePdfA`، `optimizePdf`، `nUp`، `addAttachments`) تزيل التشفير من الناتج عند فتح مستند مشفر بشكل صحيح؛ أعد حمايته بـ `protectWithPassword` عند الحاجة. استثناء: `importFormData` لا يستدعي إزالة الأمان حاليًا، فقد يبقى الناتج مشفرًا وفق سلوك PDFBox. أخطاء كلمة المرور تُرجع `DocumentPasswordException` موحّدًا.
 
 ## القيود الحالية
 
 - العلامة المائية اللاتينية تستخدم خط Helvetica القياسي. النص العربي يستخدم خط Amiri المضمّن، حيث تُحول الحروف إلى أشكال العرض السياقية ويُعاد ترتيبها بصرياً؛ ليست تنفيذاً كاملاً لـOpenType/complex shaping، ولا تدعم التشكيل والتضمين وتمييز الجمل المعقدة بدقة بصرية كاملة.
-- `preparePdfA` لا يثبت PDF/A conformace ولا يستبدل veraPDF؛ يضيف XMP preparation فقط وقد يلزم تعيين الخطوط المضمّنة و/أو StructTree وOutputIntent وحل الشفافية وفق الطبعة.
+- `preparePdfA` لا يثبت PDF/A conformance ولا يستبدل veraPDF؛ يكتب معرف PDF/A في XMP كخطوة تحضيرية، لكن قد يلزم تعيين الخطوط المضمّنة و/أو StructTree وOutputIntent وحل الشفافية وفق الطبعة، وقد يفشل في مدقق خارجي.
 - N-up ناتج rasterized لأغراض المعاينة/الطباعة ولا يحافظ على text/vector live ولا روابط PDF؛ المقارنة نصية من PDFTextStripper وليست مقارَنات تخطيطية أو بصيرية.
 - الضغط يعيد ترميز الصور فقط (JPEG، أو PNG عند الشفافية)؛ لا يحذف الكائنات المهملة ولا يعيد تدفق النص/الرسوم، لذا قد لا يصغر ملفات نصية.
-- التشفير لا يزيل كلمة مرور من ملف محمي (يتطلب كلمة مرور المالك).
-- الصور المفكوكة من PDF تُحمَّل كاملة عند الاستخراج، وتُصغَّر أثناء الفك فقط في الضغط.
+- إزالة كلمة المرور تتطلب كلمة مرور صالحة لفتح المستند؛ الكود الحالي لا يميز كلمة المالك عن كلمة المستخدم، ويُختبر بسيناريو كلمة موحدة.
+- الصور المفكوكة من PDF تُحمَّل كاملة عند الاستخراج؛ مسار `imagesToPdf` يطبق تصغيرًا أثناء فك التشفير إلى حد 2048px، بينما `stampImage` يفك الصورة كاملة حاليًا.
 - الحجب الجراحي يتطلب مكتبة Rust الأصلية المبنية لمعماري `arm64-v8a` و`x86_64`؛ وعلى المعماريات الأخرى تبقى `BilanPdfException` عند طلبه. تطهير مستوى المستند بنيوي ولا يُعدّ ضماناً كاملاً ضد كل بنية مخفية، والوضع الجراحي لم يخضع بعد لمدقق خارجي.
 
 ## الاختبارات

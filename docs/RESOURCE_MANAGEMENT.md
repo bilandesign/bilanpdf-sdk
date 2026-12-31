@@ -13,7 +13,7 @@
 | `BilanPdfPageView` | المستدعي | `release()` عند نهاية دورة الحياة؛ لا يغلق المستند |
 | `PdfEngine` (Pdfium) | المستدعي | يعيش عادة مع عملية التطبيق |
 | `BilanPdfDatabase` | التطبيق | يفتح مرة واحدة ويُغلق عند إنهاء العملية |
-| تدفقات الملفات | المكتبة | تُغلق دائماً عبر `use` |
+| تدفقات الملفات | المكتبة/المستدعي حسب الواجهة | تُغلق عبر `use` في أدوات PDF؛ واجهة التوقيع تستقبل `InputStream`/`OutputStream` ولا تغلق تدفق المستدعي حاليًا، لذا على المستدعي إغلاقها |
 | `SignatureOptions` / مستندات PDFBox | المكتبة | تُغلق داخل كل عملية حتى عند الفشل |
 | محرك OCR | المستدعي (أو العارض/التطبيق) | `close()`؛ الاستخدام بعد الإغلاق يرمي `OcrException` |
 
@@ -29,7 +29,7 @@
 - `PdfResourceLimits(maxInputBytes = 256 MB، maxOutputBytes = 512 MB، maxPages = 10,000)` تُمرَّر إلى `PdfTools(context, limits)`.
 - تُطبَّق الحدود في كل تحميل (`load`) وفي كل كتابة (`write`) وفي `DocumentEditSession.commit`؛ التجاوز يرمي `ResourceLimitExceededException` برمز `RESOURCE_LIMIT`.
 - `DocumentEditSession` يملك نسخة `PDDocument` عاملة؛ يجب `commit` أو `rollback`/`close` دائمًا. `PdfTools.edit { ... }` يغلقه تلقائيًا في كل المسارات.
-- لا تُستخدم incremental save في جلسات التحرير أو بعد عمليات الأمان.
+- لا يُستخدم incremental save داخل `DocumentEditSession` العادي؛ أما التوقيع وDSS وDocTimeStamp فتستخدم تحديثات PDF تدريجية عمدًا للحفاظ على المراجعة السابقة.
 - `BilanPdfException.errorCode` من `BilanPdfErrorCode` يعطي رمز تشخيص مستقرًا لكل استثناء (`DOCUMENT_PASSWORD`, `PAGE_OUT_OF_BOUNDS`, `RESOURCE_LIMIT`, `SESSION_CLOSED`, ...).
 - إلغاء الـcoroutine يُعاد رميه (`CancellationException`) ولا يُغلّف كخطأ تشغيل عادي.
 
@@ -56,7 +56,7 @@
 | فشل الرسم | يُبلَّغ عبر `onError` أو يُرمى حسب الواجهة |
 | إلغاء coroutine | يُعاد رميه (`CancellationException`) ولا يُبتلع |
 | فشل مختبر في OCR | لا يوقف الصفحات الأخرى؛ الصفحة تُترك بلا طبقة نص |
-| فشل توقيع/شهادة خاطئة | `PdfSignatureException` برسالة السياق |
+| فشل توقيع/شهادة خاطئة | أخطاء إعداد/معاملات غير صالحة ترمي `IllegalArgumentException`؛ أخطاء PDF/CMS/keystore أثناء العملية تُغلَّف بـ `PdfSignatureException` |
 | نسخة احتياطية تالفة | `inspect` يعيد null، ولا تُطبق الاستعادة |
 | انقطاع الشبكة في OCSP/CRL | يُهمل بهدوء ويُكمل التوقيع |
 | ذاكرة منخفضة | تفريغ الكاش في `onTrimMemory` |

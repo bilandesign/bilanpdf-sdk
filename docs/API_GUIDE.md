@@ -364,7 +364,7 @@ val tools = PdfTools(context)
 | ضغط المستند | `compressPdf(source, destination, maxImageDimension, jpegQuality)` |
 | استخراج الصور | `extractImages(source) { slot -> destination }` |
 | إنشاء أزرار اختيار | `addRadioGroup(source, PdfRadioGroupWidget, destination)` |
-| مرفقات | `listAttachments(source)`, `addAttachments(source, inputs, destination)`, `extractAttachment(source, name, destination)` |
+| مرفقات | `listAttachments(source)`, `addAttachments(source, destination, attachments, password?)`, `extractAttachment(source, name, destination)` |
 | N-up | `nUp(source, destination, PdfNupOptions(columns, rows, dpi))` |
 | مقارنة النص | `compareText(left, right): PdfDocumentComparison` |
 | تجهيز PDF/A | `preparePdfA(source, destination, profile)` |
