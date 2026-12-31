@@ -408,6 +408,17 @@ directly from a ViewModel or coroutine in a Compose app.
   animation/drawing path or compare rendering pixel-for-pixel with the
   original AndroidPdfViewer.
 
+A separate real-consumer smoke check used a local-only `0.3.0-local3`
+Maven publication and the unmodified `PDFViewerexample` Android app
+(compileSdk 37, minSdk 23). Both `:app:assembleDebug` and
+`:app:assembleRelease` (with R8/resource shrinking) succeeded. The debug APK
+was installed on the API 36 emulator; after navigating from the app's book
+menu to `Book_Pdf`, its legacy XML `PDFView` opened the bundled
+`my_book.pdf` (**1587 pages**), rendered the cover, and the app's Next
+button moved the indicator from `1 / 1587` to `2 / 1587` with no app
+crash or missing-class/native-link error. This is a build and runtime smoke
+test, not a pixel-parity or release-APK runtime test.
+
 ## References
 
 - AndroidPdfViewer repository: <https://github.com/DImuthuUpe/AndroidPdfViewer>
