@@ -66,7 +66,7 @@ Consumer requirements:
 
 - `compileSdk 35` or newer (the AAR metadata declares `minCompileSdk 35`;
   verified with a consumer project on `compileSdk 37.0`)
-- `minSdk 21` (Android 5.0 or newer) for this compatibility chain (`bilanpdf-compat-androidpdfviewer` → `bilanpdf-viewer` → `bilanpdf-engine-pdfium` → `bilanpdf-core`); the 23-test compat suite was verified on an API 21 x86 emulator. API 22 uses the same old-linker compatibility path but was not separately executed.
+- `minSdk 21` (Android 5.0 or newer) for this compatibility chain (`bilanpdf-compat-androidpdfviewer` → `bilanpdf-viewer` → `bilanpdf-engine-pdfium` → `bilanpdf-core`); the 23-test compat suite was verified on both API 21 and API 22 x86 emulators (Android 5.0.2 and 5.1.1).
 - JDK 17+; Kotlin 2.2 is required when the app itself compiles Kotlin
   (the module declares `kotlin-stdlib:2.2.0`)
 
