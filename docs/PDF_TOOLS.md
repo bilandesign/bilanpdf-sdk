@@ -1,6 +1,6 @@
 # أدوات معالجة PDF (bilanpdf-tools)
 
-**آخر تحديث:** 30 ديسمبر 2026
+**آخر تحديث:** 31 ديسمبر 2026
 
 الوحدة `sdk/bilanpdf-tools` مبنية على PDFBox-Android (Apache-2.0). عمليات التعديل والإنشاء تقرأ المصدر وتكتب **ملفاً جديداً** عند الوجهة؛ لا يُعدّل الأصل أبداً. عمليات الفحص والاستخراج والمقارنة والقوائم للقراءة فقط ولا تكتب PDF وجهة.
 
@@ -54,7 +54,7 @@
 - العمليات المدعومة في الجلسة: `rotatePages`، `removePages`، `cropPages`، `setMetadata`، `addWatermark`، `fillForm`، و`apply(PdfEditOperation)`؛ ويمكن تسجيلها في قائمة `operations`.
 - `PdfTools.edit(source, destination, password, block)` يطبّق البلوك كاملًا ثم يلتزم (commit) إلى `destination`؛ إذا رمي البلوك استثناءً تُلغى التغييرات ولا تُفتح الوجهة.
 - `commit(destination)` يحفظ في ملف مؤقت داخل `cacheDir` أولًا، يفحص حدود الإخراج والصفحات، ثم ينسخ للوجهة؛ عند نجاح النسخ يُغلق المستند. عند فشل النسخ النهائي قد يبقى المستند مفتوحًا حتى `rollback()`/`close()` (مسار `PdfTools.edit` يعالج ذلك). `rollback()`/`close()` يلغيان كل شيء.
-- لا تُستخدم كتابة PDF تزايدية بعد Redaction/التطهير/التوقيع.
+- لا تستخدم عمليات الأدوات العادية أو Redaction/التطهير كتابة PDF تزايدية؛ أما التوقيع الرقمي وDSS وDocTimeStamp فيستخدمون تحديثات PDF تدريجية عمدًا للحفاظ على المراجعة الموقّعة.
 - متاح من Java: `PdfToolsJava.edit(...)`، ومن Compose: `BilanPdfComposeTools.edit(...)`.
 
 ## حدود الموارد والتشخيص
@@ -63,6 +63,25 @@
 - الافتراضي: 256 MB إدخال، 512 MB إخراج، 10,000 صفحة.
 - يُطبَّق على عمليات PDFBox عبر `load` و`write` وعلى جلسات التحرير. استثناء مؤكد: مسار `RedactionMode.SURGICAL` يقرأ البايتات ويمررها إلى Rust/PDFium ثم يحفظ الناتج عبر مسار مباشر، لذا لا تمر حاليًا بفحوص `BoundedInputStream`/`BoundedOutputStream` أو حد الصفحات نفسه؛ تعامل مع ملفات SURGICAL الكبيرة كموارد غير محدودة حتى يُقوّى المسار.
 - عند التجاوز: `ResourceLimitExceededException` مع `limitName` و`limitValue` و`actualValue`.
+- اختبار الحدود الحالي يمر عبر `rotatePages`؛ مسار SURGICAL مستثنى كما هو موضح أعلاه.
+
+### نطاقات تحقق رقمية شائعة
+
+| العملية/الخيار | النطاق أو القيد |
+|---|---|
+| `nUp` | `columns > 0`، `rows > 0`، `columns*rows <= 16`، `dpi` بين 72 و600، وهوامش/فواصل غير سالبة |
+| `visualDiff` | `maxDimension` بين 64 و4096، `colorTolerance` بين 0 و255، `changeThreshold` بين 0 و1 |
+| `redact` الآمن | `dpi` بين 72 و600 (بعد فرع SURGICAL) |
+| `optimizePdf` | `maxImageDimension` بين 1 و4096، `jpegQuality` بين 1 و100 |
+| `compressPdf` | `maxImageDimension >= 64`، `jpegQuality` بين 1 و100 |
+| `cropPages` | هوامش غير سالبة و`left+right < 1` و`top+bottom < 1` |
+| `addPageNumbers` | `startAt >= 0` و`fontSize > 0` |
+| `addWatermark` | نص غير فارغ و`fontSize > 0` |
+| `addAttachments` | أسماء ملفات غير فارغة وفريدة |
+| `insertPages` | `atIndex` بين 0 وعدد الصفحات |
+
+قيم المعاملات غير الصالحة ترمي `IllegalArgumentException` قبل تعديل الملف عادةً.
+
 - كل `BilanPdfException` يحمل `errorCode: BilanPdfErrorCode` (انظر `API_GUIDE.md` و`docs/RESOURCE_MANAGEMENT.md`).
 - في العمليات المباشرة قد تترك الكتابة المتجاوزة للحد جزءًا من الوجهة؛ استخدم جلسة التحرير إن أردت عدم لمس الوجهة عند الفشل.
 
@@ -84,6 +103,9 @@
 - إزالة كلمة المرور تتطلب كلمة مرور صالحة لفتح المستند؛ الكود الحالي لا يميز كلمة المالك عن كلمة المستخدم، ويُختبر بسيناريو كلمة موحدة.
 - الصور المفكوكة من PDF تُحمَّل كاملة عند الاستخراج؛ مسار `imagesToPdf` يطبق تصغيرًا أثناء فك التشفير إلى حد 2048px، بينما `stampImage` يفك الصورة كاملة حاليًا.
 - الحجب الجراحي يتطلب مكتبة Rust الأصلية المبنية لمعماري `arm64-v8a` و`x86_64`؛ وعلى المعماريات الأخرى تبقى `BilanPdfException` عند طلبه. تطهير مستوى المستند بنيوي ولا يُعدّ ضماناً كاملاً ضد كل بنية مخفية، والوضع الجراحي لم يخضع بعد لمدقق خارجي.
+- `formFields` و`fillForm` لا يقبلان كلمة مرور حاليًا؛ استخدم `removePassword` أولًا للنماذج المشفرة. يقبل `exportFormData`/`importFormData` كلمة مرور، لكن سلوك تشفير الناتج في import موثق أعلاه.
+- مرفقات `inspect` الحالية هي مرفقات مستوى المستند من `/Names /EmbeddedFiles`؛ مرفقات تعليقات `FileAttachment` تُعالَج في الحجب لكن لا تُدرج في قائمة inspect بعد.
+- مواضع `stampImage` وأرقام الصفحات تُحسب في مساحة CropBox قبل تطبيق `/Rotate`؛ قد تظهر على جانب غير متوقع في الصفحات ذات دوران 90/270، ولا توجد اختبارات تدوير مخصصة لهاتين العمليتين بعد.
 
 ## الاختبارات
 

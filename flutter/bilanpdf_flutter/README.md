@@ -6,6 +6,7 @@ Flutter platform view for the BilanPDF Android SDK.
 
 - Flutter 3.50+ / Dart 3.14+
 - Android SDK Platform 37.1
+- Android `minSdk 24` لمكوّن Flutter الإضافي (بينما وحدات Android SDK الأساسية لها مصفوفة minSdk منفصلة)
 - نشر SDK محلياً أولاً:
 
 ```powershell
@@ -57,7 +58,7 @@ cd example\android
 - تحديد النص (`setSelectionMode` + `selections`)، القلم (`setMarkerMode`)، واسترجاع آخر تظليل (`undoLastHighlight`)، وإنشاء التظليلات بـ `addAnnotation`/`setAnnotations`/`clearAnnotations`.
 - البحث داخل المستند `search(query)`، واستخراج النص `extractText()`، والضغط `compress()`.
 - النماذج: قراءة `formFields()`، تعبئة `fillForm(values)`، إنشاء الحقول (`addTextField`/`addCheckBox`/`addChoiceField`/`addRadioGroup`)، وتسطيح `flattenForm`.
-- أدوات PDF الـ32: الاستخراج/الحذف/إعادة الترتيب/الدوران/القص/الدمج/الإدراج/العلامة المائية/أرقام الصفحات/كلمة المرور/البيانات الوصفية/الصور/OCR/الحجب `redact` (آمن `secure` أو جراحي `surgical`)/التصدير DOCX/HTML/المرفقات/N-up/المقارنة/PDF-A/Optimize.
+- أدوات PDF الـ32 المربوطة حاليًا عبر القناة: الاستخراج/الحذف/إعادة الترتيب/الدوران/القص/الدمج/الإدراج/العلامة المائية/أرقام الصفحات/كلمة المرور/البيانات الوصفية/الصور/OCR/الحجب `redact` (آمن `secure` أو جراحي `surgical`)/التصدير DOCX/HTML/المرفقات/N-up/المقارنة/PDF-A/Optimize. هذه مجموعة فرعية من قدرات SDK الـ38 على `main`؛ وتغيب `preflight` و`inspect` و`diffText` و`visualDiff` و`exportFormData` و`importFormData`، كما لا توجد جلسة تحرير.
 - التعليقات: `exportAnnotations()` و`importAnnotations(path)`.
 - المكتبة: `BilanPdfLibrary` (إضافة، مفضلة، وسوم، مجلدات، حذف مواقع، نسخ احتياطي/استعادة، إحصاءات).
 - بيانات القراءة: `BilanPdfReading` (الإشارات، التقدم، الملاحظات والبحث فيها، الاقتباسات).
@@ -76,5 +77,5 @@ flutter test integration_test -d emulator-5554
 
 ## غير المدعوم بعد
 
-- iOS (الواجهة مكتوبة بـ Swift/PDFKit ولم تُترجم أو تُختبر؛ يحتاج macOS/Xcode).
+- iOS (الواجهة مكتوبة بـ Swift/PDFKit؛ لا يوجد بناء أو اختبار ناجح موثق، ومسارات القراءة/المكتبة وكثير من الأدوات غير منفذة؛ يحتاج macOS/Xcode).
 - Redaction الجراحي يحتاج `libbilanpdf_text.so` من Rust وليس مضمّناً في APK المثال؛ الوضع الآمن `secure` هو الافتراضي والمُختبر.

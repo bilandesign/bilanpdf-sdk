@@ -13,7 +13,7 @@
 
 **BilanPDF** est un SDK PDF open source pour Android qui fonctionne entièrement sur l'appareil, écrit en Kotlin avec un traitement du texte arabe prioritaire, et organisé en modules indépendants : rendu, visionneuse, recherche, OCR, édition, stockage, annotations et signatures numériques.
 
-- Tout reste sur l'appareil : aucun suivi, aucun service cloud.
+- Les fonctionnalités principales restent sur l'appareil, sans suivi ni service cloud obligatoire. Les téléchargements `RemoteUrl` et les appels réseau TSA/OCSP/CRL optionnels n'interviennent que lorsque l'application hôte fournit une URL ou active ces fonctions.
 - 16 modules Maven sur `main` (15 dans la version publiée `0.2.0`) sous `io.github.bilandesign`, pour ne dépendre que de ce dont on a besoin.
 - Liaisons Kotlin, Java, Jetpack Compose et Flutter (Android).
 - Licence Apache-2.0.
@@ -39,7 +39,7 @@
   - Reconnaissance d'images de pages, extraction de texte et création de PDF interrogeables.
 
 - **Outils PDF (`bilanpdf-tools`)**
-  - 34 opérations : fusion, extraction/suppression/réorganisation/insertion/recadrage/rotation de pages, numérotation, filigranes (dont l'arabe avec Amiri), protection par mot de passe, images vers PDF, champs de formulaire et remplissage, aplatissement, extraction/incrustation d'images, compression, métadonnées, pièces jointes, N-up, comparaison de texte, préparation PDF/A, optimisation, caviardage sécurisé et chirurgical.
+  - 38 capacités d’outils distinctes sur la `main` actuelle (39 points d’entrée suspendus, car redaction a deux surcharges secure/chirurgical) ; la version publiée `0.2.0` en documente 25. Exemples : fusion, extraction/suppression/réorganisation/insertion/recadrage/rotation de pages, numérotation, filigranes (dont l'arabe avec Amiri), protection par mot de passe, images vers PDF, champs de formulaire et remplissage, aplatissement, extraction/incrustation d'images, compression, métadonnées, pièces jointes, N-up, comparaison de texte, préparation PDF/A, optimisation, caviardage sécurisé et chirurgical.
   - La portée exacte et les approximations sont dans [docs/PDF_TOOLS.md](docs/PDF_TOOLS.md).
 
 - **Annotations (`bilanpdf-annotations`)**
@@ -48,7 +48,7 @@
 - **Signatures numériques (`bilanpdf-signatures`)**
   - Signatures CMS détachées de type PAdES, visibles et invisibles.
   - Champs de signature AcroForm, niveau de certification DocMDP et lecture de FieldMDP.
-  - Horodatage RFC 3161, matériel de validation DSS/VRI, récupération OCSP/CRL et horodatage d'archive (PAdES-LTA).
+  - Horodatage RFC 3161, données DSS/VRI, récupération OCSP/CRL et horodatage d'archive comme briques PAdES-like orientées LTA ; la conformité Baseline/LTA complète n'est pas validée à l'externe.
   - Vérification CMS, empreintes, chaînes de certificats et détection de modification.
 
 - **Export (`bilanpdf-export`)**
@@ -56,7 +56,7 @@
 
 - **Stockage (`bilanpdf-storage`)**
   - Base Room (schéma v9) pour la bibliothèque, les étiquettes, les dossiers, la progression, les signets, les notes, les citations, les annotations et l'index de recherche.
-  - Intégration SAF et sauvegarde/restauration complète de la base avec restauration sécurisée par rollback.
+  - Gestion des URI/autorisations SAF pour les documents et dossiers (l’application hôte fournit les sélecteurs de fichiers/dossiers), ainsi que sauvegarde/restauration complètes avec rollback.
 
 - **Doublons (`bilanpdf-duplicates`)**
   - Empreintes SHA-256 en flux, détection de changement, vérification octet par octet et fusion des emplacements identiques.
@@ -68,12 +68,12 @@
   - Façades Java bloquantes pour la visionneuse, les outils, la recherche, le stockage, les annotations, les signatures et l'export.
 
 - **Compatibilité AndroidPdfViewer (`bilanpdf-compat-androidpdfviewer`)**
-  - Réimplémente l'API publique `com.github.barteksc.pdfviewer` et ses ressources au-dessus de BilanPDF pour remplacer la dépendance sans modifier le code source.
+  - Réimplémente l'API publique `com.github.barteksc.pdfviewer` et ses ressources au-dessus de BilanPDF pour remplacer la dépendance sans modifier le code source du sous-ensemble public pris en charge.
   - Voir [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md) pour l'API prise en charge et les différences restantes.
 
 - **Flutter (`flutter/bilanpdf_flutter`)**
   - Platform view Android, outils documentaires, recherche, bibliothèque et données de lecture.
-  - Une implémentation iOS Swift/PDFKit existe, mais n'a jamais été compilée ni testée.
+  - Du code iOS Swift/PDFKit existe pour l'affichage de base, le texte et les annotations, mais les API de bibliothèque/lecture et beaucoup d'outils ne sont pas implémentés ; aucun build iOS réussi n'est validé.
 
 - **Web/WASM (`web/`)**
   - Noyau texte Rust compilé en WebAssembly, avec une démo navigateur pdf.js, recherche WASM, OCR tesseract.js et bibliothèque IndexedDB. C'est une démo partielle, pas encore un SDK Web publié.
@@ -103,6 +103,7 @@
 
 - Sur `main`/la prochaine version `0.3.0`, la chaîne de remplacement d'AndroidPdfViewer (`bilanpdf-core`, `bilanpdf-engine-pdfium`, `bilanpdf-viewer`, `bilanpdf-compat-androidpdfviewer`) prend en charge Android `minSdk 21` (5.0+) ; la version publiée `0.2.0` reste à 23. Les autres modules SDK restent à `minSdk 23` (6.0+).
 - Sur `main`/`0.3.0` : `compileSdk 35` ou plus récent pour tous les modules sauf `bilanpdf-compose` ; `bilanpdf-compose` exige `compileSdk 37.1` car Compose UI 1.13.1 le déclare. La chaîne de remplacement `bilanpdf-compat-androidpdfviewer` déclare `minCompileSdk 35` et a été vérifiée avec un consommateur en `compileSdk 37.0`. Les artefacts `0.2.0` publiés ont été construits avec `compileSdk 37.1`.
+- Le plugin Flutter Android déclare séparément `minSdk 24` et `compileSdk 37.1` ; ce niveau plugin ne modifie pas la matrice des modules Android SDK.
 - JDK 17+ pour compiler ; le dépôt utilise Android Gradle Plugin 9.5.3 et Gradle 9.9.4.
 - Niveau de langage/API Kotlin 2.2 et `kotlin-stdlib:2.2.0` pour les consommateurs.
 - Un appareil ou émulateur Android pour les tests instrumentés.

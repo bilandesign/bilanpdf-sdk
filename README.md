@@ -15,7 +15,7 @@ BilanPDF is an open-source, on-device PDF SDK for Android, built in Kotlin with
 Arabic-first text handling and a set of independent modules for rendering,
 viewing, search, OCR, editing, storage, annotations and digital signatures.
 
-- Everything runs on the device: no tracking and no cloud services.
+- Core features run on the device with no tracking and no mandatory cloud service. Optional `RemoteUrl` downloads and TSA/OCSP/CRL network calls occur only when the host app supplies a URL or enables those features.
 - 16 Maven modules on current `main` (15 in the published `0.2.0` release) under `io.github.bilandesign`, so applications depend only
   on what they need.
 - Bindings for Kotlin, Java, Jetpack Compose and Flutter (Android).
@@ -45,7 +45,7 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
   - Recognition of page images, text extraction and creation of searchable PDFs.
 
 - **PDF tools (`bilanpdf-tools`)**
-  - 34 operations: merge, extract/remove/reorder/insert/crop/rotate pages,
+  - 38 distinct tool capabilities on current `main` (39 suspend entry points because redaction has secure/surgical overloads); published `0.2.0` documents 25 operations. Examples include merge, extract/remove/reorder/insert/crop/rotate pages,
     page numbers, watermarks (including Arabic with Amiri), password
     protection, images to PDF, form fields and filling, flattening, image
     extraction/stamping, compression, metadata, attachments, N-up, text
@@ -63,7 +63,7 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
   - AcroForm signature fields, DocMDP certification level and FieldMDP
     reporting.
   - RFC 3161 timestamps, DSS/VRI validation data, OCSP/CRL retrieval and
-    archive timestamps (PAdES-LTA).
+    archive timestamps as PAdES-like LTA building blocks; full PAdES Baseline/LTA conformance is not externally validated.
   - Verification of CMS signatures, digests, certificate chains and tampering.
 
 - **Export (`bilanpdf-export`)**
@@ -72,7 +72,7 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
 - **Storage (`bilanpdf-storage`)**
   - Room database (schema v9) for the document library, tags, folders,
     reading progress, bookmarks, notes, quotes, annotations and search index.
-  - SAF integration and full database backup/restore with rollback-safe restore.
+  - SAF URI/permission handling for documents and trees (the host app provides the file/tree pickers), plus full database backup/restore with rollback-safe restore.
 
 - **Duplicates (`bilanpdf-duplicates`)**
   - Streaming SHA-256 fingerprints, change detection, byte-identical
@@ -90,13 +90,13 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
 - **AndroidPdfViewer compatibility (`bilanpdf-compat-androidpdfviewer`)**
   - Reimplements the public `com.github.barteksc.pdfviewer` API and resources
     over BilanPDF so existing Android Views applications can replace their
-    dependency without source changes.
+    dependency without source changes for the implemented public API subset.
   - See [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md) for
     the supported API and remaining differences.
 
 - **Flutter (`flutter/bilanpdf_flutter`)**
   - Android platform view, document tools, search, library and reading APIs.
-  - iOS Swift/PDFKit implementation is present but unverified.
+  - iOS Swift/PDFKit code exists for basic viewing, text and annotations, but reading-library APIs and many tools are not implemented; there is no verified iOS build.
 
 - **Web/WASM (`web/`)**
   - Rust text core compiled to WebAssembly, with a browser demo using pdf.js,
@@ -128,6 +128,7 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
 
 - On current `main`/the upcoming `0.3.0`, the AndroidPdfViewer replacement chain (`bilanpdf-core`, `bilanpdf-engine-pdfium`, `bilanpdf-viewer`, `bilanpdf-compat-androidpdfviewer`) supports Android `minSdk 21` (5.0+); published `0.2.0` still requires 23. Other SDK modules still require `minSdk 23` (6.0+).
 - On current `main`/`0.3.0`: `compileSdk 35` or newer for all modules except `bilanpdf-compose`; `bilanpdf-compose` requires `compileSdk 37.1` because Compose UI 1.13.1 declares it. The `bilanpdf-compat-androidpdfviewer` replacement chain declares `minCompileSdk 35` and was verified with a consumer on `compileSdk 37.0`. Published `0.2.0` artifacts were built with `compileSdk 37.1`.
+- The Flutter Android plugin separately declares `minSdk 24` and `compileSdk 37.1`; this is plugin-level and does not change the Android SDK module matrix.
 - JDK 17+ to build; Android Gradle Plugin 9.5.3 and Gradle 9.9.4 are used by this repository.
 - Kotlin 2.2 language/API level and `kotlin-stdlib:2.2.0` for consumers.
 - A device or emulator for instrumented tests.

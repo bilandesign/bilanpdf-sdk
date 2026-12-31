@@ -14,11 +14,11 @@ BilanPDF's own verified status is in [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md).
 | PDF rendering on Android | ✅ | ✅ | ✅ (engine only) | ❌ | ✅ | Web |
 | Text search (Arabic aware) | ✅ FTS5/BM25 | ❌ | ❌ | ✅ extraction only | ✅ | ✅ |
 | OCR | ✅ optional | ❌ | ❌ | ❌ | ❌ | ❌ |
-| PDF editing (merge, crop, forms, compress, ...) | ✅ 34 operations | ❌ | ❌ | ✅ partial | ✅ | ❌ |
-| Digital signatures (PAdES, LTA) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| PDF editing (merge, crop, forms, compress, ...) | ✅ 38 capabilities on `main` (25 in `0.2.0`) | ❌ | ❌ | ✅ partial | ✅ | ❌ |
+| Digital signatures (CMS/PAdES-like, LTV blocks) | 🟡 local CMS/LTV blocks; external Baseline/LTA validation pending | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Annotations / highlights | ✅ | partial | ❌ | ✅ | ✅ | ✅ |
 | Document library (tags, favorites, history, backup) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Java / Kotlin / Compose / Flutter bindings | ✅ | Java/Kotlin (Android Views only) | Kotlin | Java | C/Java | JS |
+| Java / Kotlin / Compose / Flutter bindings | ✅ | Java/Kotlin (Android Views only) | Java | Java | C/Java | JS |
 | License | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | AGPL or commercial | Apache-2.0 |
 
 Most free alternatives are a single building block (a viewer, an engine or a
@@ -38,8 +38,8 @@ Flutter apps use `bilanpdf-compose` and the Flutter plugin respectively; see
 | Capability | BilanPDF | PSPDFKit (Nutrient) | Apryse (PDFTron) | Adobe PDF Library | Foxit SDK |
 |---|---|---|---|---|---|
 | Multi-platform rendering | Android (iOS unverified) | ✅ Android/iOS/Web | ✅ | ✅ | ✅ |
-| Advanced editing and conversion | Partial (34 operations, with documented approximations) | ✅ | ✅ | ✅ | ✅ |
-| PAdES / LTV signatures | ✅ (no external validator yet) | ✅ certified | ✅ certified | ✅ | ✅ |
+| Advanced editing and conversion | Partial (38 capabilities on `main`; 25 in `0.2.0`, with documented approximations) | ✅ | ✅ | ✅ | ✅ |
+| PAdES / LTV signatures | 🟡 CMS/PAdES-like building blocks; no external validator yet | ✅ certified | ✅ certified | ✅ | ✅ |
 | OCR | ✅ Tesseract | ✅ | ✅ | ✅ | ✅ |
 | Commercial support / SLA | ❌ | ✅ | ✅ | ✅ | ✅ |
 | License | Apache-2.0, free | Paid | Paid | Paid | Paid |
@@ -50,7 +50,7 @@ externally validated signatures), fully tested iOS/Web support, commercial
 support and high-fidelity conversion/editing.
 
 BilanPDF is stronger in being free and open (Apache-2.0, not AGPL), Arabic-first
-(normalization, OCR, RTL), fully on-device privacy, and integration (library +
+(normalization, OCR, RTL), on-device core privacy with optional host-enabled network calls, and integration (library +
 search + editing + signatures in one stack).
 
 ## Strengths and limits to know before choosing
@@ -92,5 +92,5 @@ performance and accuracy.
 
 ## Closing the gaps
 
-The point of this comparison is to grow the library, not to pick a winner. Remaining backlog items include the full web viewer and Web signing, iOS compilation/verification (needs macOS), external validation of LTV and surgical redaction (Adobe/veraPDF/DSS), full PDF/A conformance, bookmarks/page labels, and AcroForm signature fields; items are added only with tests and honest status in SUPPORT_MATRIX.
+The point of this comparison is to grow the library, not to pick a winner. Remaining backlog items include the full web viewer and Web signing, iOS compilation/verification and reading/tool parity, external validation and hardening of LTV/PAdES and surgical redaction (Adobe/veraPDF/DSS), full PDF/A conformance, PDF page labels/outline editing, and stronger signature verification/ByteRange/DSS handling. App-level bookmarks and AcroForm signature fields already exist; items are added only with tests and honest status in SUPPORT_MATRIX.
 

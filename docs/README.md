@@ -14,9 +14,9 @@ This directory contains the SDK and library documentation.
 | [VIEWER_DESIGN.md](VIEWER_DESIGN.md) | Viewer architecture, layout, cache, tiles, rotation, selection and links |
 | [SEARCH_DESIGN.md](SEARCH_DESIGN.md) | Extraction, normalization and ranking |
 | [ANNOTATIONS_DESIGN.md](ANNOTATIONS_DESIGN.md) | Annotation model and PDF export/import |
-| [SIGNATURES_DESIGN.md](SIGNATURES_DESIGN.md) | PAdES signing, AcroForm signature fields, DocMDP, verification, timestamps and DSS |
+| [SIGNATURES_DESIGN.md](SIGNATURES_DESIGN.md) | CMS/PAdES-like signing, AcroForm signature fields, DocMDP, local verification, timestamps and DSS building blocks |
 | [OCR_DESIGN.md](OCR_DESIGN.md) | Tesseract OCR and searchable PDFs |
-| [PDF_TOOLS.md](PDF_TOOLS.md) | All 34 PDF operations and their documented approximations |
+| [PDF_TOOLS.md](PDF_TOOLS.md) | PDF tool capabilities and documented approximations (38 on `main`; 25 in published `0.2.0`) |
 | [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md) | Arabic/English/French/Spanish/Portuguese/German support per layer |
 | [CONTENT_LOCATION_DESIGN.md](CONTENT_LOCATION_DESIGN.md) | Document vs. location model |
 | [ENGINE_SELECTION.md](ENGINE_SELECTION.md) | PDFium engine and optional OS `AndroidPdfRendererEngine` |

@@ -1,11 +1,11 @@
 # AndroidPdfViewer compatibility module
 
-**Last updated:** 29 December 2026
+**Last updated:** 31 December 2026
 
 `bilanpdf-compat-androidpdfviewer` provides the public AndroidPdfViewer API
 over BilanPDF for apps that import `com.github.barteksc.pdfviewer.PDFView`.
-It is a dependency-only replacement: remove the original AndroidPdfViewer
-dependency, add this module, and keep existing Java/Kotlin and XML code.
+It is a dependency-only replacement for the implemented public API subset: remove the original AndroidPdfViewer
+dependency, add this module, and keep existing Java/Kotlin and XML code that uses supported APIs.
 Lightweight compatibility types with the original package-private class names
 are included as well.
 
@@ -247,7 +247,7 @@ Helper types:
 - Both vertical and horizontal modes use the same document layout
   (`PageLayoutCalculator`), with horizontal RTL order/logical offsets,
   document-space anchored zoom, independent `pageSnap`/`pageFling`, bounded
-  fling inside a page, and page-local draw/link coordinates.
+  fling inside a page, programmatic cross-axis offsets, and page-local draw/link coordinates. Touch-driven cross-axis panning is not wired in the current viewer.
 - Memory is bounded by an LRU page/tile cache on one render thread; each page
   index is opened once per document and `recycle()` closes the document.
 - `defaultPage` is applied only after the page point-size pass, avoiding a
@@ -267,11 +267,14 @@ Helper types:
   `DecodingAsyncTask`, `DragPinchManager`, `PagesLoader`, `PdfFile`,
   `RenderingHandler`) are also provided as compatibility types, including
   legacy `DecodingAsyncTask.onPostExecute(Throwable)`/`onCancelled()`
-  lifecycle methods; these are intentionally no-op bridges because decoding
-  and rendering are owned by BilanPDF. The viewer's rendering is done by
-  `BilanPdfPageView`. A normalized `javap` audit after this batch reports
-  **zero missing public/protected methods** on classes present in both jars.
-  The only absent original types are 15 internal nested/anonymous types
+  lifecycle methods. They are not all no-op bridges: `DecodingAsyncTask`,
+  `RenderingHandler` and `PagesLoader` are thin/inactive bridges, while
+  `CacheManager`, `AnimationManager`, `DragPinchManager` and `PdfFile` contain
+  real standalone logic but are not connected to the active BilanPDF rendering
+  pipeline. Active decoding/rendering is owned by BilanPDF and
+  `BilanPdfPageView`. A one-time normalized source/member audit reports
+  **zero missing public/protected methods** on classes present in both jars;
+  no reproducible `javap` report/script is committed. The only absent original types are 15 internal nested/anonymous types
   (`PDFView$State`, `PDFView$ScrollDir`, animation/loader/handler internals
   and anonymous listeners); they are not ordinary public app API and are not
   revived as placeholder classes.
@@ -282,10 +285,13 @@ Helper types:
   `spacing`, per-page origins, `getPageSize` (base size at zoom 1),
   `documentFitsView`, `pageFillsScreen`, `getPageAtPositionOffset`,
   `moveTo`, `fitToWidth` and `canScrollHorizontally`/`canScrollVertically`
-  follow the same document geometry. In horizontal mode each page item is
+  follow the same document geometry. `fitToWidth` currently goes through the
+  clamped viewer zoom setter, so extreme page aspect ratios may not reach the
+  exact original-library fit ratio. In horizontal mode each page item is
   the page frame itself (no per-item `HorizontalScrollView`); the page is
   positioned by its layout offset and secondary offset, zoom is applied,
-  cross-axis panning is global, and links/overlays/tiling map through the
+  secondary/cross-axis offsets are supported programmatically (but touch
+  cross-axis dragging is not wired yet), and links/overlays/tiling map through the
   same frame coordinates as vertical mode. `zoomTo` follows AndroidPdfViewer
   and is not clamped by `minZoom`/`maxZoom`; `zoomCenteredTo` uses the official
   document-space pivot formula and is clamped. Remaining differences: the
@@ -329,6 +335,8 @@ Helper types:
   `pdfium-android` version plus bundled libpng/zlib banners can be
   audited with `tools/upstream/check-pdfium-upstream.ps1`. Neither fixes
   native PDFium crashes, missing-font rendering, or upstream CVEs.
+- **Main-thread link collection is a known performance risk.** After load, the compatibility layer currently requests links for every opened page on the main thread before `onLoadComplete`; this can add JNI/page-open work for very large documents. The 1,587-page consumer smoke test did not measure frame/ANR performance. Move link collection to a worker or make it lazy before treating this path as performance-validated.
+- **Touch cross-axis panning is missing.** The viewer has cross-axis offset state and programmatic APIs, but no gesture listener calls the cross-axis scroll helpers; document this as a current limitation until an `ACTION_MOVE` test proves the touch path.
 - **URL loading is additive, not legacy.** AndroidPdfViewer never had a
   URL API; `fromUrl`/`UrlSource` are BilanPDF additions (download to a
   bounded temp/cache file on a worker thread). Apps that target strict
@@ -398,7 +406,7 @@ directly from a ViewModel or coroutine in a Compose app.
   a real link fixture with link-tap dispatch and internal destination
   jumps, link-coordinate scaling with zoom/scroll, `onDraw`/`onDrawAll` with
   continuous position offset, legacy layout options
-  (`fitEachPage`/`autoSpacing`/`spacing`/RTL), independent snap/fling,
+  (`fitEachPage`/`autoSpacing`/`spacing` and RTL flags; RTL geometry itself is covered by the viewer suite), independent snap/fling,
   quality flags, the `midZoom` double-tap cycle and horizontal-mode
   geometry/navigation (`getPageSize`, document offsets, `moveTo`,
   `setPositionOffset`, `fitToWidth`, `zoomCenteredTo` and can-scroll
