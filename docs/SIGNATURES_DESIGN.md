@@ -10,7 +10,7 @@
 
 - التوقيع غير مرئي افتراضياً: قاموس `/Sig` مع `Filter = Adobe.PPKLite` و`SubFilter = adbe.pkcs7.detached`؛ ويمكن جعله مرئياً عبر `PdfVisibleSignature` (widget بصورة التوقيع واسم الموقّع، مستطيل بنقاط PDF من أسفل اليسار).
 - المحتوى الموقّع هو CMS/PKCS#7 detached من BouncyCastle (SHA-256 مع RSA/ECDSA/DSA حيث ينطبق، وEd25519 كخوارزمية توقيع مستقلة). البناء الحالي PDF CMS مع لبنات PAdES-like؛ ليس ادعاءً بمطابقة PAdES Baseline كاملة أو اعتماد Adobe/DSS/veraPDF.
-- `ByteRange` يحدد مقطعي البايتات الموقّعة؛ يتحقق المتحقق الحالي من الشكل العام وحدود الملف، لكن التحقق من أن الفجوة بين المقطعين تطابق حقل `/Contents` وحدها غير مكتمل. التحديثات اللاحقة تُلحق كتحديث PDF تدريجي دون كسر التوقيع السابق.
+- `ByteRange` يحدد مقطعي البايتات الموقّعة؛ يتحقق المتحقق من الشكل العام وحدود الملف، ومن أن الفجوة بين المقطعين تحتوي فقط على سلسلة `/Contents` المطابقة لبايتات Contents المقروءة (`SignatureByteRange` والحقل `contentsGapValid`). التحديثات اللاحقة تُلحق كتحديث PDF تدريجي دون كسر التوقيع السابق.
 - يُحجز `/Contents` بحجم `reservedBytes` (افتراضي 16 KB) قبل الحساب.
 
 ## API
@@ -39,7 +39,7 @@ PdfLtv.addArchiveTimestamp(pdf, timestampSource, digestAlgorithm = "SHA-256", re
 HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certificate, issuer)
 ```
 
-`PdfSignatureInfo` يعرض الموقّع (CN/Subject/Issuer)، وقت التوقيع، السبب/الموقع/الاتصال، نوع التوقيع وخوارزمية البصمة، `coversWholeDocument`، `signatureValid`، `digestMatches`، و`chainTrusted`، مع `valid = signatureValid && digestMatches`.
+`PdfSignatureInfo` يعرض الموقّع (CN/Subject/Issuer)، وقت التوقيع، السبب/الموقع/الاتصال، نوع التوقيع وخوارزمية البصمة، `coversWholeDocument`، `signatureValid`، `digestMatches`، `contentsGapValid`، و`chainTrusted`، مع `valid = signatureValid && digestMatches && contentsGapValid`.
 
 ### حقول توقيع AcroForm
 
@@ -70,7 +70,7 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 
 ## خطوات التحقق
 
-1. التحقق من شكل `ByteRange` (يبدأ من 0، طول رباعي، حدود عامة لا تتجاوز الملف)؛ التحقق من تطابق الفجوة مع `/Contents` فقط ما زال تقوية مقترحة.
+1. التحقق من شكل `ByteRange` (يبدأ من 0، طول رباعي، حدود عامة لا تتجاوز الملف) ثم التحقق من فجوة Contents: يجب أن تحتوي فقط على سلسلة hex/literal واحدة تطابق بايتات `/Contents`؛ وتُعرض النتيجة في `contentsGapValid` وتدخل في `valid`.
 2. قراءة البايتات الموقّعة وحقل `/Contents`، ثم قص الحشو الصفري باستخدام طول DER الخارجي.
 3. تحليل CMS واستخراج شهادات الموقّعين.
 4. مطابقة الشهادة بـ `SignerId` (Issuer + Serial).
@@ -89,7 +89,7 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 ## بيانات الإبطال (OCSP/CRL)
 
 - `RevocationSource` واجهة قابلة للاستبدال، و`HttpRevocationSource` هو التنفيذ الافتراضي.
-- OCSP: يُقرأ رابط AIA من الشهادة، ويُبنى `OCSPReq` بـ BouncyCastle، ويُرسل POST، ويُقبل الرد بنيويًا إذا حلّ كـ `OCSPResp` وأعطى `BasicOCSPResp`. لا يتحقق التنفيذ من توقيع OCSP أو حالة الشهادة أو nonce؛ كما أن تخزين `BasicOCSPResp.encoded` بدل `OCSPResponse` الكامل في DSS قد يحتاج تصحيحًا قبل التوافق الخارجي.
+- OCSP: يُقرأ رابط AIA من الشهادة، ويُبنى `OCSPReq` بـ BouncyCastle، ويُرسل POST، ويُقبل الرد بنيويًا إذا حلّ كـ `OCSPResp` وأعطى `BasicOCSPResp`؛ وتُخزَّن استجابة `OCSPResponse` الكاملة (`OCSPResp.encoded`) في مادة DSS، وليس `BasicOCSPResp` المجردة. لا يتحقق التنفيذ من توقيع OCSP أو حالة الشهادة أو nonce؛ والتوافق الخارجي مع DSS/Adobe ما زال غير مختبر.
 - CRL: يُقرأ أول رابط URI من CRL Distribution Points، ويُقبل المحتوى فقط إذا حلّ كـ X.509 CRL.
 - النقل عبر `HttpTransport` قابل للاستبدال، لذا يُختبر بلا شبكة.
 - المادة الناتجة تُمرَّر إلى `PdfLtv.addValidationInfo` مع الشهادات لبناء DSS + VRI. الكتابة الحالية تُنشئ VRI لتوقيع واحد فقط وتحسب المفتاح من محتوى `/Contents` بعد قص الحشو؛ التوافق مع مفاتيح VRI الخاصة بـ DSS/Adobe يحتاج تحققًا خارجيًا.
@@ -111,5 +111,5 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 
 ## التحقق
 
-- 26 اختبار JVM (22 في `PdfSignatureTest` و4 في `RevocationTest`): التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12، طابع RFC 3161، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL ورفض الاستجابات التالفة (لا اختبار OCSP إيجابي بعد)، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، قائمة حقول التوقيع، وإنشاء والتحقق من توقيع DocMDP وكشف التغييرات اللاحقة ورفضه بعد توقيع سابق، وFieldMDP (Include/All/رفض الخيارات غير الصالحة).
+- 37 اختبار JVM (23 في `PdfSignatureTest`، و5 في `RevocationTest`، و9 في `SignatureByteRangeTest`): التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12، طابع RFC 3161، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL ورفض الاستجابات التالفة مع اختبار OCSP إيجابي يثبت تخزين `OCSPResponse` الكامل، التحقق من فجوة ByteRange/Contents (حالات صحيحة ومحقونة وغير مطابقة)، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، قائمة حقول التوقيع، وإنشاء والتحقق من توقيع DocMDP وكشف التغييرات اللاحقة ورفضه بعد توقيع سابق، وFieldMDP (Include/All/رفض الخيارات غير الصالحة).
 - اختبارا جهاز على محاكي 16 KB: توقيع غير مرئي وتحقق/ثقة/كشف تعديل، وتوقيع مرئي مع التحقق من مستطيل الـ widget.

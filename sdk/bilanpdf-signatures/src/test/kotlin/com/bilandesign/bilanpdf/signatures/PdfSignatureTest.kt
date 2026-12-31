@@ -138,7 +138,36 @@ class PdfSignatureTest {
 
         val verified = PdfSignatureVerifier.verifyLast(output.toByteArray())
         assertTrue(verified.valid)
+        assertTrue(verified.contentsGapValid)
         assertEquals(info.signerSubject, verified.signerSubject)
+    }
+
+    @Test
+    fun `byte range gap contains only the contents token`() {
+        val identity = newIdentity("Gap Test")
+        val signed = sign(samplePdf(), identity, PdfSignatureOptions())
+
+        assertTrue(PdfSignatureVerifier.verifyLast(signed).contentsGapValid)
+
+        PDDocument.load(signed).use { document ->
+            val signature = document.signatureDictionaries.first()
+            val range = signature.byteRange
+            val contents = signature.getContents(signed)
+            assertTrue(
+                "real PDFBox signature gap should validate",
+                SignatureByteRange.validateContentsGap(signed, range, contents)
+            )
+
+            // Inject an extra byte inside the excluded gap without updating
+            // the ByteRange: the structural check must reject it.
+            val insertAt = range[1] + 1
+            val tampered = signed.copyOfRange(0, insertAt) +
+                byteArrayOf('0'.code.toByte()) +
+                signed.copyOfRange(insertAt, signed.size)
+            assertFalse(
+                SignatureByteRange.validateContentsGap(tampered, range, contents)
+            )
+        }
     }
 
     @Test

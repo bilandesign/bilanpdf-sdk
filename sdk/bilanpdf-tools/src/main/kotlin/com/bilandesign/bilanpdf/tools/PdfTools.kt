@@ -1661,17 +1661,43 @@ class PdfTools @JvmOverloads constructor(
                 "Surgical redaction requires the BilanPDF native library (Rust/PDFium)"
             )
         }
-        val input = contentResolver.openInputStream(source)?.use { it.readBytes() }
-            ?: throw BilanPdfException("Cannot open $source")
+        // The native path works on in-memory bytes, but it must enforce the
+        // same declared input/page limits as the PDFBox operations.
+        val knownSize = knownSizeOf(source)
+        if (knownSize != null && knownSize > limits.maxInputBytes) {
+            throw ResourceLimitExceededException(
+                "inputBytes",
+                limits.maxInputBytes,
+                knownSize
+            )
+        }
+        val rawInput = contentResolver.openInputStream(source)
+            ?: throw BilanPdfException(
+                "Cannot open $source",
+                null,
+                BilanPdfErrorCode.IO_ERROR
+            )
+        val input = BoundedInputStream(rawInput, limits.maxInputBytes, "inputBytes").use { bounded ->
+            bounded.readBytes()
+        }
 
         // Validate page indices and password with the same PDFBox path as the
         // other tools, so callers get the familiar errors.
         try {
             PDDocument.load(input, password).use { document ->
+                if (document.numberOfPages > limits.maxPages) {
+                    throw ResourceLimitExceededException(
+                        "pages",
+                        limits.maxPages.toLong(),
+                        document.numberOfPages.toLong()
+                    )
+                }
                 for (pageIndex in regionsByPage.keys) {
                     document.requirePage(pageIndex)
                 }
             }
+        } catch (e: ResourceLimitExceededException) {
+            throw e
         } catch (e: PageIndexOutOfBoundsException) {
             throw e
         } catch (e: InvalidPasswordException) {
@@ -1741,9 +1767,24 @@ class PdfTools @JvmOverloads constructor(
         // PDFium only edits page content; both modes scrub document-level
         // sensitive data through the same PDFBox pass.
         val sanitized = sanitizePdfBytes(output, password)
+        if (sanitized.size > limits.maxOutputBytes) {
+            throw ResourceLimitExceededException(
+                "outputBytes",
+                limits.maxOutputBytes,
+                sanitized.size.toLong()
+            )
+        }
         val outputStream = contentResolver.openOutputStream(destination, "w")
-            ?: throw BilanPdfException("Cannot open output $destination")
-        outputStream.use { it.write(sanitized) }
+            ?: throw BilanPdfException(
+                "Cannot open output $destination",
+                null,
+                BilanPdfErrorCode.IO_ERROR
+            )
+        outputStream.use { raw ->
+            BoundedOutputStream(raw, limits.maxOutputBytes, "outputBytes").use { bounded ->
+                bounded.write(sanitized)
+            }
+        }
     }
 
     /**

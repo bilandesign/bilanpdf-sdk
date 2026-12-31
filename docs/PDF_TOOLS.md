@@ -61,9 +61,9 @@
 
 - `PdfTools(context, limits = PdfResourceLimits(maxInputBytes, maxOutputBytes, maxPages))`.
 - الافتراضي: 256 MB إدخال، 512 MB إخراج، 10,000 صفحة.
-- يُطبَّق على عمليات PDFBox عبر `load` و`write` وعلى جلسات التحرير. استثناء مؤكد: مسار `RedactionMode.SURGICAL` يقرأ البايتات ويمررها إلى Rust/PDFium ثم يحفظ الناتج عبر مسار مباشر، لذا لا تمر حاليًا بفحوص `BoundedInputStream`/`BoundedOutputStream` أو حد الصفحات نفسه؛ تعامل مع ملفات SURGICAL الكبيرة كموارد غير محدودة حتى يُقوّى المسار.
+- يُطبَّق على عمليات PDFBox عبر `load` و`write` وعلى جلسات التحرير، كما يطبّق مسار `RedactionMode.SURGICAL` الحدود نفسها: فحص الحجم المعروف قبل الفتح، وقراءة الإدخال عبر `BoundedInputStream`، وفحص عدد الصفحات بعد التحميل، وفحص حجم الناتج قبل الكتابة وعبر `BoundedOutputStream`.
 - عند التجاوز: `ResourceLimitExceededException` مع `limitName` و`limitValue` و`actualValue`.
-- اختبار الحدود الحالي يمر عبر `rotatePages`؛ مسار SURGICAL مستثنى كما هو موضح أعلاه.
+- اختبارات الحدود تغطي المسار العادي عبر `rotatePages` ومسار SURGICAL عبر `surgicalRedactionRespectsResourceLimits` (إدخال وصفحات وإخراج).
 
 ### نطاقات تحقق رقمية شائعة
 
@@ -109,7 +109,7 @@
 
 ## الاختبارات
 
-52 اختباراً في `PdfToolsTest` على محاكي 16 KB تغطي عمليات الأدوات أعلاه (بما فيها التحرير التعاملي وحدود الموارد وDocument Inspector وFDF/XFDF وText Diff)، بما فيها:
+53 اختباراً في `PdfToolsTest` على محاكي 16 KB تغطي عمليات الأدوات أعلاه (بما فيها التحرير التعاملي وحدود الموارد للوضعين الآمن والجراحي وDocument Inspector وFDF/XFDF وText Diff)، بما فيها:
 
 - جلسة التحرير التعاملي: تطبيق تدوير + حذف صفحة + علامة مائية + بيانات وصفية ثم commit، والتحقق من الناتج؛ وإلغاء الجلسة عند فشل عملية مع بقاء الوجهة الأصلية دون تعديل؛ و`trimMemory`/`release` وحالات إغلاق الجلسة.
 - حدود الموارد: رفض حجم الإدخال، وعدد الصفحات، وحجم الإخراج بـ`ResourceLimitExceededException` ورمز `RESOURCE_LIMIT`.

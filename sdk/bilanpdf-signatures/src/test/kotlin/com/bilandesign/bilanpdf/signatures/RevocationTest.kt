@@ -1,7 +1,9 @@
 package com.bilandesign.bilanpdf.signatures
 
+import org.bouncycastle.asn1.oiw.OIWObjectIdentifiers
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.AccessDescription
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier
 import org.bouncycastle.asn1.x509.AuthorityInformationAccess
 import org.bouncycastle.asn1.x509.CRLDistPoint
 import org.bouncycastle.asn1.x509.DistributionPoint
@@ -9,11 +11,20 @@ import org.bouncycastle.asn1.x509.DistributionPointName
 import org.bouncycastle.asn1.x509.Extension
 import org.bouncycastle.asn1.x509.GeneralName
 import org.bouncycastle.asn1.x509.GeneralNames
+import org.bouncycastle.cert.X509CertificateHolder
 import org.bouncycastle.cert.X509v2CRLBuilder
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.cert.ocsp.BasicOCSPResp
+import org.bouncycastle.cert.ocsp.BasicOCSPRespBuilder
+import org.bouncycastle.cert.ocsp.CertificateStatus
+import org.bouncycastle.cert.ocsp.OCSPResp
+import org.bouncycastle.cert.ocsp.OCSPRespBuilder
+import org.bouncycastle.cert.ocsp.RespID
+import org.bouncycastle.cert.ocsp.jcajce.JcaCertificateID
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -146,6 +157,54 @@ class RevocationTest {
 
         assertEquals(listOf("http://ocsp.example/req"), transport.posts)
         assertNull(data)
+    }
+
+    @Test
+    fun `stores the full OCSPResponse rather than the bare basic response`() {
+        val (certificate, keyPair) = certificate(withOcsp = true)
+        val ocsp = ocspResponseBytes(certificate, keyPair, certificate)
+        val transport = FakeTransport(ocsp)
+
+        val data = HttpRevocationSource(transport).revocationFor(certificate, certificate)
+
+        assertEquals(listOf("http://ocsp.example/req"), transport.posts)
+        assertNotNull(data)
+        val stored = data!!.ocspResponse
+        assertNotNull(stored)
+        val parsed = OCSPResp(stored)
+        val basic = parsed.responseObject as? BasicOCSPResp
+        assertNotNull("stored bytes must be a full OCSPResponse wrapping BasicOCSPResp", basic)
+        // The DSS /OCSPs stream must not contain the bare BasicOCSPResponse.
+        assertTrue(!stored!!.contentEquals(basic!!.encoded))
+        assertArrayEquals(ocsp, stored)
+    }
+
+    private fun ocspResponseBytes(
+        issuer: X509Certificate,
+        issuerKey: KeyPair,
+        subject: X509Certificate
+    ): ByteArray {
+        val digestCalculator = JcaDigestCalculatorProviderBuilder().build()
+            .get(AlgorithmIdentifier(OIWObjectIdentifiers.idSHA1))
+        val certificateId = JcaCertificateID(
+            digestCalculator,
+            issuer,
+            subject.serialNumber
+        )
+        val responderId = RespID(X500Name(issuer.subjectX500Principal.name))
+        val builder = BasicOCSPRespBuilder(responderId)
+        builder.addResponse(certificateId, CertificateStatus.GOOD)
+        val signer = JcaContentSignerBuilder("SHA256withRSA")
+            .setProvider(provider)
+            .build(issuerKey.private)
+        val basic = builder.build(
+            signer,
+            arrayOf(X509CertificateHolder(issuer.encoded)),
+            Date()
+        )
+        return OCSPRespBuilder()
+            .build(OCSPRespBuilder.SUCCESSFUL, basic)
+            .encoded
     }
 
     @Test

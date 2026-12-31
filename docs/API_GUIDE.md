@@ -542,7 +542,7 @@ val fields = PdfSignatureVerifier.signatureFields(pdfBytes)
 
 - التوقيع غير مرئي ويُضاف كتحديث تزايدي (`adbe.pkcs7.detached`، CMS من BouncyCastle).
 - `reservedBytes` (افتراضي 16 KB) يحدد مساحة حقل `/Contents`.
-- `valid` يعني التحقق الرياضي فقط؛ الثقة في هوية الموقّع تتطلب جذور ثقة في `chainTrusted`.
+- `valid` يعني سلامة التوقيع والبصمة وفجوة ByteRange/Contents؛ ولا يعني الثقة في هوية الموقّع، التي تتطلب جذور ثقة في `chainTrusted`. الحقل `contentsGapValid` يوضح نتيجة فحص الفجوة على حدة.
 - `PdfVisibleSignature` يرسم توقيعاً مرئياً (صورة PNG/JPEG + مستطيل بنقاط PDF من أسفل يسار الصفحة).
 - `signatureFieldName` يوقّع حقل توقيع AcroForm موجوداً وفارغاً بهذا الاسم، أو ينشئ حقلًا بهذا الاسم إذا لم يوجد؛ `PdfSignatureVerifier.signatureFields(pdf)` يعيد قائمة الحقول وحالتها وصفحتها ومستطيلها.
 - `certificationPermission` (1..3) يضيف توقيع اعتماد DocMDP (`/Reference /DocMDP` و`/Perms /DocMDP`)؛ و`PdfSignatureInfo.docMdpPermission`/`fieldMdpAction` يعرضان القيود المستخرجة.
@@ -674,7 +674,7 @@ document.close()
 
 - `PageDisplayMode.VERTICAL/HORIZONTAL`.
 - `PageFitMode.WIDTH/HEIGHT/BOTH`.
-- الوضعان العمودي والأفقي يستخدمان `PageLayoutCalculator` (fitEachPage مسبقاً، `autoSpacing`، `spacing`، التدوير) مع إطار صفحة بحجمها المعروض وإزاحات محور متقاطع برمجية عبر `moveDocumentTo`؛ السحب اللمسي على المحور المتقاطع غير مربوط حاليًا بمعالج الإيماءات، بينما يعمل تمرير المحور الرئيسي والقرص.
+- الوضعان العمودي والأفقي يستخدمان `PageLayoutCalculator` (fitEachPage مسبقاً، `autoSpacing`، `spacing`، التدوير) مع إطار صفحة بحجمها المعروض وإزاحات محور متقاطع؛ السحب اللمسي المتقاطع مربوط عبر `onScroll` (مع تعطيله في وضع التحديد)، كما يمكن تحريكه برمجيًا عبر `moveDocumentTo`، بينما يبقى تمرير المحور الرئيسي والقرص عبر RecyclerView/ScaleGestureDetector.
 - `documentOffsetX()`/`documentOffsetY()` يتبعان `PDFView.moveTo` (سالب أثناء تجاوز المستند للعارض، وموجب للتوسيط عندما يكون أصغر).
 - `moveDocumentTo(offsetX, offsetY)` يطبق offset المحورين مع clamp ويعيد القيم المطبقة؛ `loadPageByOffset()` يحدّث الصفحة الحالية من منتصف إطار العرض.
 - `canScrollDocumentHorizontally(direction)`/`canScrollDocumentVertically(direction)` يطبقان قواعد AndroidPdfViewer للتمرير.

@@ -1489,6 +1489,60 @@ class PdfToolsTest {
     }
 
     @Test
+    fun surgicalRedactionRespectsResourceLimits() = runBlocking {
+        requireNativeOrSkip()
+        val region = mapOf(0 to listOf(RectF(0.1f, 0.1f, 0.9f, 0.9f)))
+
+        val tinyInput = PdfTools(context, PdfResourceLimits(maxInputBytes = 128L))
+        val inputError = try {
+            tinyInput.redact(
+                Uri.fromFile(source),
+                region,
+                output("surgical-limit-input.pdf"),
+                mode = RedactionMode.SURGICAL
+            )
+            null
+        } catch (e: ResourceLimitExceededException) {
+            e
+        }
+        assertTrue("expected RESOURCE_LIMIT for surgical input", inputError != null)
+        assertEquals("inputBytes", inputError!!.limitName)
+        assertEquals(BilanPdfErrorCode.RESOURCE_LIMIT, inputError.errorCode)
+
+        val onePage = PdfTools(context, PdfResourceLimits(maxPages = 1))
+        val pagesError = try {
+            onePage.redact(
+                Uri.fromFile(source),
+                region,
+                output("surgical-limit-pages.pdf"),
+                mode = RedactionMode.SURGICAL
+            )
+            null
+        } catch (e: ResourceLimitExceededException) {
+            e
+        }
+        assertTrue("expected RESOURCE_LIMIT for surgical pages", pagesError != null)
+        assertEquals("pages", pagesError!!.limitName)
+        assertEquals(BilanPdfErrorCode.RESOURCE_LIMIT, pagesError.errorCode)
+
+        val tinyOutput = PdfTools(context, PdfResourceLimits(maxOutputBytes = 100L))
+        val outputError = try {
+            tinyOutput.redact(
+                Uri.fromFile(source),
+                region,
+                output("surgical-limit-output.pdf"),
+                mode = RedactionMode.SURGICAL
+            )
+            null
+        } catch (e: ResourceLimitExceededException) {
+            e
+        }
+        assertTrue("expected RESOURCE_LIMIT for surgical output", outputError != null)
+        assertEquals("outputBytes", outputError!!.limitName)
+        assertEquals(BilanPdfErrorCode.RESOURCE_LIMIT, outputError.errorCode)
+    }
+
+    @Test
     fun inspectReportsStructureLinksAndExports() = runBlocking {
         val linkFile = File(outputDir, "inspection-link.pdf")
         PDDocument().use { document ->

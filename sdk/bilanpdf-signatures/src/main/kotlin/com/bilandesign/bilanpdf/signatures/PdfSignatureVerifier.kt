@@ -44,6 +44,12 @@ data class PdfSignatureInfo(
     val coversWholeDocument: Boolean,
     val signatureValid: Boolean,
     val digestMatches: Boolean,
+    /**
+     * True when the excluded ByteRange gap contains only this signature's
+     * `/Contents` token. A false value means unsigned bytes may sit inside
+     * the ByteRange layout.
+     */
+    val contentsGapValid: Boolean = true,
     val chainTrusted: Boolean?,
     /** True for a PAdES-LTA archive timestamp (`/Type /DocTimeStamp`). */
     val isDocumentTimestamp: Boolean = false,
@@ -54,7 +60,8 @@ data class PdfSignatureInfo(
     /** Field names listed by a FieldMDP `Include`/`Exclude` transform. */
     val fieldMdpFields: List<String> = emptyList()
 ) {
-    val valid: Boolean get() = signatureValid && digestMatches
+    val valid: Boolean
+        get() = signatureValid && digestMatches && contentsGapValid
 }
 
 /** One AcroForm signature field and its current signed state. */
@@ -162,9 +169,19 @@ object PdfSignatureVerifier {
 
         val signedContent = signature.getSignedContent(pdf)
         val rawContents = signature.getContents(pdf)
+        val contentsGapValid =
+            SignatureByteRange.validateContentsGap(pdf, range, rawContents)
 
         if (isDocumentTimestamp(signature)) {
-            return timestampInfo(signature, pdf, range, signedContent, rawContents, trustedRoots)
+            return timestampInfo(
+                signature,
+                pdf,
+                range,
+                signedContent,
+                rawContents,
+                trustedRoots,
+                contentsGapValid
+            )
         }
 
         val cleaned = DerContents.trim(rawContents)
@@ -256,6 +273,7 @@ object PdfSignatureVerifier {
             coversWholeDocument = coversWholeDocument,
             signatureValid = allSignaturesValid,
             digestMatches = allDigestsMatch,
+            contentsGapValid = contentsGapValid,
             chainTrusted = chainTrusted,
             docMdpPermission = constraints.docMdpPermission,
             fieldMdpAction = constraints.fieldMdpAction,
@@ -332,7 +350,8 @@ object PdfSignatureVerifier {
         range: IntArray,
         signedContent: ByteArray,
         rawContents: ByteArray,
-        trustedRoots: Set<X509Certificate>
+        trustedRoots: Set<X509Certificate>,
+        contentsGapValid: Boolean
     ): PdfSignatureInfo {
         val trimmed = DerContents.trim(rawContents)
         if (trimmed.isEmpty()) throw PdfSignatureException("Timestamp has empty contents")
@@ -417,6 +436,7 @@ object PdfSignatureVerifier {
             coversWholeDocument = coversWholeDocument,
             signatureValid = signatureValid,
             digestMatches = digestMatches,
+            contentsGapValid = contentsGapValid,
             chainTrusted = chainTrusted,
             isDocumentTimestamp = true
         )

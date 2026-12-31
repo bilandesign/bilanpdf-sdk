@@ -91,6 +91,24 @@ class BilanPdfPageView @JvmOverloads constructor(
             override fun onLongPress(e: MotionEvent) {
                 onLongPress?.invoke(e)
             }
+
+            override fun onScroll(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                distanceX: Float,
+                distanceY: Float
+            ): Boolean {
+                // The RecyclerView owns the primary-axis scroll. Only forward
+                // the cross-axis component here; the cross offset helpers are
+                // no-ops when the page fits the cross viewport.
+                if (!crossAxisTouchPanningAllowed()) return false
+                if (displayMode == PageDisplayMode.VERTICAL) {
+                    if (distanceX != 0f) scrollVerticalCrossBy(distanceX)
+                } else {
+                    if (distanceY != 0f) scrollHorizontalCrossBy(distanceY)
+                }
+                return false
+            }
         }
     )
 
@@ -1149,6 +1167,14 @@ class BilanPdfPageView @JvmOverloads constructor(
             holder.overlay.invalidate()
         }
     }
+
+    /**
+     * Cross-axis touch panning follows the same gate as AndroidPdfViewer:
+     * allowed while swiping is enabled, or while zoomed in even if swipe is
+     * disabled. Text/marker selection drags own the gesture in selection mode.
+     */
+    private fun crossAxisTouchPanningAllowed(): Boolean =
+        selectionMode == SelectionMode.OFF && (swipeEnabled || zoom > minZoom)
 
     private fun scrollHorizontalCrossBy(distance: Float) {
         if (displayMode != PageDisplayMode.HORIZONTAL || !distance.isFinite()) return

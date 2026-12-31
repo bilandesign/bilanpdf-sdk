@@ -864,6 +864,79 @@ class BilanPdfPageViewTest {
     }
 
     @Test
+    fun touchDragDrivesCrossAxisPanInBothDisplayModes() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-touch-cross-axis.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        waitFor(instrumentation) { view.pageSizeAt(0, 1f).first > 100f }
+
+        // Vertical list: a horizontal finger drag must move the X cross axis.
+        instrumentation.runOnMainSync {
+            relayout(view)
+            view.setZoom(2f)
+        }
+        waitFor(instrumentation) { view.zoomLevel > 1.9f }
+        instrumentation.runOnMainSync {
+            relayout(view)
+            view.moveDocumentTo(0f, view.documentOffsetY())
+        }
+        val beforeX = FloatArray(1)
+        val afterX = FloatArray(1)
+        instrumentation.runOnMainSync { beforeX[0] = view.documentOffsetX() }
+        instrumentation.runOnMainSync { drag(view, 900f, 960f, 250f, 960f) }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync { afterX[0] = view.documentOffsetX() }
+        assertTrue(
+            "horizontal drag should pan the X cross axis: ${beforeX[0]} -> ${afterX[0]}",
+            afterX[0] < beforeX[0] - 100f
+        )
+
+        // Horizontal list: a vertical finger drag must move the Y cross axis.
+        instrumentation.runOnMainSync {
+            view.setZoom(1f)
+            view.setDisplayMode(PageDisplayMode.HORIZONTAL)
+            relayout(view)
+        }
+        waitFor(instrumentation) { view.pageSizeAt(0, 1f).first > 100f }
+        instrumentation.runOnMainSync {
+            relayout(view)
+            view.setZoom(2f)
+        }
+        waitFor(instrumentation) { view.zoomLevel > 1.9f }
+        instrumentation.runOnMainSync {
+            relayout(view)
+            view.moveDocumentTo(view.documentOffsetX(), 0f)
+        }
+        val beforeY = FloatArray(1)
+        val afterY = FloatArray(1)
+        instrumentation.runOnMainSync { beforeY[0] = view.documentOffsetY() }
+        instrumentation.runOnMainSync { drag(view, 540f, 1500f, 540f, 400f) }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync { afterY[0] = view.documentOffsetY() }
+        assertTrue(
+            "vertical drag should pan the Y cross axis: ${beforeY[0]} -> ${afterY[0]}",
+            afterY[0] < beforeY[0] - 100f
+        )
+
+        instrumentation.runOnMainSync { view.release() }
+        document.close()
+        file.delete()
+    }
+
+    @Test
     fun horizontalPageSnapAndBoundedFling() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -1327,6 +1400,43 @@ class BilanPdfPageViewTest {
             down.recycle()
             up.recycle()
         }
+    }
+
+    /** Dispatches a single-pointer drag; call on the main thread. */
+    private fun drag(
+        view: View,
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        steps: Int = 14
+    ) {
+        val downTime = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(
+            downTime, downTime, MotionEvent.ACTION_DOWN, startX, startY, 0
+        )
+        view.dispatchTouchEvent(down)
+        down.recycle()
+        for (step in 1..steps) {
+            val eventTime = downTime + 16L * step
+            val x = startX + (endX - startX) * step / steps
+            val y = startY + (endY - startY) * step / steps
+            val move = MotionEvent.obtain(
+                downTime, eventTime, MotionEvent.ACTION_MOVE, x, y, 0
+            )
+            view.dispatchTouchEvent(move)
+            move.recycle()
+        }
+        val up = MotionEvent.obtain(
+            downTime,
+            downTime + 16L * (steps + 1),
+            MotionEvent.ACTION_UP,
+            endX,
+            endY,
+            0
+        )
+        view.dispatchTouchEvent(up)
+        up.recycle()
     }
 
     private fun openAsset(context: android.content.Context, asset: String, name: String): File {

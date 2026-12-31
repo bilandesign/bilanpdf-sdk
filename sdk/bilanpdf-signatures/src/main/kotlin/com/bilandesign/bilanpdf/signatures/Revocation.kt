@@ -116,7 +116,10 @@ class HttpRevocationSource @JvmOverloads constructor(
             )
             val request = OCSPReqBuilder().addRequest(certificateId).build()
             val bytes = transport.post(url, "application/ocsp-request", request.encoded)
-            (OCSPResp(bytes).responseObject as? BasicOCSPResp)?.encoded
+            // DSS/ETSI expects the full RFC 6960 OCSPResponse structure in the
+            // DSS /OCSPs stream, not the bare BasicOCSPResponse payload.
+            val response = OCSPResp(bytes)
+            if (response.responseObject is BasicOCSPResp) response.encoded else null
         } catch (_: Throwable) {
             null
         }
