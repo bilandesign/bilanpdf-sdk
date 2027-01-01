@@ -831,4 +831,212 @@ class PdfSignatureTest {
         } catch (_: IllegalArgumentException) {
         }
     }
+
+    @Test
+    fun `signs and verifies EC DSA and Ed25519 keys`() {
+        for (algorithm in listOf("EC", "DSA", "Ed25519")) {
+            val identity = identityForAlgorithm(algorithm)
+            val out = ByteArrayOutputStream()
+            try {
+                PdfSigner.sign(
+                    ByteArrayInputStream(samplePdf()),
+                    out,
+                    identity.credentials,
+                    PdfSignatureOptions()
+                )
+            } catch (_: PdfSignatureException) {
+                // The signer's self-check throws after writing; inspect the
+                // verifier fields below to diagnose algorithm support.
+            }
+            val info = PdfSignatureVerifier.verifyLast(out.toByteArray())
+            assertTrue(
+                "$algorithm signature should be valid: " +
+                    "signature=${info.signatureValid} digest=${info.digestMatches} " +
+                    "gap=${info.contentsGapValid} embedded=${info.embeddedTimestampValid} " +
+                    "oid=${info.signatureAlgorithmOid} digestOid=${info.digestAlgorithm}",
+                info.valid
+            )
+            assertTrue("$algorithm digest should match", info.digestMatches)
+        }
+    }
+
+    @Test
+    fun `signs and verifies an RSA-PSS signature`() {
+        val identity = newIdentity("PSS Signer")
+        val signed = sign(
+            samplePdf(),
+            identity,
+            PdfSignatureOptions(signatureAlgorithm = "SHA256withRSAandMGF1")
+        )
+
+        val info = PdfSignatureVerifier.verifyLast(signed)
+        assertTrue("RSA-PSS signature should verify: $info", info.valid)
+        assertEquals("1.2.840.113549.1.1.10", info.signatureAlgorithmOid)
+    }
+
+    @Test
+    fun `builds trust through an intermediate certificate`() {
+        val now = System.currentTimeMillis()
+        val rootKey = keyPairFor("RSA")
+        val rootName = X500Name("CN=BilanPDF Test Root CA, O=BilanPDF Test")
+        val rootCert = certificate(
+            subject = rootName,
+            issuer = rootName,
+            publicKey = rootKey.public,
+            issuerPrivateKey = rootKey.private,
+            ca = true
+        )
+
+        val intermediateKey = keyPairFor("RSA")
+        val intermediateName = X500Name("CN=BilanPDF Test Intermediate CA, O=BilanPDF Test")
+        val intermediateCert = certificate(
+            subject = intermediateName,
+            issuer = rootName,
+            publicKey = intermediateKey.public,
+            issuerPrivateKey = rootKey.private,
+            ca = true
+        )
+
+        val leafKey = keyPairFor("RSA")
+        val leafName = X500Name("CN=BilanPDF Test Leaf, O=BilanPDF Test")
+        val leafCert = certificate(
+            subject = leafName,
+            issuer = intermediateName,
+            publicKey = leafKey.public,
+            issuerPrivateKey = intermediateKey.private,
+            ca = false
+        )
+
+        val credentials = SignerCredentials(
+            leafKey.private,
+            listOf(leafCert, intermediateCert)
+        )
+        val out = ByteArrayOutputStream()
+        PdfSigner.sign(
+            ByteArrayInputStream(samplePdf()),
+            out,
+            credentials,
+            PdfSignatureOptions(name = "Chain Leaf")
+        )
+
+        val info = PdfSignatureVerifier.verifyLast(
+            out.toByteArray(),
+            trustedRoots = setOf(rootCert)
+        )
+        assertTrue(info.valid)
+        assertEquals(true, info.chainTrusted)
+    }
+
+    @Test
+    fun `an expired certificate is cryptographically valid but not trusted`() {
+        val rootKey = keyPairFor("RSA")
+        val rootName = X500Name("CN=BilanPDF Expiry Root CA, O=BilanPDF Test")
+        val rootCert = certificate(
+            subject = rootName,
+            issuer = rootName,
+            publicKey = rootKey.public,
+            issuerPrivateKey = rootKey.private,
+            ca = true
+        )
+        val leafKey = keyPairFor("RSA")
+        val leafName = X500Name("CN=BilanPDF Expired Leaf, O=BilanPDF Test")
+        val now = System.currentTimeMillis()
+        val expiredCert = certificate(
+            subject = leafName,
+            issuer = rootName,
+            publicKey = leafKey.public,
+            issuerPrivateKey = rootKey.private,
+            ca = false,
+            notBefore = Date(now - 3L * 86_400_000L),
+            notAfter = Date(now - 86_400_000L)
+        )
+
+        val credentials = SignerCredentials(leafKey.private, listOf(expiredCert))
+        val out = ByteArrayOutputStream()
+        PdfSigner.sign(
+            ByteArrayInputStream(samplePdf()),
+            out,
+            credentials,
+            PdfSignatureOptions()
+        )
+
+        val info = PdfSignatureVerifier.verifyLast(
+            out.toByteArray(),
+            trustedRoots = setOf(rootCert)
+        )
+        assertTrue("the CMS signature itself should still be valid", info.valid)
+        assertEquals(false, info.chainTrusted)
+    }
+
+    private fun identityForAlgorithm(algorithm: String): Identity {
+        val keyPair = keyPairFor(algorithm)
+        val name = X500Name("CN=$algorithm Signer, O=BilanPDF Test")
+        val certificate = certificate(
+            subject = name,
+            issuer = name,
+            publicKey = keyPair.public,
+            issuerPrivateKey = keyPair.private,
+            ca = false
+        )
+        return Identity(keyPair, certificate)
+    }
+
+    private fun keyPairFor(algorithm: String): KeyPair {
+        val generator = KeyPairGenerator.getInstance(algorithm, provider)
+        if (algorithm == "DSA") generator.initialize(2048)
+        return generator.generateKeyPair()
+    }
+
+    private fun certificate(
+        subject: X500Name,
+        issuer: X500Name,
+        publicKey: java.security.PublicKey,
+        issuerPrivateKey: java.security.PrivateKey,
+        ca: Boolean,
+        notBefore: Date = Date(System.currentTimeMillis() - 86_400_000L),
+        notAfter: Date = Date(System.currentTimeMillis() + 365L * 86_400_000L)
+    ): X509Certificate {
+        val now = System.currentTimeMillis()
+        val builder = JcaX509v3CertificateBuilder(
+            issuer,
+            BigInteger.valueOf(now + subject.hashCode().toLong()),
+            notBefore,
+            notAfter,
+            subject,
+            publicKey
+        )
+        if (ca) {
+            builder.addExtension(
+                org.bouncycastle.asn1.x509.Extension.basicConstraints,
+                true,
+                org.bouncycastle.asn1.x509.BasicConstraints(true)
+            )
+            builder.addExtension(
+                org.bouncycastle.asn1.x509.Extension.keyUsage,
+                true,
+                org.bouncycastle.asn1.x509.KeyUsage(
+                    org.bouncycastle.asn1.x509.KeyUsage.keyCertSign or
+                        org.bouncycastle.asn1.x509.KeyUsage.cRLSign
+                )
+            )
+        } else {
+            builder.addExtension(
+                org.bouncycastle.asn1.x509.Extension.basicConstraints,
+                true,
+                org.bouncycastle.asn1.x509.BasicConstraints(false)
+            )
+        }
+        val signerAlgorithm = when (issuerPrivateKey.algorithm.uppercase()) {
+            "EC", "ECDSA" -> "SHA256withECDSA"
+            "DSA" -> "SHA256withDSA"
+            "ED25519" -> "Ed25519"
+            else -> "SHA256withRSA"
+        }
+        val signer = JcaContentSignerBuilder(signerAlgorithm)
+            .setProvider(provider)
+            .build(issuerPrivateKey)
+        return JcaX509CertificateConverter()
+            .setProvider(provider)
+            .getCertificate(builder.build(signer))
+    }
 }

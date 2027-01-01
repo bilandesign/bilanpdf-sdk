@@ -238,7 +238,7 @@ object PdfSignatureVerifier {
         for (signer in signers) {
             val holder = holders.firstOrNull {
                 it.issuer == signer.sid.issuer && it.serialNumber == signer.sid.serialNumber
-            }
+            } ?: matchBySubjectKeyIdentifier(signer, holders)
             val certificate = holder?.let {
                 try {
                     converter.getCertificate(it)
@@ -553,10 +553,13 @@ object PdfSignatureVerifier {
             "1.2.840.113549.1.1.1" -> "${bareDigest}withRSA"
             "1.2.840.113549.1.1.4" -> "MD5withRSA"
             "1.2.840.113549.1.1.5" -> "SHA1withRSA"
+            "1.2.840.113549.1.1.10" -> "${bareDigest}withRSA/PSS"
             "1.2.840.113549.1.1.11" -> "SHA256withRSA"
             "1.2.840.113549.1.1.12" -> "SHA384withRSA"
             "1.2.840.113549.1.1.13" -> "SHA512withRSA"
             "1.2.840.10040.4.1" -> "${bareDigest}withDSA"
+            "2.16.840.1.101.3.4.3.1" -> "SHA224withDSA"
+            "2.16.840.1.101.3.4.3.2" -> "SHA256withDSA"
             "1.2.840.10045.2.1" -> "${bareDigest}withECDSA"
             "1.2.840.10045.4.1" -> "SHA1withECDSA"
             "1.2.840.10045.4.3.2" -> "SHA256withECDSA"
@@ -565,6 +568,30 @@ object PdfSignatureVerifier {
             "1.3.101.112" -> "Ed25519"
             "1.3.101.113" -> "Ed448"
             else -> null
+        }
+    }
+
+    /**
+     * Fallback for CMS SignerInfo values that identify the signer by the
+     * certificate's SubjectKeyIdentifier rather than issuer/serial.
+     */
+    private fun matchBySubjectKeyIdentifier(
+        signer: SignerInformation,
+        holders: List<X509CertificateHolder>
+    ): X509CertificateHolder? {
+        val signerKeyId = try {
+            signer.sid.subjectKeyIdentifier
+        } catch (_: Throwable) {
+            null
+        } ?: return null
+        return holders.firstOrNull { holder ->
+            val extension = holder.getExtension(
+                org.bouncycastle.asn1.x509.Extension.subjectKeyIdentifier
+            ) ?: return@firstOrNull false
+            val keyId = org.bouncycastle.asn1.x509.SubjectKeyIdentifier.getInstance(
+                extension.parsedValue
+            ).keyIdentifier
+            keyId.contentEquals(signerKeyId)
         }
     }
 

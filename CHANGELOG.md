@@ -34,6 +34,11 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   wiping, bounded network responses and sample generation; Compose, storage
   merge and annotation tests cover the previously untested wrappers/merge paths
   and all markup annotation round-trips.
+- **Signature algorithm and chain coverage:** verification now maps the modern
+  DSA-with-SHA-256 CMS OID and RSA-PSS (`1.2.840.113549.1.1.10`), and falls back
+  to SubjectKeyIdentifier matching when issuer/serial does not match. Tests
+  cover EC, DSA, Ed25519 and RSA-PSS signatures, a Root→Intermediate→Leaf chain,
+  and an expired leaf whose CMS signature remains valid but is not trusted.
 
 ### Fixed
 
