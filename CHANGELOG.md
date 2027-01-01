@@ -70,6 +70,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   DSS VRI dictionary contains a matching key for that signature. The verifier
   checks key presence but does not yet use VRI references as an independent
   trust/revocation source.
+- **Deterministic CMS signing time:** `PdfSignatureOptions.signingTime` now sets
+  both the PDF `/M` date and the signed CMS `signingTime` attribute; previously
+  BouncyCastle could use wall-clock time for the CMS attribute. A fixed-time test
+  covers both values.
+- **Security guidance:** `SECURITY.md` now documents PKI trust boundaries,
+  embedded/online revocation and timestamp limits, network/SSRF considerations
+  for AIA/TSA endpoints, parser attack surface, and how to report disagreements
+  with external PDF validators.
 
 ### Fixed
 

@@ -373,6 +373,29 @@ class PdfSignatureTest {
     }
 
     @Test
+    fun `uses configured signing time in both CMS attributes and signature dictionary`() {
+        val fixed = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(2021, java.util.Calendar.JUNE, 15, 12, 30, 45)
+        }
+        val identity = newIdentity("Fixed Time Signer")
+        val signed = sign(
+            samplePdf(),
+            identity,
+            PdfSignatureOptions(signingTime = fixed)
+        )
+
+        val info = PdfSignatureVerifier.verifyLast(signed)
+        assertTrue(info.valid)
+        assertEquals(fixed.time, info.signingTime)
+
+        PDDocument.load(signed).use { document ->
+            val signature = document.signatureDictionaries.single()
+            assertEquals(fixed.timeInMillis, signature.signDate.timeInMillis)
+        }
+    }
+
+    @Test
     fun `adds an RFC 3161 timestamp to the signature`() {
         val identity = newIdentity("Timestamp Signer")
         val tsa = newIdentity("Local TSA", timeStamping = true)

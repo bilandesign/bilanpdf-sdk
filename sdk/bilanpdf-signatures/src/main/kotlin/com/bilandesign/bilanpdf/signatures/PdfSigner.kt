@@ -14,9 +14,11 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField
 import org.bouncycastle.asn1.cms.Attribute
 import org.bouncycastle.asn1.cms.AttributeTable
+import org.bouncycastle.asn1.cms.Time as CmsTime
 import org.bouncycastle.asn1.ess.ESSCertIDv2
 import org.bouncycastle.asn1.ess.SigningCertificateV2
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
+import org.bouncycastle.asn1.ASN1EncodableVector
 import org.bouncycastle.asn1.DERSet
 import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder
 import org.bouncycastle.cms.CMSProcessableByteArray
@@ -401,12 +403,23 @@ object PdfSigner {
                     val signingCertificateV2 = SigningCertificateV2(
                         ESSCertIDv2(certificateHash)
                     )
-                    val signedAttributes = AttributeTable(
-                        Attribute(
-                            PKCSObjectIdentifiers.id_aa_signingCertificateV2,
-                            DERSet(signingCertificateV2)
+                    val signedAttributeVector = ASN1EncodableVector().apply {
+                        add(
+                            Attribute(
+                                PKCSObjectIdentifiers.id_aa_signingCertificateV2,
+                                DERSet(signingCertificateV2)
+                            )
                         )
-                    )
+                        // Supply the configured time explicitly; otherwise
+                        // DefaultSignedAttributeTableGenerator uses wall-clock now.
+                        add(
+                            Attribute(
+                                PKCSObjectIdentifiers.pkcs_9_at_signingTime,
+                                DERSet(CmsTime(options.signingTime.time))
+                            )
+                        )
+                    }
+                    val signedAttributes = AttributeTable(signedAttributeVector)
                     generator.addSignerInfoGenerator(
                         JcaSignerInfoGeneratorBuilder(digestProvider)
                             .setSignedAttributeGenerator(
