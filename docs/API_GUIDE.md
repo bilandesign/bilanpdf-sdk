@@ -351,8 +351,8 @@ val tools = PdfTools(context)
 | إزالة حماية | `removePassword(source, password, destination)` |
 | استخراج نص | `extractText(source): String` |
 | صور إلى PDF | `imagesToPdf(images, destination)` |
-| حقول النموذج | `formFields(source): List<PdfFormField>` |
-| تعبئة نموذج | `fillForm(source, values: Map<String,String>, destination)` |
+| حقول النموذج | `formFields(source, password?): List<PdfFormField>` |
+| تعبئة نموذج | `fillForm(source, values: Map<String,String>, destination, password?)` |
 | إدراج صورة/توقيع | `stampImage(source, image, PdfStampPlacement, destination)` |
 | إنشاء حقل نص | `addTextField(source, PdfTextWidget, destination)` |
 | إنشاء Checkbox | `addCheckBox(source, PdfCheckBoxWidget, destination)` |
@@ -364,7 +364,7 @@ val tools = PdfTools(context)
 | ضغط المستند | `compressPdf(source, destination, maxImageDimension, jpegQuality)` |
 | استخراج الصور | `extractImages(source) { slot -> destination }` |
 | إنشاء أزرار اختيار | `addRadioGroup(source, PdfRadioGroupWidget, destination)` |
-| مرفقات | `listAttachments(source)`, `addAttachments(source, destination, attachments, password?)`, `extractAttachment(source, name, destination)` |
+| مرفقات | `listAttachments(source, password?)`, `addAttachments(source, destination, attachments, password?)`, `extractAttachment(source, name, destination)`؛ ويضم `inspect` مرفقات تعليقات `FileAttachment` أيضًا |
 | N-up | `nUp(source, destination, PdfNupOptions(columns, rows, dpi))` |
 | مقارنة النص | `compareText(left, right): PdfDocumentComparison` |
 | تجهيز PDF/A | `preparePdfA(source, destination, profile)` |
@@ -457,7 +457,7 @@ val json = inspection.toJson()
 val markdown = inspection.toMarkdown()
 ```
 
-- `PdfDocumentInspection` يحتوي: `pageCount`, `encrypted`, `metadata`, `pages` (MediaBox/CropBox/TrimBox/BleedBox/Rotation), `links` (تعليقات الروابط مع URI ونوع الإجراء والمستطيل), `attachments`, `outlineEntries`, `formFieldCount`, `objects` (`PdfObjectStatistics`), و`preflight` (`PdfPreflightReport` كاملًا مع `findings`).
+- `PdfDocumentInspection` يحتوي: `pageCount`, `encrypted`, `metadata`, `pages` (MediaBox/CropBox/TrimBox/BleedBox/Rotation), `links` (تعليقات الروابط مع URI ونوع الإجراء والمستطيل), `attachments` (مرفقات `/Names /EmbeddedFiles` وتعليقات `FileAttachment`؛ تحمل تعليقات الملف `pageIndex`), `outlineEntries`, `formFieldCount`, `objects` (`PdfObjectStatistics`), و`preflight` (`PdfPreflightReport` كاملًا مع `findings`).
 - `PdfObjectStatistics` يحتوي على:
   - `totalObjects`, `reachableObjects`, `unreachableObjects`, `unresolvedReferences`, `structuralObjects` (كائنات XRef/Object Streams/Linearization البنيوية لا تُحسب غير مستخدمة).
   - `unusedObjects: List<PdfUnusedObject>`: كل كائن معرف في جدول xref وغير قابل للوصول من trailer، مع `objectNumber`, `generationNumber`, `kind` (`dictionary`/`stream`/`array`...), `dictionaryType`, `dictionarySubtype`.
@@ -988,7 +988,7 @@ controller.pageChanges.listen((page) { /* الصفحة الحالية */ });
 - الضغط على رابط داخلي ينتقل تلقائياً إلى صفحة الوجهة ويُبلَّغ Dart عبر `pageChanges`.
 - الرابط الخارجي يصل كـ URI في `links`؛ فتح المتصفح مسؤولية التطبيق، ويُستحسن قصر المخططات على `http`/`https`/`mailto` كما يفعل `LinkPolicy` في تطبيق القارئ.
 - `pageChanges` تُطلق أيضاً عند التمرير وتحدد الصفحة بمنتصف إطار العرض.
-- معالجة المستند: `extractText()`، `compress()` (تعيد المسار وعدد الصور)، `sign(keystorePath, password, reason)` (تعيد المسار وصلاحية التوقيع واسم الموقّع)، والنماذج: `formFields()` و`fillForm(values)`.
+- معالجة المستند: `extractText()`، `compress()` (تعيد المسار وعدد الصور)، `sign(keystorePath, password, reason)` (تعيد المسار وصلاحية التوقيع واسم الموقّع)، والنماذج: `formFields(password: ...)` و`fillForm(values, password: ...)`؛ كلمة المرور اختيارية للنماذج المشفرة.
 - التحويل وOCR: `exportDocx(title)` (تعيد مسار Word وعدد الفقرات)، `makeSearchable()` (تعيد مسار PDF القابل للبحث وعدد الصفحات)، و`ocrPage(page)` (نص صفحة عبر OCR).
 - أدوات PDF: `extractPages`, `rotatePages`, `cropPages`, `setMetadata`, `flattenForm`, `removePages`, `reorderPages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `mergeWith`, `insertPagesFrom`, `imagesToPdf`, `extractImages`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `stampImage`, `listAttachments`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `nUp`, `compareText` (تعيد مسار الملف الجديد في `filesDir`). إجمالاً يربط Flutter حاليًا 38 أداة عبر Android (مع `extractText`/`compress`/`formFields`/`fillForm` و`exportHtml` أعلاه)، بما فيها `preflight`, `inspect`, `diffText`, `visualDiff`, `exportFormData`, `importFormData`؛ ما عدا جلسة التحرير التعاملي `edit`/`openEditSession` التي ما زالت غير مربوطة. يعلن مكوّن Flutter Android `minSdk 24` و`compileSdk 37.1`.
 - الحجب (redaction): `redact(regionsByPage, mode: BilanPdfRedactionMode.secure, password: ..., dpi: 200)` يرسم مستطيلات محجوبة لكل صفحة ويعيد مسار PDF الجديد. `mode: BilanPdfRedactionMode.surgical` يزيل كائنات PDFium عبر Rust/JNI (يلزم توفر `libbilanpdf_text.so`؛ ليس ضمن APK المثال).

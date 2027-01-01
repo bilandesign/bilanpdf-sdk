@@ -216,10 +216,15 @@ class BilanPdfComposeTools(
 
     suspend fun extractText(source: Uri): String = tools.extractText(source)
 
-    suspend fun formFields(source: Uri): List<PdfFormField> = tools.formFields(source)
+    suspend fun formFields(source: Uri, password: String? = null): List<PdfFormField> =
+        tools.formFields(source, password)
 
-    suspend fun fillForm(source: Uri, values: Map<String, String>, destination: Uri) =
-        tools.fillForm(source, values, destination)
+    suspend fun fillForm(
+        source: Uri,
+        values: Map<String, String>,
+        destination: Uri,
+        password: String? = null
+    ) = tools.fillForm(source, values, destination, password)
 
     suspend fun extractImages(
         source: Uri,

@@ -217,10 +217,13 @@ class BilanPdfController {
         .toList();
   }
 
-  Future<List<BilanPdfFormField>> formFields() async {
+  Future<List<BilanPdfFormField>> formFields({String? password}) async {
     final raw = await _invoke<List<dynamic>>(
           'formFields',
-          {'viewId': viewId},
+          {
+            'viewId': viewId,
+            'password': password,
+          },
         ) ??
         const <dynamic>[];
     return raw
@@ -229,10 +232,14 @@ class BilanPdfController {
   }
 
   /// Fills the form and returns the path of the new PDF, or null.
-  Future<String?> fillForm(Map<String, String> values) {
+  Future<String?> fillForm(
+    Map<String, String> values, {
+    String? password,
+  }) {
     return _invoke<String>('fillForm', {
       'viewId': viewId,
       'values': values,
+      'password': password,
     });
   }
 

@@ -153,13 +153,13 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             )
             "clearAnnotations" -> view.clearAnnotations(result)
             "search" -> view.search(call.argument("query") ?: "", result)
-            "formFields" -> view.formFields(result)
+            "formFields" -> view.formFields(call.argument("password"), result)
             "fillForm" -> {
                 val values = (call.argument("values") as? Map<*, *>)
                     ?.entries
                     ?.associate { it.key.toString() to it.value.toString() }
                     ?: emptyMap()
-                view.fillForm(values, result)
+                view.fillForm(values, call.argument("password"), result)
             }
             "extractText" -> view.extractText(result)
             "compress" -> view.compress(

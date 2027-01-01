@@ -24,6 +24,8 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDMetadata
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification
+import com.tom_roush.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
@@ -32,6 +34,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionJavaScript
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
@@ -1620,6 +1623,21 @@ class PdfToolsTest {
             link.rectangle = PDRectangle(10f, 10f, 100f, 30f)
             link.action = PDActionURI().apply { uri = "https://example.com/inspect" }
             page.annotations.add(link)
+
+            val embedded = PDEmbeddedFile(
+                document,
+                "attachment from annotation".byteInputStream()
+            ).apply { subtype = "text/plain" }
+            val fileSpec = PDComplexFileSpecification().apply {
+                setEmbeddedFile(embedded)
+                setFile("annotation-note.txt")
+            }
+            val fileAnnotation = PDAnnotationFileAttachment().apply {
+                file = fileSpec
+                attachmentName = "annotation-note.txt"
+                rectangle = PDRectangle(420f, 720f, 450f, 750f)
+            }
+            page.annotations.add(fileAnnotation)
             document.save(linkFile)
         }
 
@@ -1630,6 +1648,14 @@ class PdfToolsTest {
         assertEquals(1, inspection.links.size)
         assertEquals("URI", inspection.links[0].actionType)
         assertEquals("https://example.com/inspect", inspection.links[0].uri)
+        val annotationAttachment = inspection.attachments.firstOrNull {
+            it.name == "annotation-note.txt"
+        }
+        assertTrue(
+            "expected FileAttachment annotation in inspection attachments: ${inspection.attachments}",
+            annotationAttachment != null
+        )
+        assertEquals(0, annotationAttachment!!.pageIndex)
         assertTrue(inspection.objects.totalObjects > 0)
         assertEquals(0, inspection.objects.unresolvedReferences)
         assertTrue(inspection.toJson().contains("\"pageCount\": 1"))
@@ -1796,6 +1822,35 @@ class PdfToolsTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun formFieldsAndFillFormAcceptPasswordForEncryptedForms() = runBlocking {
+        val formSource = File(outputDir, "password-form-source.pdf").also { createFormPdf(it) }
+        val protectedForm = output("password-form-protected.pdf")
+        tools.protectWithPassword(Uri.fromFile(formSource), protectedForm, "secret")
+
+        val fields = tools.formFields(protectedForm, password = "secret")
+        assertTrue(fields.any { it.name == "name" })
+
+        val filled = output("password-form-filled.pdf")
+        tools.fillForm(
+            source = protectedForm,
+            values = mapOf("name" to "Encrypted User"),
+            destination = filled,
+            password = "secret"
+        )
+
+        PDDocument.load(File(filled.path!!)).use { document ->
+            assertFalse(
+                "fillForm should remove encryption from the produced copy",
+                document.isEncrypted
+            )
+        }
+        assertEquals(
+            "Encrypted User",
+            tools.formFields(filled).first { it.name == "name" }.value
+        )
     }
 
     @Test

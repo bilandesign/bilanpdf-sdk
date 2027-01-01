@@ -427,16 +427,18 @@ void main() {
     );
   });
 
-  test('form calls reach the channel', () async {
+  test('form calls reach the channel with optional password', () async {
     final controller = BilanPdfController();
 
-    await controller.formFields();
-    await controller.fillForm({'name': 'Bilan'});
+    await controller.formFields(password: 'secret');
+    await controller.fillForm({'name': 'Bilan'}, password: 'secret');
 
     expect(calls.map((call) => call.method), ['formFields', 'fillForm']);
+    expect((calls[0].arguments as Map<dynamic, dynamic>)['password'], 'secret');
     expect((calls[1].arguments as Map<dynamic, dynamic>)['values'], {
       'name': 'Bilan',
     });
+    expect((calls[1].arguments as Map<dynamic, dynamic>)['password'], 'secret');
   });
 
   test('external links reach the controller stream', () async {

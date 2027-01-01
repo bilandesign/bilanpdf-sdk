@@ -357,11 +357,11 @@ class BilanPdfPlatformView(
         }
     }
 
-    fun formFields(result: MethodChannel.Result) {
+    fun formFields(password: String?, result: MethodChannel.Result) {
         executor.execute {
             val fields = try {
                 val source = sourceUri ?: error("Open a document first")
-                runBlocking { pdfTools.formFields(source) }.map {
+                runBlocking { pdfTools.formFields(source, password) }.map {
                     mapOf(
                         "name" to it.name,
                         "kind" to it.kind.name,
@@ -377,7 +377,11 @@ class BilanPdfPlatformView(
         }
     }
 
-    fun fillForm(values: Map<String, String>, result: MethodChannel.Result) {
+    fun fillForm(
+        values: Map<String, String>,
+        password: String?,
+        result: MethodChannel.Result
+    ) {
         executor.execute {
             try {
                 val source = sourceUri ?: error("Open a document first")
@@ -386,7 +390,12 @@ class BilanPdfPlatformView(
                     "bilanpdf-filled-${System.currentTimeMillis()}.pdf"
                 )
                 runBlocking {
-                    pdfTools.fillForm(source, values, Uri.fromFile(destination))
+                    pdfTools.fillForm(
+                        source,
+                        values,
+                        Uri.fromFile(destination),
+                        password
+                    )
                 }
                 handler.post { result.success(destination.absolutePath) }
             } catch (t: Throwable) {

@@ -42,6 +42,12 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   DSS-embedded certificates now participate in chain building, and VRI entries
   are published under both raw and trimmed `/Contents` SHA-1 keys for broader
   DSS/Adobe compatibility.
+- **Encrypted forms and attachment inspection:** `formFields` and `fillForm`
+  now accept an optional password across Kotlin, Java, Compose and Flutter;
+  `fillForm` writes an unprotected copy after opening the encrypted source.
+  `inspect` now includes `FileAttachment` annotations alongside document-level
+  embedded files, with an optional zero-based `pageIndex` in the report model,
+  JSON and Markdown.
 
 ### Fixed
 

@@ -1034,9 +1034,14 @@ class PdfTools @JvmOverloads constructor(
         }
     }
 
-    /** Lists the fillable AcroForm fields, in document order. */
-    suspend fun formFields(source: Uri): List<PdfFormField> = operation {
-        load(source).use { document ->
+    /**
+     * Lists the fillable AcroForm fields, in document order.
+     *
+     * Pass [password] for encrypted forms. Reading fields does not modify the
+     * source document.
+     */
+    suspend fun formFields(source: Uri, password: String? = null): List<PdfFormField> = operation {
+        load(source, password).use { document ->
             val form = document.documentCatalog.acroForm ?: return@use emptyList()
 
             form.fieldTree.mapNotNull { field ->
@@ -1078,13 +1083,19 @@ class PdfTools @JvmOverloads constructor(
     /**
      * Writes [values] into a copy of [source]. Field names must come from
      * [formFields]; unknown names are ignored.
+     *
+     * Pass [password] for an encrypted form. As with the other form-data write
+     * paths, the produced copy has document security removed after the source
+     * is opened successfully.
      */
     suspend fun fillForm(
         source: Uri,
         values: Map<String, String>,
-        destination: Uri
+        destination: Uri,
+        password: String? = null
     ) = operation {
-        load(source).use { document ->
+        load(source, password).use { document ->
+            if (document.isEncrypted) document.setAllSecurityToBeRemoved(true)
             val form = document.documentCatalog.acroForm
                 ?: throw BilanPdfException("The document has no form")
 

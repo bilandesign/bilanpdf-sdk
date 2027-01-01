@@ -11,6 +11,7 @@ import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification
@@ -167,6 +168,7 @@ data class PdfDocumentInspection @JvmOverloads constructor(
             out.append(",\"sizeBytes\":").append(attachment.sizeBytes)
             out.append(",\"description\":").append(jsonQuoteOrNull(attachment.description))
             out.append(",\"mimeType\":").append(jsonQuoteOrNull(attachment.mimeType))
+            out.append(",\"pageIndex\":").append(attachment.pageIndex?.toString() ?: "null")
             out.append('}')
         }
         if (attachments.isNotEmpty()) out.append("\n  ")
@@ -260,7 +262,8 @@ data class PdfDocumentInspection @JvmOverloads constructor(
             appendLine("- None")
         } else {
             for (attachment in attachments) {
-                appendLine("- ${attachment.name} (${attachment.sizeBytes} bytes, ${attachment.mimeType ?: "unknown"})")
+                val location = attachment.pageIndex?.let { ", page ${it + 1} annotation" } ?: ""
+                appendLine("- ${attachment.name} (${attachment.sizeBytes} bytes, ${attachment.mimeType ?: "unknown"}$location)")
             }
         }
         appendLine()
@@ -434,20 +437,71 @@ internal object PdfDocumentInspector {
         PdfPageBox(lowerLeftX, lowerLeftY, upperRightX, upperRightY)
 
     private fun inspectAttachments(document: PDDocument): List<PdfAttachment> {
-        val spec = document.documentCatalog.names?.embeddedFiles?.names ?: return emptyList()
-        return spec.mapNotNull { (name, fileSpec: PDComplexFileSpecification) ->
+        val merged = LinkedHashMap<String, PdfAttachment>()
+
+        fun add(
+            name: String?,
+            fileSpec: PDComplexFileSpecification?,
+            fallbackName: String,
+            pageIndex: Int? = null
+        ) {
+            if (fileSpec == null) return
             val embedded = try {
                 fileSpec.embeddedFile
             } catch (_: Throwable) {
                 null
             }
-            PdfAttachment(
-                name = name,
+            val attachmentName = name?.takeIf { it.isNotBlank() }
+                ?: fileSpec.filename?.takeIf { it.isNotBlank() }
+                ?: fallbackName
+            val attachment = PdfAttachment(
+                name = attachmentName,
                 sizeBytes = embedded?.size ?: 0,
                 description = fileSpec.fileDescription,
-                mimeType = embedded?.subtype
+                mimeType = embedded?.subtype,
+                pageIndex = pageIndex
             )
-        }.sortedBy { it.name }
+            // Keep one row per reference location. A document-level file and a
+            // page annotation can share bytes, and multiple annotation widgets
+            // can intentionally display the same file on different pages.
+            val key = listOf(
+                attachment.name,
+                attachment.sizeBytes,
+                attachment.description.orEmpty(),
+                attachment.mimeType.orEmpty(),
+                attachment.pageIndex?.toString().orEmpty()
+            ).joinToString("\u0000")
+            merged.putIfAbsent(key, attachment)
+        }
+
+        document.documentCatalog.names?.embeddedFiles?.names?.forEach { (name, fileSpec) ->
+            add(name, fileSpec as? PDComplexFileSpecification, name)
+        }
+
+        document.pages.forEachIndexed { pageIndex, page ->
+            val annotations = try {
+                page.annotations
+            } catch (_: Throwable) {
+                emptyList()
+            }
+            for (annotation in annotations) {
+                val fileAnnotation = annotation as? PDAnnotationFileAttachment ?: continue
+                val fileSpec = try {
+                    fileAnnotation.file as? PDComplexFileSpecification
+                } catch (_: Throwable) {
+                    null
+                }
+                add(
+                    fileAnnotation.attachmentName,
+                    fileSpec,
+                    "page-${pageIndex + 1}-file-attachment",
+                    pageIndex
+                )
+            }
+        }
+
+        return merged.values
+            .sortedWith(compareBy({ it.name }, { it.pageIndex ?: -1 }))
     }
 
     private fun countOutlineEntries(document: PDDocument): Int {

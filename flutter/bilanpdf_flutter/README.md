@@ -57,7 +57,7 @@ cd example\android
 - عدد الصفحات، فهرس المستند (TOC)، والروابط الداخلية/الخارجية.
 - تحديد النص (`setSelectionMode` + `selections`)، القلم (`setMarkerMode`)، واسترجاع آخر تظليل (`undoLastHighlight`)، وإنشاء التظليلات بـ `addAnnotation`/`setAnnotations`/`clearAnnotations`.
 - البحث داخل المستند `search(query)`، واستخراج النص `extractText()`، والضغط `compress()`.
-- النماذج: قراءة `formFields()`، تعبئة `fillForm(values)`، إنشاء الحقول (`addTextField`/`addCheckBox`/`addChoiceField`/`addRadioGroup`)، وتسطيح `flattenForm`.
+- النماذج: قراءة `formFields(password: ...)`، تعبئة `fillForm(values, password: ...)`، إنشاء الحقول (`addTextField`/`addCheckBox`/`addChoiceField`/`addRadioGroup`)، وتسطيح `flattenForm`؛ كلمة المرور اختيارية للنماذج المشفرة.
 - أدوات PDF الـ38 المربوطة عبر القناة: الاستخراج/الحذف/إعادة الترتيب/الدوران/القص/الدمج/الإدراج/العلامة المائية/أرقام الصفحات/كلمة المرور/البيانات الوصفية/الصور/OCR/الحجب `redact` (آمن `secure` أو جراحي `surgical`)/التصدير DOCX/HTML/المرفقات/N-up/المقارنة/PDF-A/Optimize، بالإضافة إلى `preflight` و`inspect` و`diffText` و`visualDiff` و`exportFormData` و`importFormData`. جلسة التحرير التعاملي (`edit`/`openEditSession`) وحدها ما زالت غير مربوطة.
 - التعليقات: `exportAnnotations()` و`importAnnotations(path)`.
 - المكتبة: `BilanPdfLibrary` (إضافة، مفضلة، وسوم، مجلدات، حذف مواقع، نسخ احتياطي/استعادة، إحصاءات).

@@ -273,10 +273,17 @@ class PdfToolsJava @JvmOverloads constructor(
 
     fun extractText(source: Uri): String = blocking { tools.extractText(source) }
 
-    fun formFields(source: Uri): List<PdfFormField> = blocking { tools.formFields(source) }
+    @JvmOverloads
+    fun formFields(source: Uri, password: String? = null): List<PdfFormField> =
+        blocking { tools.formFields(source, password) }
 
-    fun fillForm(source: Uri, values: Map<String, String>, destination: Uri) =
-        blocking { tools.fillForm(source, values, destination) }
+    @JvmOverloads
+    fun fillForm(
+        source: Uri,
+        values: Map<String, String>,
+        destination: Uri,
+        password: String? = null
+    ) = blocking { tools.fillForm(source, values, destination, password) }
 
     fun addTextField(source: Uri, field: PdfTextWidget, destination: Uri) =
         blocking { tools.addTextField(source, field, destination) }
