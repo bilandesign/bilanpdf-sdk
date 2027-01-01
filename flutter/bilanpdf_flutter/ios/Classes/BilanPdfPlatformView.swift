@@ -472,12 +472,12 @@ final class BilanPdfPlatformView: NSObject, FlutterPlatformView {
         continue
       }
       for annotation in page.annotations {
-        guard let type = annotation.widgetFieldType else {
+        guard let name = annotation.fieldName else {
           continue
         }
         fields.append([
-          "name": annotation.fieldName ?? "",
-          "kind": kind(for: type),
+          "name": name,
+          "kind": kind(for: annotation.widgetFieldType),
           "value": annotation.widgetStringValue ?? "",
           "options": [],
         ])
@@ -487,12 +487,16 @@ final class BilanPdfPlatformView: NSObject, FlutterPlatformView {
   }
 
   private func kind(for type: PDFAnnotationWidgetSubtype) -> String {
-    switch type.rawValue {
-    case "Tx": return "TEXT"
-    case "Btn": return "CHECKBOX"
-    case "Ch": return "CHOICE"
-    default: return "OTHER"
+    if type == .text {
+      return "TEXT"
     }
+    if type == .button {
+      return "CHECKBOX"
+    }
+    if type == .choice {
+      return "CHOICE"
+    }
+    return "OTHER"
   }
 
   private func fillForm(_ values: [String: String]) -> String? {

@@ -43,6 +43,14 @@ public class BilanpdfFlutterPlugin: NSObject, FlutterPlugin {
       ))
       return
     }
+    if call.method.hasPrefix("reading") {
+      result(FlutterError(
+        code: "not_implemented",
+        message: "Reading data (bookmarks, notes, quotes, progress) is not implemented on iOS yet",
+        details: nil
+      ))
+      return
+    }
 
     guard let viewId = (args?["viewId"] as? NSNumber)?.int64Value else {
       result(FlutterError(code: "bad_args", message: "viewId is required", details: nil))
