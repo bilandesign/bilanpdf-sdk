@@ -67,7 +67,7 @@ classes. The compatibility module transitively provides `bilanpdf-core`,
 Consumer requirements:
 
 - On current `main`/`0.3.0`: `compileSdk 35` or newer (the AAR metadata declares `minCompileSdk 35`; verified with a consumer project on `compileSdk 37.0`). The published `0.2.0` AAR requires `compileSdk 37.1`.
-- `minSdk 21` (Android 5.0 or newer) for this compatibility chain (`bilanpdf-compat-androidpdfviewer` → `bilanpdf-viewer` → `bilanpdf-engine-pdfium` → `bilanpdf-core`); the 23-test compat suite was verified on both API 21 and API 22 x86 emulators (Android 5.0.2 and 5.1.1).
+- `minSdk 21` (Android 5.0 or newer) for this compatibility chain (`bilanpdf-compat-androidpdfviewer` → `bilanpdf-viewer` → `bilanpdf-engine-pdfium` → `bilanpdf-core`); the original 23-test compat suite was verified on both API 21 and API 22 x86 emulators (Android 5.0.2 and 5.1.1). Current `main` expands the suite to 25 tests, run on API 36 locally and API 37.2 in CI.
 - JDK 17+; Kotlin 2.2 is required when the app itself compiles Kotlin
   (the module declares `kotlin-stdlib:2.2.0`)
 
@@ -237,10 +237,13 @@ Helper types:
   SONAME/linker mismatch by loading private patched copies of the bundled
   libraries before `PdfiumCore`; this is an internal compatibility shim and
   does not change the public PDFium API.
-- `zoomTo(float)` follows the original unclamped behavior; `zoomCenteredTo`,
-  `zoomCenteredRelativeTo`, `zoomWithAnimation` and pinch zoom are clamped to
-  `minZoom`/`maxZoom`. The original pinch clamp computed both limits with
-  `Math.min`, which is not repeated here.
+- `zoomTo(float)` follows the original unclamped behavior; non-finite or
+  non-positive values are ignored. `getMinZoom()`/`getMaxZoom()` return the
+  normalized effective bounds (invalid configured values fall back to
+  defaults and a reversed min/max pair is coerced), while
+  `zoomCenteredTo`, `zoomCenteredRelativeTo`, `zoomWithAnimation` and pinch
+  zoom are clamped to those bounds. The original pinch clamp computed both
+  limits with `Math.min`, which is not repeated here.
 - `AndroidPdfRendererEngine` honors `renderAnnotations=false` by rendering
   through PDFBox with an annotation filter that rejects all annotations;
   `renderAnnotations=true` uses the platform `PdfRenderer`.
@@ -398,7 +401,7 @@ directly from a ViewModel or coroutine in a Compose app.
 - This module targets legacy Java/Kotlin Android Views apps only. For new code,
   prefer `BilanPdfPageView` (Views) or `BilanPdfViewer` (Compose).
 - The main module is verified by the instrumented tests in
-  `bilanpdf-compat-androidpdfviewer` (23 tests on the Android emulator: 22
+  `bilanpdf-compat-androidpdfviewer` (25 tests on the Android emulator: 24
   Kotlin tests in `PDFViewCompatTest` and 1 Java source-compatibility test in
   `LegacyJavaApiCompatTest`). The
   tests cover the legacy load/listeners, `pages` subset/order, recycle and

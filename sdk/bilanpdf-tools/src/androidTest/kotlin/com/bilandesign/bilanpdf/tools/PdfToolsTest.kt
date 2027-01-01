@@ -43,6 +43,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -1495,6 +1496,26 @@ class PdfToolsTest {
     }
 
     @Test
+    fun editSessionClosesWhenFinalCopyFails() = runBlocking {
+        val session = tools.openEditSession(Uri.fromFile(source))
+        session.rotatePages(listOf(0), 90)
+        val missingParent = Uri.fromFile(File(outputDir, "missing-directory/result.pdf"))
+
+        val error = try {
+            session.commit(missingParent)
+            null
+        } catch (t: Throwable) {
+            t
+        }
+
+        assertNotNull("a missing destination parent should fail the final copy", error)
+        assertTrue(
+            "failed commit must close the session/document, was open",
+            session.isClosed
+        )
+    }
+
+    @Test
     fun resourceLimitsRejectOversizedInputPagesAndOutput() = runBlocking {
         val tinyInput = PdfTools(context, PdfResourceLimits(maxInputBytes = 128L))
         val inputError = try {
@@ -1678,6 +1699,103 @@ class PdfToolsTest {
             "Bilan Design",
             tools.formFields(fromXfdf).first { it.name == "name" }.value
         )
+    }
+
+    @Test
+    fun importFormDataIntoEncryptedSourceWritesAnUnprotectedCopy() = runBlocking {
+        val formSource = File(outputDir, "encrypted-form-source.pdf").also { createFormPdf(it) }
+        val protectedForm = output("encrypted-form-source-protected.pdf")
+        tools.protectWithPassword(Uri.fromFile(formSource), protectedForm, "secret")
+
+        val filled = output("encrypted-form-filled.pdf")
+        tools.fillForm(Uri.fromFile(formSource), mapOf("name" to "Bilan Design"), filled)
+        val xfdf = output("encrypted-form-data.xfdf")
+        tools.exportFormData(filled, xfdf, PdfFormDataFormat.XFDF)
+
+        val imported = output("encrypted-form-imported.pdf")
+        tools.importFormData(
+            source = protectedForm,
+            formData = xfdf,
+            destination = imported,
+            format = PdfFormDataFormat.XFDF,
+            password = "secret"
+        )
+
+        val importedFile = File(imported.path!!)
+        PDDocument.load(importedFile).use { document ->
+            assertFalse(
+                "importFormData should remove source encryption like other producing operations",
+                document.isEncrypted
+            )
+        }
+        assertEquals(
+            "Bilan Design",
+            tools.formFields(imported).first { it.name == "name" }.value
+        )
+    }
+
+    @Test
+    fun numericOptionBoundsAreValidated() = runBlocking<Unit> {
+        assertThrows(IllegalArgumentException::class.java) {
+            PdfVisualDiffOptions(maxDimension = 32)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PdfVisualDiffOptions(colorTolerance = 300)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PdfVisualDiffOptions(changeThreshold = 2f)
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                tools.nUp(
+                    Uri.fromFile(source),
+                    output("bad-nup-cells.pdf"),
+                    PdfNupOptions(columns = 5, rows = 5)
+                )
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                tools.cropPages(
+                    Uri.fromFile(source),
+                    listOf(0),
+                    PdfCropMargins(left = 0.6f, right = 0.6f, top = 0f, bottom = 0f),
+                    output("bad-crop.pdf")
+                )
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                tools.addPageNumbers(
+                    Uri.fromFile(source),
+                    output("bad-page-numbers.pdf"),
+                    startAt = -1
+                )
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                tools.addWatermark(
+                    Uri.fromFile(source),
+                    output("bad-watermark.pdf"),
+                    text = " ",
+                    fontSize = 24f
+                )
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                tools.addAttachments(
+                    Uri.fromFile(source),
+                    output("bad-attachments.pdf"),
+                    listOf(
+                        PdfAttachmentInput("same.txt", Uri.fromFile(source)),
+                        PdfAttachmentInput("same.txt", Uri.fromFile(source))
+                    )
+                )
+            }
+        }
     }
 
     @Test

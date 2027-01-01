@@ -1159,6 +1159,10 @@ class PdfTools @JvmOverloads constructor(
         password: String? = null
     ): Int = operation {
         load(source, password).use { document ->
+            // Match the other password-aware producing operations: once the
+            // caller supplied a valid password, the resulting copy is not
+            // re-encrypted by PDFBox's default save behavior.
+            if (document.isEncrypted) document.setAllSecurityToBeRemoved(true)
             val form = document.documentCatalog.acroForm
                 ?: throw BilanPdfException("The document has no form")
             val fdf = contentResolver.openInputStream(formData)?.use { input ->

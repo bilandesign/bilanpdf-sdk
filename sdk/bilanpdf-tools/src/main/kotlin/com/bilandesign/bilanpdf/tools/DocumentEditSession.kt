@@ -251,17 +251,34 @@ class DocumentEditSession internal constructor(
 
     internal fun commitInternal(destination: Uri): PdfEditResult {
         ensureOpen()
-        checkPageLimit(document)
-        val temp = tools.saveToTempFile(document)
         try {
-            tools.copyFileToUri(temp, destination)
-        } finally {
-            temp.delete()
+            checkPageLimit(document)
+            val temp = tools.saveToTempFile(document)
+            var copySucceeded = false
+            try {
+                tools.copyFileToUri(temp, destination)
+                copySucceeded = true
+            } finally {
+                temp.delete()
+                if (!copySucceeded) closeAfterFailedCommit()
+            }
+            val result = PdfEditResult(document.numberOfPages, applied.toList())
+            closed = true
+            document.close()
+            return result
+        } catch (t: Throwable) {
+            // A failure before the successful document.close() must not leak
+            // the in-memory PDFBox document; PdfTools.edit's rollback is
+            // idempotent because rollback() checks [closed].
+            closeAfterFailedCommit()
+            throw t
         }
-        val result = PdfEditResult(document.numberOfPages, applied.toList())
+    }
+
+    private fun closeAfterFailedCommit() {
+        if (closed) return
         closed = true
-        document.close()
-        return result
+        runCatching { document.close() }
     }
 
     /** Discards all edits and closes the working document. Idempotent. */

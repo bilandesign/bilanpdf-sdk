@@ -294,7 +294,7 @@ open class PDFView @JvmOverloads constructor(
             syncZoomBounds()
         }
 
-    open fun getMinZoom(): Float = minZoom
+    open fun getMinZoom(): Float = effectiveZoomBounds().first
 
     open fun setMinZoom(minZoom: Float) {
         this.minZoom = minZoom
@@ -324,17 +324,23 @@ open class PDFView @JvmOverloads constructor(
             syncZoomBounds()
         }
 
-    open fun getMaxZoom(): Float = maxZoom
+    open fun getMaxZoom(): Float = effectiveZoomBounds().second
 
     open fun setMaxZoom(maxZoom: Float) {
         this.maxZoom = maxZoom
     }
 
-    /** Applies the legacy zoom limits to the viewer; invalid values fall back to defaults. */
-    private fun syncZoomBounds() {
+    /** Normalized bounds actually applied to the inner viewer. */
+    private fun effectiveZoomBounds(): Pair<Float, Float> {
         val max = maxZoom.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_MAX_SCALE
         val min = minZoom.takeIf { it.isFinite() && it > 0f }?.coerceAtMost(max)
             ?: minOf(DEFAULT_MIN_SCALE, max)
+        return min to max
+    }
+
+    /** Applies the legacy zoom limits to the viewer; invalid values fall back to defaults. */
+    private fun syncZoomBounds() {
+        val (min, max) = effectiveZoomBounds()
         inner.setZoomBounds(min, max)
     }
 

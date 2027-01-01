@@ -35,6 +35,19 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   merge and annotation tests cover the previously untested wrappers/merge paths
   and all markup annotation round-trips.
 
+### Fixed
+
+- **PDF tools session/import consistency:** `DocumentEditSession.commit` now
+  closes the in-memory PDFBox document when the temporary save or final SAF/file
+  copy fails, instead of leaving it open until an explicit rollback.
+  `importFormData` now removes source encryption from the produced copy after a
+  valid password, matching the other password-aware producing operations.
+- **Compatibility zoom/lifecycle behavior:** legacy `getMinZoom()`/`getMaxZoom()`
+  return the normalized effective bounds (invalid values fall back to defaults
+  and reversed min/max are coerced); non-finite/non-positive `zoomTo` values are
+  ignored. Added tests for detach-triggered recycle and a vertical bounded
+  in-page fling.
+
 ### Changed
 
 - **Android 5.0 / API 21 support for the AndroidPdfViewer replacement chain:**

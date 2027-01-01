@@ -1247,6 +1247,57 @@ class PDFViewCompatTest {
     }
 
     @Test
+    fun invalidZoomBoundsAreNormalizedForGetters() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        lateinit var view: PDFView
+        instrumentation.runOnMainSync { view = PDFView(context) }
+
+        instrumentation.runOnMainSync {
+            view.setMinZoom(0f)
+            view.setMaxZoom(Float.NaN)
+            assertEquals(PDFView.DEFAULT_MIN_SCALE, view.getMinZoom(), 0.001f)
+            assertEquals(PDFView.DEFAULT_MAX_SCALE, view.getMaxZoom(), 0.001f)
+
+            view.setMinZoom(5f)
+            view.setMaxZoom(2f)
+            assertEquals(2f, view.getMaxZoom(), 0.001f)
+            assertEquals(2f, view.getMinZoom(), 0.001f)
+            view.recycle()
+        }
+    }
+
+    @Test
+    fun detachingFromWindowRecyclesTheView() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val activity = instrumentation.startActivitySync(
+            android.content.Intent(context, CompatTestHostActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        ) as CompatTestHostActivity
+        val loaded = CountDownLatch(1)
+        lateinit var view: PDFView
+
+        instrumentation.runOnMainSync {
+            view = PDFView(context)
+            activity.root.addView(view, ViewGroup.LayoutParams(1080, 1920))
+            view.fromBytes(sampleBytes())
+                .onLoad(object : OnLoadCompleteListener {
+                    override fun loadComplete(nbPages: Int) = loaded.countDown()
+                })
+                .load()
+        }
+        assertTrue("document did not load", loaded.await(20, TimeUnit.SECONDS))
+
+        instrumentation.runOnMainSync {
+            activity.root.removeView(view)
+            assertTrue("detaching the legacy view should recycle it", view.isRecycled())
+            activity.finish()
+        }
+        instrumentation.waitForIdleSync()
+    }
+
+    @Test
     fun zoomWithAnimationAnimatesOnAttachedView() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

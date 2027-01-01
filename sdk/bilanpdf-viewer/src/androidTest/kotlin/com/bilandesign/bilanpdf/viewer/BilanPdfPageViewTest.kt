@@ -1011,6 +1011,63 @@ class BilanPdfPageViewTest {
     }
 
     @Test
+    fun verticalBoundedFlingPansInsideThePage() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = openAsset(context, "sample.pdf", "viewer-vertical-bounded-fling.pdf")
+        val document = BilanPDF.open(PdfiumEngine(context), DocumentSource.LocalFile(file))
+        val intent = Intent(context, TestHostActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as TestHostActivity
+        val ready = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        lateinit var view: BilanPdfPageView
+        instrumentation.runOnMainSync {
+            view = BilanPdfPageView(context)
+            view.onError = { error.set(it); ready.countDown() }
+            view.onPageReady = { page -> if (page == 0) ready.countDown() }
+            view.setPageSnapEnabled(false)
+            view.setPageFlingEnabled(true)
+            activity.root.addView(view, FrameLayout.LayoutParams(1080, 1920))
+            view.setDocument(document)
+            relayout(view)
+        }
+        assertTrue("vertical fling render timed out", ready.await(15, TimeUnit.SECONDS))
+        error.get()?.let { throw AssertionError("render failed", it) }
+        waitFor(instrumentation) { view.pageSizeAt(0, 1f).first > 500f }
+
+        instrumentation.runOnMainSync {
+            relayout(view)
+            view.setZoom(2f)
+            view.goToPage(0)
+        }
+        instrumentation.waitForIdleSync()
+        waitFor(instrumentation) { view.zoomLevel > 1.9f }
+        instrumentation.runOnMainSync {
+            relayout(view)
+            view.scrollToContentOffset(500f)
+        }
+        instrumentation.waitForIdleSync()
+
+        var handled = false
+        instrumentation.runOnMainSync {
+            // At 2x the first page is taller than the 1920 px viewport, so a
+            // vertical fling pans within that page instead of turning it.
+            handled = view.onFlingListener?.onFling(0, 4000) == true
+        }
+        assertTrue("bounded vertical fling should be handled", handled)
+        waitFor(instrumentation) { view.contentOffsetPx() > 900f }
+        instrumentation.runOnMainSync {
+            assertEquals("bounded fling must not turn the page", 0, view.currentPage)
+            view.release()
+            activity.finish()
+        }
+        instrumentation.waitForIdleSync()
+        document.close()
+        file.delete()
+    }
+
+    @Test
     fun horizontalRtlOffsetsFollowLogicalOrder() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
