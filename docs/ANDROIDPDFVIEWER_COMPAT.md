@@ -199,7 +199,9 @@ Helper types:
   `BilanPdfPageView`; these types exist for same-package code and reflection
   compatibility.
 - `util.Constants.PART_SIZE` is passed to the viewer as its tile edge in pixels
-  (default 256 in the compatibility layer). The other legacy `Constants`
+  at load time (default 256 in the compatibility layer, clamped to 64..2048),
+  whereas `BilanPdfPageView` used directly defaults to 512; changing it changes
+  this compatibility layer's tiles only. The other legacy `Constants`
   values (cache size, thumbnail ratio, preload offset, pinch limits) are kept
   for source compatibility; the viewer uses a heap-budget LRU cache and the
   document `minZoom`/`maxZoom`.
@@ -277,11 +279,18 @@ Helper types:
   real standalone logic but are not connected to the active BilanPDF rendering
   pipeline. Active decoding/rendering is owned by BilanPDF and
   `BilanPdfPageView`. A one-time normalized source/member audit reports
-  **zero missing public/protected methods** on classes present in both jars;
-  no reproducible `javap` report/script is committed. The only absent original types are 15 internal nested/anonymous types
-  (`PDFView$State`, `PDFView$ScrollDir`, animation/loader/handler internals
-  and anonymous listeners); they are not ordinary public app API and are not
-  revived as placeholder classes.
+  **zero missing public/protected methods** on classes present in both jars.
+  This is now reproducible: `tools/compat/check-public-api.ps1` reads the
+  built compatibility AAR with `javap -protected -s`, verifies the committed
+  `tools/compat/public-api-compat.txt` snapshot (62 classes / 502 members,
+  API SHA-256 `33d470406e1f9ad24c5ab4b4510f88314ea49d6b836a5711c27297c6031033fa`),
+  and CI runs that snapshot check. Pass `-ReferenceAar <original.aar>` to
+  compare against the original artifact; against AndroidPdfViewer
+  `3.2.0-beta06` it reports 0 missing public/protected members on shared
+  classes. The only absent original types are 15 internal nested/anonymous
+  types (`PDFView$State`, `PDFView$ScrollDir`, animation/loader/handler
+  internals and anonymous listeners); they are reported informationally and
+  are not revived as placeholder classes.
 - **Approximate layout and coordinate APIs.** The viewer is a
   `RecyclerView`-backed page view, not AndroidPdfViewer's custom canvas.
   Both vertical and horizontal modes use `PageLayoutCalculator`:
@@ -321,8 +330,13 @@ Helper types:
   when snap is disabled.
 - **Drawing and link-tap coordinates.** `onDraw`/`onDrawAll` receive a
   page-local canvas with the drawn page size; in both modes the frame is
-  exactly the zoomed page. `onDraw` fires only for the current page and
-  `onDrawAll` for every drawn page. `LinkTapEvent.originalX/Y` are view
+  exactly the zoomed page, and the canvas is clipped to that page frame.
+  `onDraw` fires only for the current page and `onDrawAll` for every drawn
+  page. Callbacks are dispatched from each page overlay's `onDraw`, so the
+  same page can be delivered multiple times per scroll/invalidation and the
+  call count is not the same frame-driven count as the original single global
+  `PDFView.onDraw` pass; `PDFView.onDraw` itself only paints the legacy
+  background/super. `LinkTapEvent.originalX/Y` are view
   coordinates, `documentX/Y` and `mappedLinkRect` are document-space pixels
   that scale with zoom and stay stable under scrolling (verified by test),
   while `getLinks` and `PdfDocument.Link.bounds` stay in PDF points.

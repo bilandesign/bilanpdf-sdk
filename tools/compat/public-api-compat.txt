@@ -1,0 +1,568 @@
+# BilanPDF compatibility public/protected API snapshot
+# api-sha256: 33d470406e1f9ad24c5ab4b4510f88314ea49d6b836a5711c27297c6031033fa
+# Regenerate: pwsh ./tools/compat/check-public-api.ps1 -UpdateSnapshot
+# Compare against an original AndroidPdfViewer AAR: pwsh ./tools/compat/check-public-api.ps1 -ReferenceAar <path to original.aar>
+C	com.github.barteksc.pdfviewer.AnimationManager
+C	com.github.barteksc.pdfviewer.AnimationManager$1
+C	com.github.barteksc.pdfviewer.CacheManager
+C	com.github.barteksc.pdfviewer.CacheManager$PagePartComparator
+C	com.github.barteksc.pdfviewer.DecodingAsyncTask
+C	com.github.barteksc.pdfviewer.DragPinchManager
+C	com.github.barteksc.pdfviewer.LegacyPdfDocumentHandle
+C	com.github.barteksc.pdfviewer.LegacyPdfEngine
+C	com.github.barteksc.pdfviewer.PDFView
+C	com.github.barteksc.pdfviewer.PDFView$Companion
+C	com.github.barteksc.pdfviewer.PDFView$Companion$WhenMappings
+C	com.github.barteksc.pdfviewer.PDFView$Configurator
+C	com.github.barteksc.pdfviewer.PDFView$getDocumentMeta$1
+C	com.github.barteksc.pdfviewer.PDFView$toLegacy$1
+C	com.github.barteksc.pdfviewer.PDFView$zoomWithAnimation$1$2
+C	com.github.barteksc.pdfviewer.PagesLoader
+C	com.github.barteksc.pdfviewer.PdfFile
+C	com.github.barteksc.pdfviewer.RenderingHandler
+C	com.github.barteksc.pdfviewer.exception.FileNotFoundException
+C	com.github.barteksc.pdfviewer.exception.PageRenderingException
+C	com.github.barteksc.pdfviewer.link.DefaultLinkHandler
+C	com.github.barteksc.pdfviewer.link.LinkHandler
+C	com.github.barteksc.pdfviewer.listener.Callbacks
+C	com.github.barteksc.pdfviewer.listener.OnDrawListener
+C	com.github.barteksc.pdfviewer.listener.OnErrorListener
+C	com.github.barteksc.pdfviewer.listener.OnLoadCompleteListener
+C	com.github.barteksc.pdfviewer.listener.OnLongPressListener
+C	com.github.barteksc.pdfviewer.listener.OnPageChangeListener
+C	com.github.barteksc.pdfviewer.listener.OnPageErrorListener
+C	com.github.barteksc.pdfviewer.listener.OnPageScrollListener
+C	com.github.barteksc.pdfviewer.listener.OnRenderListener
+C	com.github.barteksc.pdfviewer.listener.OnTapListener
+C	com.github.barteksc.pdfviewer.model.LinkTapEvent
+C	com.github.barteksc.pdfviewer.model.PagePart
+C	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle
+C	com.github.barteksc.pdfviewer.scroll.ScrollHandle
+C	com.github.barteksc.pdfviewer.source.AssetSource
+C	com.github.barteksc.pdfviewer.source.BilanBackedSource
+C	com.github.barteksc.pdfviewer.source.ByteArraySource
+C	com.github.barteksc.pdfviewer.source.DocumentSource
+C	com.github.barteksc.pdfviewer.source.FileSource
+C	com.github.barteksc.pdfviewer.source.InputStreamSource
+C	com.github.barteksc.pdfviewer.source.UriSource
+C	com.github.barteksc.pdfviewer.source.UrlSource
+C	com.github.barteksc.pdfviewer.util.ArrayUtils
+C	com.github.barteksc.pdfviewer.util.ArrayUtils$Companion
+C	com.github.barteksc.pdfviewer.util.Constants
+C	com.github.barteksc.pdfviewer.util.Constants$Cache
+C	com.github.barteksc.pdfviewer.util.Constants$Cache$Companion
+C	com.github.barteksc.pdfviewer.util.Constants$Companion
+C	com.github.barteksc.pdfviewer.util.Constants$Pinch
+C	com.github.barteksc.pdfviewer.util.Constants$Pinch$Companion
+C	com.github.barteksc.pdfviewer.util.FileUtils
+C	com.github.barteksc.pdfviewer.util.FileUtils$Companion
+C	com.github.barteksc.pdfviewer.util.FitPolicy
+C	com.github.barteksc.pdfviewer.util.MathUtils
+C	com.github.barteksc.pdfviewer.util.MathUtils$Companion
+C	com.github.barteksc.pdfviewer.util.PageSizeCalculator
+C	com.github.barteksc.pdfviewer.util.PageSizeCalculator$WhenMappings
+C	com.github.barteksc.pdfviewer.util.SnapEdge
+C	com.github.barteksc.pdfviewer.util.Util
+C	com.github.barteksc.pdfviewer.util.Util$Companion
+M	com.github.barteksc.pdfviewer.AnimationManager	AnimationManager (Lcom/github/barteksc/pdfviewer/PDFView;)V
+M	com.github.barteksc.pdfviewer.AnimationManager	isFlinging ()Z
+M	com.github.barteksc.pdfviewer.AnimationManager	startFlingAnimation (IIIIIIII)V
+M	com.github.barteksc.pdfviewer.AnimationManager	startPageFlingAnimation (F)V
+M	com.github.barteksc.pdfviewer.AnimationManager	startXAnimation (FF)V
+M	com.github.barteksc.pdfviewer.AnimationManager	startYAnimation (FF)V
+M	com.github.barteksc.pdfviewer.AnimationManager	startZoomAnimation (FFFF)V
+M	com.github.barteksc.pdfviewer.AnimationManager	stopAll ()V
+M	com.github.barteksc.pdfviewer.AnimationManager	stopFling ()V
+M	com.github.barteksc.pdfviewer.AnimationManager$1	onAnimationEnd (Landroid/animation/Animator;)V
+M	com.github.barteksc.pdfviewer.CacheManager	CacheManager ()V
+M	com.github.barteksc.pdfviewer.CacheManager	cachePart (Lcom/github/barteksc/pdfviewer/model/PagePart;)V
+M	com.github.barteksc.pdfviewer.CacheManager	cacheThumbnail (Lcom/github/barteksc/pdfviewer/model/PagePart;)V
+M	com.github.barteksc.pdfviewer.CacheManager	compare (Lcom/github/barteksc/pdfviewer/model/PagePart;Lcom/github/barteksc/pdfviewer/model/PagePart;)I
+M	com.github.barteksc.pdfviewer.CacheManager	containsThumbnail (ILandroid/graphics/RectF;)Z
+M	com.github.barteksc.pdfviewer.CacheManager	getPageParts ()Ljava/util/List;
+M	com.github.barteksc.pdfviewer.CacheManager	getThumbnails ()Ljava/util/List;
+M	com.github.barteksc.pdfviewer.CacheManager	makeANewSet ()V
+M	com.github.barteksc.pdfviewer.CacheManager	recycle ()V
+M	com.github.barteksc.pdfviewer.CacheManager	upPartIfContained (ILandroid/graphics/RectF;I)Z
+M	com.github.barteksc.pdfviewer.CacheManager$PagePartComparator	compare (Lcom/github/barteksc/pdfviewer/model/PagePart;Lcom/github/barteksc/pdfviewer/model/PagePart;)I
+M	com.github.barteksc.pdfviewer.CacheManager$PagePartComparator	compare (Ljava/lang/Object;Ljava/lang/Object;)I
+M	com.github.barteksc.pdfviewer.DecodingAsyncTask	doInBackground ([Ljava/lang/Object;)Ljava/lang/Object;
+M	com.github.barteksc.pdfviewer.DecodingAsyncTask	doInBackground ([Ljava/lang/Void;)Ljava/lang/Throwable;
+M	com.github.barteksc.pdfviewer.DecodingAsyncTask	onCancelled ()V
+M	com.github.barteksc.pdfviewer.DecodingAsyncTask	onPostExecute (Ljava/lang/Object;)V
+M	com.github.barteksc.pdfviewer.DecodingAsyncTask	onPostExecute (Ljava/lang/Throwable;)V
+M	com.github.barteksc.pdfviewer.DragPinchManager	onDoubleTap (Landroid/view/MotionEvent;)Z
+M	com.github.barteksc.pdfviewer.DragPinchManager	onDoubleTapEvent (Landroid/view/MotionEvent;)Z
+M	com.github.barteksc.pdfviewer.DragPinchManager	onDown (Landroid/view/MotionEvent;)Z
+M	com.github.barteksc.pdfviewer.DragPinchManager	onFling (Landroid/view/MotionEvent;Landroid/view/MotionEvent;FF)Z
+M	com.github.barteksc.pdfviewer.DragPinchManager	onLongPress (Landroid/view/MotionEvent;)V
+M	com.github.barteksc.pdfviewer.DragPinchManager	onScale (Landroid/view/ScaleGestureDetector;)Z
+M	com.github.barteksc.pdfviewer.DragPinchManager	onScaleBegin (Landroid/view/ScaleGestureDetector;)Z
+M	com.github.barteksc.pdfviewer.DragPinchManager	onScaleEnd (Landroid/view/ScaleGestureDetector;)V
+M	com.github.barteksc.pdfviewer.DragPinchManager	onScroll (Landroid/view/MotionEvent;Landroid/view/MotionEvent;FF)Z
+M	com.github.barteksc.pdfviewer.DragPinchManager	onShowPress (Landroid/view/MotionEvent;)V
+M	com.github.barteksc.pdfviewer.DragPinchManager	onSingleTapConfirmed (Landroid/view/MotionEvent;)Z
+M	com.github.barteksc.pdfviewer.DragPinchManager	onSingleTapUp (Landroid/view/MotionEvent;)Z
+M	com.github.barteksc.pdfviewer.DragPinchManager	onTouch (Landroid/view/View;Landroid/view/MotionEvent;)Z
+M	com.github.barteksc.pdfviewer.LegacyPdfDocumentHandle	LegacyPdfDocumentHandle (Lcom/shockwave/pdfium/PdfiumCore;Lcom/shockwave/pdfium/PdfDocument;)V
+M	com.github.barteksc.pdfviewer.LegacyPdfDocumentHandle	close ()V
+M	com.github.barteksc.pdfviewer.LegacyPdfDocumentHandle	getPageCount ()I
+M	com.github.barteksc.pdfviewer.LegacyPdfDocumentHandle	links (I)Ljava/util/List;
+M	com.github.barteksc.pdfviewer.LegacyPdfDocumentHandle	metadata ()Lcom/bilandesign/bilanpdf/engine/PdfMetadata;
+M	com.github.barteksc.pdfviewer.LegacyPdfDocumentHandle	pageInfo (I)Lcom/bilandesign/bilanpdf/engine/PdfPageInfo;
+M	com.github.barteksc.pdfviewer.LegacyPdfDocumentHandle	renderPage (ILcom/bilandesign/bilanpdf/engine/RenderOptions;)Lcom/bilandesign/bilanpdf/engine/RenderResult;
+M	com.github.barteksc.pdfviewer.LegacyPdfDocumentHandle	tableOfContents ()Ljava/util/List;
+M	com.github.barteksc.pdfviewer.LegacyPdfEngine	LegacyPdfEngine (Landroid/content/Context;Lcom/github/barteksc/pdfviewer/source/DocumentSource;)V
+M	com.github.barteksc.pdfviewer.LegacyPdfEngine	open (Lcom/bilandesign/bilanpdf/source/DocumentSource;Ljava/lang/String;)Lcom/bilandesign/bilanpdf/engine/PdfDocumentHandle;
+M	com.github.barteksc.pdfviewer.PDFView	Companion Lcom/github/barteksc/pdfviewer/PDFView$Companion;
+M	com.github.barteksc.pdfviewer.PDFView	DEFAULT_MAX_SCALE F
+M	com.github.barteksc.pdfviewer.PDFView	DEFAULT_MID_SCALE F
+M	com.github.barteksc.pdfviewer.PDFView	DEFAULT_MIN_SCALE F
+M	com.github.barteksc.pdfviewer.PDFView	PDFView (Landroid/content/Context;)V
+M	com.github.barteksc.pdfviewer.PDFView	PDFView (Landroid/content/Context;Landroid/util/AttributeSet;)V
+M	com.github.barteksc.pdfviewer.PDFView	PDFView (Landroid/content/Context;Landroid/util/AttributeSet;I)V
+M	com.github.barteksc.pdfviewer.PDFView	PDFView (Landroid/content/Context;Landroid/util/AttributeSet;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.PDFView	PLACEHOLDER_ASPECT F
+M	com.github.barteksc.pdfviewer.PDFView	access$getScrollHandle$p (Lcom/github/barteksc/pdfviewer/PDFView;)Lcom/github/barteksc/pdfviewer/scroll/ScrollHandle;
+M	com.github.barteksc.pdfviewer.PDFView	access$toLegacy (Lcom/github/barteksc/pdfviewer/PDFView;Lcom/bilandesign/bilanpdf/engine/PdfBookmark;)Lcom/shockwave/pdfium/PdfDocument$Bookmark;
+M	com.github.barteksc.pdfviewer.PDFView	annotationRenderingValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView	antialiasingValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView	autoSpacingValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView	bestQualityValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView	canScrollHorizontally (I)Z
+M	com.github.barteksc.pdfviewer.PDFView	canScrollVertically (I)Z
+M	com.github.barteksc.pdfviewer.PDFView	computeScroll ()V
+M	com.github.barteksc.pdfviewer.PDFView	currentPageValue ()I
+M	com.github.barteksc.pdfviewer.PDFView	currentXOffsetValue ()F
+M	com.github.barteksc.pdfviewer.PDFView	currentYOffsetValue ()F
+M	com.github.barteksc.pdfviewer.PDFView	displayPageForDocumentPage$bilanpdf_compat_androidpdfviewer (I)I
+M	com.github.barteksc.pdfviewer.PDFView	doRenderDuringScale ()Z
+M	com.github.barteksc.pdfviewer.PDFView	documentFitsView ()Z
+M	com.github.barteksc.pdfviewer.PDFView	enableAnnotationRendering (Z)V
+M	com.github.barteksc.pdfviewer.PDFView	enableAntialiasing (Z)V
+M	com.github.barteksc.pdfviewer.PDFView	enableRenderDuringScale (Z)V
+M	com.github.barteksc.pdfviewer.PDFView	fitEachPageValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView	fitToWidth (I)V
+M	com.github.barteksc.pdfviewer.PDFView	fromAsset (Ljava/lang/String;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView	fromBytes ([B)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView	fromFile (Ljava/io/File;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView	fromSource (Lcom/github/barteksc/pdfviewer/source/DocumentSource;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView	fromStream (Ljava/io/InputStream;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView	fromUri (Landroid/net/Uri;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView	fromUrl (Ljava/lang/String;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView	getCurrentPage ()I
+M	com.github.barteksc.pdfviewer.PDFView	getCurrentXOffset ()F
+M	com.github.barteksc.pdfviewer.PDFView	getCurrentYOffset ()F
+M	com.github.barteksc.pdfviewer.PDFView	getDocumentMeta ()Lcom/shockwave/pdfium/PdfDocument$Meta;
+M	com.github.barteksc.pdfviewer.PDFView	getEngine$bilanpdf_compat_androidpdfviewer ()Lcom/bilandesign/bilanpdf/engine/pdfium/PdfiumEngine;
+M	com.github.barteksc.pdfviewer.PDFView	getInner$bilanpdf_compat_androidpdfviewer ()Lcom/bilandesign/bilanpdf/viewer/BilanPdfPageView;
+M	com.github.barteksc.pdfviewer.PDFView	getLinks (I)Ljava/util/List;
+M	com.github.barteksc.pdfviewer.PDFView	getMaxZoom ()F
+M	com.github.barteksc.pdfviewer.PDFView	getMidZoom ()F
+M	com.github.barteksc.pdfviewer.PDFView	getMinZoom ()F
+M	com.github.barteksc.pdfviewer.PDFView	getOwnedDocument$bilanpdf_compat_androidpdfviewer ()Lcom/bilandesign/bilanpdf/BilanPdfDocument;
+M	com.github.barteksc.pdfviewer.PDFView	getPageAtPositionOffset (F)I
+M	com.github.barteksc.pdfviewer.PDFView	getPageCount ()I
+M	com.github.barteksc.pdfviewer.PDFView	getPageFitPolicy ()Lcom/github/barteksc/pdfviewer/util/FitPolicy;
+M	com.github.barteksc.pdfviewer.PDFView	getPageSize (I)Lcom/shockwave/pdfium/util/SizeF;
+M	com.github.barteksc.pdfviewer.PDFView	getPositionOffset ()F
+M	com.github.barteksc.pdfviewer.PDFView	getSpacingPx ()I
+M	com.github.barteksc.pdfviewer.PDFView	getTableOfContents ()Ljava/util/List;
+M	com.github.barteksc.pdfviewer.PDFView	getZoom ()F
+M	com.github.barteksc.pdfviewer.PDFView	isAnnotationRendering ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isAntialiasing ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isAutoSpacingEnabled ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isBestQuality ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isFitEachPage ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isPageFlingEnabled ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isPageSnap ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isRecycled ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isRtlEnabled ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isSwipeEnabled ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isSwipeVertical ()Z
+M	com.github.barteksc.pdfviewer.PDFView	isZooming ()Z
+M	com.github.barteksc.pdfviewer.PDFView	jumpTo (I)V
+M	com.github.barteksc.pdfviewer.PDFView	jumpTo (IZ)V
+M	com.github.barteksc.pdfviewer.PDFView	load$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/PDFView$Configurator;)V
+M	com.github.barteksc.pdfviewer.PDFView	loadPages ()V
+M	com.github.barteksc.pdfviewer.PDFView	maxZoomValue ()F
+M	com.github.barteksc.pdfviewer.PDFView	maxZoomValue (F)V
+M	com.github.barteksc.pdfviewer.PDFView	midZoomValue ()F
+M	com.github.barteksc.pdfviewer.PDFView	midZoomValue (F)V
+M	com.github.barteksc.pdfviewer.PDFView	minZoomValue ()F
+M	com.github.barteksc.pdfviewer.PDFView	minZoomValue (F)V
+M	com.github.barteksc.pdfviewer.PDFView	moveRelativeTo (FF)V
+M	com.github.barteksc.pdfviewer.PDFView	moveTo (FF)V
+M	com.github.barteksc.pdfviewer.PDFView	moveTo (FFZ)V
+M	com.github.barteksc.pdfviewer.PDFView	onAttachedToWindow ()V
+M	com.github.barteksc.pdfviewer.PDFView	onBitmapRendered (Lcom/github/barteksc/pdfviewer/model/PagePart;)V
+M	com.github.barteksc.pdfviewer.PDFView	onDetachedFromWindow ()V
+M	com.github.barteksc.pdfviewer.PDFView	onDraw (Landroid/graphics/Canvas;)V
+M	com.github.barteksc.pdfviewer.PDFView	onRtlPropertiesChanged (I)V
+M	com.github.barteksc.pdfviewer.PDFView	onSizeChanged (IIII)V
+M	com.github.barteksc.pdfviewer.PDFView	pageCountValue ()I
+M	com.github.barteksc.pdfviewer.PDFView	pageFillsScreen ()Z
+M	com.github.barteksc.pdfviewer.PDFView	pageFitPolicyValue ()Lcom/github/barteksc/pdfviewer/util/FitPolicy;
+M	com.github.barteksc.pdfviewer.PDFView	pageFlingValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView	pageSnapValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView	performPageSnap ()V
+M	com.github.barteksc.pdfviewer.PDFView	positionOffsetValue ()F
+M	com.github.barteksc.pdfviewer.PDFView	positionOffsetValue (F)V
+M	com.github.barteksc.pdfviewer.PDFView	recycle ()V
+M	com.github.barteksc.pdfviewer.PDFView	renderDuringScaleValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView	resetZoom ()V
+M	com.github.barteksc.pdfviewer.PDFView	resetZoomWithAnimation ()V
+M	com.github.barteksc.pdfviewer.PDFView	setInner$bilanpdf_compat_androidpdfviewer (Lcom/bilandesign/bilanpdf/viewer/BilanPdfPageView;)V
+M	com.github.barteksc.pdfviewer.PDFView	setMaxZoom (F)V
+M	com.github.barteksc.pdfviewer.PDFView	setMidZoom (F)V
+M	com.github.barteksc.pdfviewer.PDFView	setMinZoom (F)V
+M	com.github.barteksc.pdfviewer.PDFView	setNightMode (Z)V
+M	com.github.barteksc.pdfviewer.PDFView	setOwnedDocument$bilanpdf_compat_androidpdfviewer (Lcom/bilandesign/bilanpdf/BilanPdfDocument;)V
+M	com.github.barteksc.pdfviewer.PDFView	setPageFling (Z)V
+M	com.github.barteksc.pdfviewer.PDFView	setPageSnap (Z)V
+M	com.github.barteksc.pdfviewer.PDFView	setPositionOffset (F)V
+M	com.github.barteksc.pdfviewer.PDFView	setPositionOffset (FZ)V
+M	com.github.barteksc.pdfviewer.PDFView	setRtlEnabled (Z)V
+M	com.github.barteksc.pdfviewer.PDFView	setSwipeEnabled (Z)V
+M	com.github.barteksc.pdfviewer.PDFView	spacingPxValue ()I
+M	com.github.barteksc.pdfviewer.PDFView	stopFling ()V
+M	com.github.barteksc.pdfviewer.PDFView	swipeEnabledValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView	swipeEnabledValue (Z)V
+M	com.github.barteksc.pdfviewer.PDFView	swipeVerticalValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView	toCurrentScale (F)F
+M	com.github.barteksc.pdfviewer.PDFView	toRealScale (F)F
+M	com.github.barteksc.pdfviewer.PDFView	useBestQuality (Z)V
+M	com.github.barteksc.pdfviewer.PDFView	zoomCenteredRelativeTo (FLandroid/graphics/PointF;)V
+M	com.github.barteksc.pdfviewer.PDFView	zoomCenteredTo (FLandroid/graphics/PointF;)V
+M	com.github.barteksc.pdfviewer.PDFView	zoomTo (F)V
+M	com.github.barteksc.pdfviewer.PDFView	zoomValue ()F
+M	com.github.barteksc.pdfviewer.PDFView	zoomWithAnimation (F)V
+M	com.github.barteksc.pdfviewer.PDFView	zoomWithAnimation (FFF)V
+M	com.github.barteksc.pdfviewer.PDFView	zoomingValue ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Companion	PDFView$Companion (Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.PDFView$Companion	toPageFitMode (Lcom/github/barteksc/pdfviewer/util/FitPolicy;)Lcom/bilandesign/bilanpdf/viewer/PageFitMode;
+M	com.github.barteksc.pdfviewer.PDFView$Companion$WhenMappings	$EnumSwitchMapping$0 [I
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	PDFView$Configurator (Lcom/github/barteksc/pdfviewer/PDFView;Lcom/github/barteksc/pdfviewer/source/DocumentSource;Lkotlin/jvm/functions/Function1;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	PDFView$Configurator (Lcom/github/barteksc/pdfviewer/PDFView;Lcom/github/barteksc/pdfviewer/source/DocumentSource;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	autoSpacing (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	defaultPage (I)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	disableLongpress ()Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	enableAnnotationRendering (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	enableAntialiasing (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	enableDoubletap (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	enableSwipe (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	fitEachPage (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getAnnotationRendering$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getAntialiasing$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getAutoSpacingEnabled$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getDefaultPageNumber$bilanpdf_compat_androidpdfviewer ()I
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getDoubleTapEnabled$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getDrawAllListener$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getDrawListener$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getErrorCallback$bilanpdf_compat_androidpdfviewer ()Lkotlin/jvm/functions/Function1;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getFitEachPageEnabled$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getFitPolicy$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/util/FitPolicy;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getLegacySource$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/source/DocumentSource;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getLinkHandlerRef$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/link/LinkHandler;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getLoadListener$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/listener/OnLoadCompleteListener;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getLongPressEnabled$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getLongPressListener$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/listener/OnLongPressListener;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getNightModeEnabled$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getPageChangeListener$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/listener/OnPageChangeListener;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getPageErrorListener$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/listener/OnPageErrorListener;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getPageFlingEnabled$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getPageNumbers$bilanpdf_compat_androidpdfviewer ()[I
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getPageScrollListener$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/listener/OnPageScrollListener;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getPageSnapEnabled$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getPasswordValue$bilanpdf_compat_androidpdfviewer ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getRenderListener$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/listener/OnRenderListener;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getRtlEnabled$bilanpdf_compat_androidpdfviewer ()Ljava/lang/Boolean;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getScrollHandleRef$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/scroll/ScrollHandle;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getSourceFactory$bilanpdf_compat_androidpdfviewer ()Lkotlin/jvm/functions/Function1;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getSpacingDp$bilanpdf_compat_androidpdfviewer ()I
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getSwipeEnabled$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getSwipeHorizontalEnabled$bilanpdf_compat_androidpdfviewer ()Z
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	getTapListener$bilanpdf_compat_androidpdfviewer ()Lcom/github/barteksc/pdfviewer/listener/OnTapListener;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	linkHandler (Lcom/github/barteksc/pdfviewer/link/LinkHandler;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	load ()V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	nightMode (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onDraw (Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onDrawAll (Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onError (Lcom/github/barteksc/pdfviewer/listener/OnErrorListener;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onError (Lkotlin/jvm/functions/Function1;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onLoad (Lcom/github/barteksc/pdfviewer/listener/OnLoadCompleteListener;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onLongPress (Lcom/github/barteksc/pdfviewer/listener/OnLongPressListener;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onPageChange (Lcom/github/barteksc/pdfviewer/listener/OnPageChangeListener;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onPageError (Lcom/github/barteksc/pdfviewer/listener/OnPageErrorListener;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onPageScroll (Lcom/github/barteksc/pdfviewer/listener/OnPageScrollListener;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onRender (Lcom/github/barteksc/pdfviewer/listener/OnRenderListener;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	onTap (Lcom/github/barteksc/pdfviewer/listener/OnTapListener;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	pageFitPolicy (Lcom/github/barteksc/pdfviewer/util/FitPolicy;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	pageFling (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	pageSnap (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	pages ([I)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	password (Ljava/lang/String;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	rtl (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	scrollHandle (Lcom/github/barteksc/pdfviewer/scroll/ScrollHandle;)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setAnnotationRendering$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setAntialiasing$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setAutoSpacingEnabled$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setDefaultPageNumber$bilanpdf_compat_androidpdfviewer (I)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setDoubleTapEnabled$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setDrawAllListener$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setDrawListener$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setErrorCallback$bilanpdf_compat_androidpdfviewer (Lkotlin/jvm/functions/Function1;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setFitEachPageEnabled$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setFitPolicy$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/util/FitPolicy;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setLinkHandlerRef$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/link/LinkHandler;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setLoadListener$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/listener/OnLoadCompleteListener;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setLongPressEnabled$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setLongPressListener$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/listener/OnLongPressListener;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setNightModeEnabled$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setPageChangeListener$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/listener/OnPageChangeListener;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setPageErrorListener$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/listener/OnPageErrorListener;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setPageFlingEnabled$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setPageNumbers$bilanpdf_compat_androidpdfviewer ([I)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setPageScrollListener$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/listener/OnPageScrollListener;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setPageSnapEnabled$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setPasswordValue$bilanpdf_compat_androidpdfviewer (Ljava/lang/String;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setRenderListener$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/listener/OnRenderListener;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setRtlEnabled$bilanpdf_compat_androidpdfviewer (Ljava/lang/Boolean;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setScrollHandleRef$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/scroll/ScrollHandle;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setSpacingDp$bilanpdf_compat_androidpdfviewer (I)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setSwipeEnabled$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setSwipeHorizontalEnabled$bilanpdf_compat_androidpdfviewer (Z)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	setTapListener$bilanpdf_compat_androidpdfviewer (Lcom/github/barteksc/pdfviewer/listener/OnTapListener;)V
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	spacing (I)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$Configurator	swipeHorizontal (Z)Lcom/github/barteksc/pdfviewer/PDFView$Configurator;
+M	com.github.barteksc.pdfviewer.PDFView$getDocumentMeta$1	getAuthor ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PDFView$getDocumentMeta$1	getCreationDate ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PDFView$getDocumentMeta$1	getCreator ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PDFView$getDocumentMeta$1	getKeywords ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PDFView$getDocumentMeta$1	getModDate ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PDFView$getDocumentMeta$1	getProducer ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PDFView$getDocumentMeta$1	getSubject ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PDFView$getDocumentMeta$1	getTitle ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PDFView$toLegacy$1	getChildren ()Ljava/util/List;
+M	com.github.barteksc.pdfviewer.PDFView$toLegacy$1	getPageIdx ()J
+M	com.github.barteksc.pdfviewer.PDFView$toLegacy$1	getTitle ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PDFView$toLegacy$1	hasChildren ()Z
+M	com.github.barteksc.pdfviewer.PDFView$zoomWithAnimation$1$2	onAnimationCancel (Landroid/animation/Animator;)V
+M	com.github.barteksc.pdfviewer.PDFView$zoomWithAnimation$1$2	onAnimationEnd (Landroid/animation/Animator;)V
+M	com.github.barteksc.pdfviewer.PagesLoader	toString ()Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.PdfFile	determineValidPageNumberFrom (I)I
+M	com.github.barteksc.pdfviewer.PdfFile	dispose ()V
+M	com.github.barteksc.pdfviewer.PdfFile	documentPage (I)I
+M	com.github.barteksc.pdfviewer.PdfFile	getBookmarks ()Ljava/util/List;
+M	com.github.barteksc.pdfviewer.PdfFile	getDocLen (F)F
+M	com.github.barteksc.pdfviewer.PdfFile	getMaxPageHeight ()F
+M	com.github.barteksc.pdfviewer.PdfFile	getMaxPageSize ()Lcom/shockwave/pdfium/util/SizeF;
+M	com.github.barteksc.pdfviewer.PdfFile	getMaxPageWidth ()F
+M	com.github.barteksc.pdfviewer.PdfFile	getMetaData ()Lcom/shockwave/pdfium/PdfDocument$Meta;
+M	com.github.barteksc.pdfviewer.PdfFile	getPageAtOffset (FF)I
+M	com.github.barteksc.pdfviewer.PdfFile	getPageLength (IF)F
+M	com.github.barteksc.pdfviewer.PdfFile	getPageLinks (I)Ljava/util/List;
+M	com.github.barteksc.pdfviewer.PdfFile	getPageOffset (IF)F
+M	com.github.barteksc.pdfviewer.PdfFile	getPageSize (I)Lcom/shockwave/pdfium/util/SizeF;
+M	com.github.barteksc.pdfviewer.PdfFile	getPageSpacing (IF)F
+M	com.github.barteksc.pdfviewer.PdfFile	getPagesCount ()I
+M	com.github.barteksc.pdfviewer.PdfFile	getScaledPageSize (IF)Lcom/shockwave/pdfium/util/SizeF;
+M	com.github.barteksc.pdfviewer.PdfFile	getSecondaryPageOffset (IF)F
+M	com.github.barteksc.pdfviewer.PdfFile	mapRectToDevice (IIIIILandroid/graphics/RectF;)Landroid/graphics/RectF;
+M	com.github.barteksc.pdfviewer.PdfFile	openPage (I)Z
+M	com.github.barteksc.pdfviewer.PdfFile	pageHasError (I)Z
+M	com.github.barteksc.pdfviewer.PdfFile	recalculatePageSizes (Lcom/shockwave/pdfium/util/Size;)V
+M	com.github.barteksc.pdfviewer.PdfFile	renderPageBitmap (Landroid/graphics/Bitmap;ILandroid/graphics/Rect;Z)V
+M	com.github.barteksc.pdfviewer.RenderingHandler	handleMessage (Landroid/os/Message;)V
+M	com.github.barteksc.pdfviewer.exception.FileNotFoundException	FileNotFoundException (Ljava/lang/String;)V
+M	com.github.barteksc.pdfviewer.exception.FileNotFoundException	FileNotFoundException (Ljava/lang/String;Ljava/lang/Throwable;)V
+M	com.github.barteksc.pdfviewer.exception.PageRenderingException	PageRenderingException (ILjava/lang/Throwable;)V
+M	com.github.barteksc.pdfviewer.exception.PageRenderingException	getPage ()I
+M	com.github.barteksc.pdfviewer.exception.PageRenderingException	pageValue ()I
+M	com.github.barteksc.pdfviewer.link.DefaultLinkHandler	DefaultLinkHandler (Lcom/github/barteksc/pdfviewer/PDFView;)V
+M	com.github.barteksc.pdfviewer.link.DefaultLinkHandler	handleLinkEvent (Lcom/github/barteksc/pdfviewer/model/LinkTapEvent;)V
+M	com.github.barteksc.pdfviewer.link.LinkHandler	handleLinkEvent (Lcom/github/barteksc/pdfviewer/model/LinkTapEvent;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	Callbacks ()V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	callLinkHandler (Lcom/github/barteksc/pdfviewer/model/LinkTapEvent;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	callOnLoadComplete (I)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	callOnLongPress (Landroid/view/MotionEvent;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	callOnPageChange (II)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	callOnPageError (ILjava/lang/Throwable;)Z
+M	com.github.barteksc.pdfviewer.listener.Callbacks	callOnPageScroll (IF)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	callOnRender (I)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	callOnTap (Landroid/view/MotionEvent;)Z
+M	com.github.barteksc.pdfviewer.listener.Callbacks	getOnDraw ()Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;
+M	com.github.barteksc.pdfviewer.listener.Callbacks	getOnDrawAll ()Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;
+M	com.github.barteksc.pdfviewer.listener.Callbacks	getOnError ()Lcom/github/barteksc/pdfviewer/listener/OnErrorListener;
+M	com.github.barteksc.pdfviewer.listener.Callbacks	onDrawAllSetValue (Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	onDrawAllValue ()Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;
+M	com.github.barteksc.pdfviewer.listener.Callbacks	onDrawSetValue (Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	onDrawValue ()Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;
+M	com.github.barteksc.pdfviewer.listener.Callbacks	onErrorSetValue (Lcom/github/barteksc/pdfviewer/listener/OnErrorListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	onErrorValue ()Lcom/github/barteksc/pdfviewer/listener/OnErrorListener;
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setLinkHandler (Lcom/github/barteksc/pdfviewer/link/LinkHandler;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setOnDraw (Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setOnDrawAll (Lcom/github/barteksc/pdfviewer/listener/OnDrawListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setOnError (Lcom/github/barteksc/pdfviewer/listener/OnErrorListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setOnLoadComplete (Lcom/github/barteksc/pdfviewer/listener/OnLoadCompleteListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setOnLongPress (Lcom/github/barteksc/pdfviewer/listener/OnLongPressListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setOnPageChange (Lcom/github/barteksc/pdfviewer/listener/OnPageChangeListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setOnPageError (Lcom/github/barteksc/pdfviewer/listener/OnPageErrorListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setOnPageScroll (Lcom/github/barteksc/pdfviewer/listener/OnPageScrollListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setOnRender (Lcom/github/barteksc/pdfviewer/listener/OnRenderListener;)V
+M	com.github.barteksc.pdfviewer.listener.Callbacks	setOnTap (Lcom/github/barteksc/pdfviewer/listener/OnTapListener;)V
+M	com.github.barteksc.pdfviewer.listener.OnDrawListener	onLayerDrawn (Landroid/graphics/Canvas;FFI)V
+M	com.github.barteksc.pdfviewer.listener.OnErrorListener	onError (Ljava/lang/Throwable;)V
+M	com.github.barteksc.pdfviewer.listener.OnLoadCompleteListener	loadComplete (I)V
+M	com.github.barteksc.pdfviewer.listener.OnLongPressListener	onLongPress (Landroid/view/MotionEvent;)V
+M	com.github.barteksc.pdfviewer.listener.OnPageChangeListener	onPageChanged (II)V
+M	com.github.barteksc.pdfviewer.listener.OnPageErrorListener	onPageError (ILjava/lang/Throwable;)V
+M	com.github.barteksc.pdfviewer.listener.OnPageScrollListener	onPageScrolled (IF)V
+M	com.github.barteksc.pdfviewer.listener.OnRenderListener	onInitiallyRendered (I)V
+M	com.github.barteksc.pdfviewer.listener.OnTapListener	onTap (Landroid/view/MotionEvent;)Z
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	LinkTapEvent (FFFFLandroid/graphics/RectF;Lcom/shockwave/pdfium/PdfDocument$Link;)V
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	documentXValue ()F
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	documentYValue ()F
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	getDocumentX ()F
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	getDocumentY ()F
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	getLink ()Lcom/shockwave/pdfium/PdfDocument$Link;
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	getMappedLinkRect ()Landroid/graphics/RectF;
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	getOriginalX ()F
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	getOriginalY ()F
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	linkValue ()Lcom/shockwave/pdfium/PdfDocument$Link;
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	mappedLinkRectValue ()Landroid/graphics/RectF;
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	originalXValue ()F
+M	com.github.barteksc.pdfviewer.model.LinkTapEvent	originalYValue ()F
+M	com.github.barteksc.pdfviewer.model.PagePart	PagePart (ILandroid/graphics/Bitmap;Landroid/graphics/RectF;ZI)V
+M	com.github.barteksc.pdfviewer.model.PagePart	cacheOrderSetValue (I)V
+M	com.github.barteksc.pdfviewer.model.PagePart	cacheOrderValue ()I
+M	com.github.barteksc.pdfviewer.model.PagePart	equals (Ljava/lang/Object;)Z
+M	com.github.barteksc.pdfviewer.model.PagePart	getCacheOrder ()I
+M	com.github.barteksc.pdfviewer.model.PagePart	getPage ()I
+M	com.github.barteksc.pdfviewer.model.PagePart	getPageRelativeBounds ()Landroid/graphics/RectF;
+M	com.github.barteksc.pdfviewer.model.PagePart	getRenderedBitmap ()Landroid/graphics/Bitmap;
+M	com.github.barteksc.pdfviewer.model.PagePart	hashCode ()I
+M	com.github.barteksc.pdfviewer.model.PagePart	isThumbnail ()Z
+M	com.github.barteksc.pdfviewer.model.PagePart	pageRelativeBoundsValue ()Landroid/graphics/RectF;
+M	com.github.barteksc.pdfviewer.model.PagePart	pageValue ()I
+M	com.github.barteksc.pdfviewer.model.PagePart	renderedBitmapValue ()Landroid/graphics/Bitmap;
+M	com.github.barteksc.pdfviewer.model.PagePart	setCacheOrder (I)V
+M	com.github.barteksc.pdfviewer.model.PagePart	thumbnailValue ()Z
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	DefaultScrollHandle (Landroid/content/Context;)V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	DefaultScrollHandle (Landroid/content/Context;Z)V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	DefaultScrollHandle (Landroid/content/Context;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	context Landroid/content/Context;
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	destroyLayout ()V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	hide ()V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	hideDelayed ()V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	onTouchEvent (Landroid/view/MotionEvent;)Z
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	setPageNum (I)V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	setScroll (F)V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	setTextColor (I)V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	setTextSize (I)V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	setupLayout (Lcom/github/barteksc/pdfviewer/PDFView;)V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	show ()V
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	shown ()Z
+M	com.github.barteksc.pdfviewer.scroll.DefaultScrollHandle	textView Landroid/widget/TextView;
+M	com.github.barteksc.pdfviewer.scroll.ScrollHandle	destroyLayout ()V
+M	com.github.barteksc.pdfviewer.scroll.ScrollHandle	hide ()V
+M	com.github.barteksc.pdfviewer.scroll.ScrollHandle	hideDelayed ()V
+M	com.github.barteksc.pdfviewer.scroll.ScrollHandle	setPageNum (I)V
+M	com.github.barteksc.pdfviewer.scroll.ScrollHandle	setScroll (F)V
+M	com.github.barteksc.pdfviewer.scroll.ScrollHandle	setupLayout (Lcom/github/barteksc/pdfviewer/PDFView;)V
+M	com.github.barteksc.pdfviewer.scroll.ScrollHandle	show ()V
+M	com.github.barteksc.pdfviewer.scroll.ScrollHandle	shown ()Z
+M	com.github.barteksc.pdfviewer.source.AssetSource	AssetSource (Ljava/lang/String;)V
+M	com.github.barteksc.pdfviewer.source.AssetSource	createDocument (Landroid/content/Context;Lcom/shockwave/pdfium/PdfiumCore;Ljava/lang/String;)Lcom/shockwave/pdfium/PdfDocument;
+M	com.github.barteksc.pdfviewer.source.AssetSource	toBilanSource (Landroid/content/Context;)Lcom/bilandesign/bilanpdf/source/DocumentSource;
+M	com.github.barteksc.pdfviewer.source.BilanBackedSource	toBilanSource (Landroid/content/Context;)Lcom/bilandesign/bilanpdf/source/DocumentSource;
+M	com.github.barteksc.pdfviewer.source.ByteArraySource	ByteArraySource ([B)V
+M	com.github.barteksc.pdfviewer.source.ByteArraySource	createDocument (Landroid/content/Context;Lcom/shockwave/pdfium/PdfiumCore;Ljava/lang/String;)Lcom/shockwave/pdfium/PdfDocument;
+M	com.github.barteksc.pdfviewer.source.ByteArraySource	toBilanSource (Landroid/content/Context;)Lcom/bilandesign/bilanpdf/source/DocumentSource;
+M	com.github.barteksc.pdfviewer.source.DocumentSource	createDocument (Landroid/content/Context;Lcom/shockwave/pdfium/PdfiumCore;Ljava/lang/String;)Lcom/shockwave/pdfium/PdfDocument;
+M	com.github.barteksc.pdfviewer.source.FileSource	FileSource (Ljava/io/File;)V
+M	com.github.barteksc.pdfviewer.source.FileSource	createDocument (Landroid/content/Context;Lcom/shockwave/pdfium/PdfiumCore;Ljava/lang/String;)Lcom/shockwave/pdfium/PdfDocument;
+M	com.github.barteksc.pdfviewer.source.FileSource	toBilanSource (Landroid/content/Context;)Lcom/bilandesign/bilanpdf/source/DocumentSource;
+M	com.github.barteksc.pdfviewer.source.InputStreamSource	InputStreamSource (Ljava/io/InputStream;)V
+M	com.github.barteksc.pdfviewer.source.InputStreamSource	createDocument (Landroid/content/Context;Lcom/shockwave/pdfium/PdfiumCore;Ljava/lang/String;)Lcom/shockwave/pdfium/PdfDocument;
+M	com.github.barteksc.pdfviewer.source.InputStreamSource	toBilanSource (Landroid/content/Context;)Lcom/bilandesign/bilanpdf/source/DocumentSource;
+M	com.github.barteksc.pdfviewer.source.UriSource	UriSource (Landroid/net/Uri;)V
+M	com.github.barteksc.pdfviewer.source.UriSource	createDocument (Landroid/content/Context;Lcom/shockwave/pdfium/PdfiumCore;Ljava/lang/String;)Lcom/shockwave/pdfium/PdfDocument;
+M	com.github.barteksc.pdfviewer.source.UriSource	toBilanSource (Landroid/content/Context;)Lcom/bilandesign/bilanpdf/source/DocumentSource;
+M	com.github.barteksc.pdfviewer.source.UrlSource	UrlSource (Ljava/lang/String;)V
+M	com.github.barteksc.pdfviewer.source.UrlSource	createDocument (Landroid/content/Context;Lcom/shockwave/pdfium/PdfiumCore;Ljava/lang/String;)Lcom/shockwave/pdfium/PdfDocument;
+M	com.github.barteksc.pdfviewer.source.UrlSource	toBilanSource (Landroid/content/Context;)Lcom/bilandesign/bilanpdf/source/DocumentSource;
+M	com.github.barteksc.pdfviewer.util.ArrayUtils	Companion Lcom/github/barteksc/pdfviewer/util/ArrayUtils$Companion;
+M	com.github.barteksc.pdfviewer.util.ArrayUtils	arrayToString ([I)Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.util.ArrayUtils	calculateIndexesInDuplicateArray ([I)[I
+M	com.github.barteksc.pdfviewer.util.ArrayUtils	deleteDuplicatedPages ([I)[I
+M	com.github.barteksc.pdfviewer.util.ArrayUtils$Companion	ArrayUtils$Companion (Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.util.ArrayUtils$Companion	arrayToString ([I)Ljava/lang/String;
+M	com.github.barteksc.pdfviewer.util.ArrayUtils$Companion	calculateIndexesInDuplicateArray ([I)[I
+M	com.github.barteksc.pdfviewer.util.ArrayUtils$Companion	deleteDuplicatedPages ([I)[I
+M	com.github.barteksc.pdfviewer.util.Constants	Companion Lcom/github/barteksc/pdfviewer/util/Constants$Companion;
+M	com.github.barteksc.pdfviewer.util.Constants	Constants ()V
+M	com.github.barteksc.pdfviewer.util.Constants	DEBUG_MODE Z
+M	com.github.barteksc.pdfviewer.util.Constants	PART_SIZE F
+M	com.github.barteksc.pdfviewer.util.Constants	PRELOAD_OFFSET I
+M	com.github.barteksc.pdfviewer.util.Constants	THUMBNAIL_RATIO F
+M	com.github.barteksc.pdfviewer.util.Constants$Cache	CACHE_SIZE I
+M	com.github.barteksc.pdfviewer.util.Constants$Cache	Companion Lcom/github/barteksc/pdfviewer/util/Constants$Cache$Companion;
+M	com.github.barteksc.pdfviewer.util.Constants$Cache	Constants$Cache ()V
+M	com.github.barteksc.pdfviewer.util.Constants$Cache	THUMBNAILS_CACHE_SIZE I
+M	com.github.barteksc.pdfviewer.util.Constants$Cache$Companion	Constants$Cache$Companion (Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.util.Constants$Companion	Constants$Companion (Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.util.Constants$Pinch	Companion Lcom/github/barteksc/pdfviewer/util/Constants$Pinch$Companion;
+M	com.github.barteksc.pdfviewer.util.Constants$Pinch	Constants$Pinch ()V
+M	com.github.barteksc.pdfviewer.util.Constants$Pinch	MAXIMUM_ZOOM F
+M	com.github.barteksc.pdfviewer.util.Constants$Pinch	MINIMUM_ZOOM F
+M	com.github.barteksc.pdfviewer.util.Constants$Pinch$Companion	Constants$Pinch$Companion (Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.util.FileUtils	Companion Lcom/github/barteksc/pdfviewer/util/FileUtils$Companion;
+M	com.github.barteksc.pdfviewer.util.FileUtils	copy (Ljava/io/InputStream;Ljava/io/File;)V
+M	com.github.barteksc.pdfviewer.util.FileUtils	fileFromAsset (Landroid/content/Context;Ljava/lang/String;)Ljava/io/File;
+M	com.github.barteksc.pdfviewer.util.FileUtils$Companion	FileUtils$Companion (Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.util.FileUtils$Companion	copy (Ljava/io/InputStream;Ljava/io/File;)V
+M	com.github.barteksc.pdfviewer.util.FileUtils$Companion	fileFromAsset (Landroid/content/Context;Ljava/lang/String;)Ljava/io/File;
+M	com.github.barteksc.pdfviewer.util.FitPolicy	BOTH Lcom/github/barteksc/pdfviewer/util/FitPolicy;
+M	com.github.barteksc.pdfviewer.util.FitPolicy	HEIGHT Lcom/github/barteksc/pdfviewer/util/FitPolicy;
+M	com.github.barteksc.pdfviewer.util.FitPolicy	WIDTH Lcom/github/barteksc/pdfviewer/util/FitPolicy;
+M	com.github.barteksc.pdfviewer.util.FitPolicy	getEntries ()Lkotlin/enums/EnumEntries;
+M	com.github.barteksc.pdfviewer.util.FitPolicy	valueOf (Ljava/lang/String;)Lcom/github/barteksc/pdfviewer/util/FitPolicy;
+M	com.github.barteksc.pdfviewer.util.FitPolicy	values ()[Lcom/github/barteksc/pdfviewer/util/FitPolicy;
+M	com.github.barteksc.pdfviewer.util.MathUtils	Companion Lcom/github/barteksc/pdfviewer/util/MathUtils$Companion;
+M	com.github.barteksc.pdfviewer.util.MathUtils	ceil (F)I
+M	com.github.barteksc.pdfviewer.util.MathUtils	floor (F)I
+M	com.github.barteksc.pdfviewer.util.MathUtils	limit (FFF)F
+M	com.github.barteksc.pdfviewer.util.MathUtils	limit (III)I
+M	com.github.barteksc.pdfviewer.util.MathUtils	max (FF)F
+M	com.github.barteksc.pdfviewer.util.MathUtils	max (II)I
+M	com.github.barteksc.pdfviewer.util.MathUtils	min (FF)F
+M	com.github.barteksc.pdfviewer.util.MathUtils	min (II)I
+M	com.github.barteksc.pdfviewer.util.MathUtils$Companion	MathUtils$Companion (Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.util.MathUtils$Companion	ceil (F)I
+M	com.github.barteksc.pdfviewer.util.MathUtils$Companion	floor (F)I
+M	com.github.barteksc.pdfviewer.util.MathUtils$Companion	limit (FFF)F
+M	com.github.barteksc.pdfviewer.util.MathUtils$Companion	limit (III)I
+M	com.github.barteksc.pdfviewer.util.MathUtils$Companion	max (FF)F
+M	com.github.barteksc.pdfviewer.util.MathUtils$Companion	max (II)I
+M	com.github.barteksc.pdfviewer.util.MathUtils$Companion	min (FF)F
+M	com.github.barteksc.pdfviewer.util.MathUtils$Companion	min (II)I
+M	com.github.barteksc.pdfviewer.util.PageSizeCalculator	PageSizeCalculator (Lcom/github/barteksc/pdfviewer/util/FitPolicy;Lcom/shockwave/pdfium/util/Size;Lcom/shockwave/pdfium/util/Size;Lcom/shockwave/pdfium/util/Size;Z)V
+M	com.github.barteksc.pdfviewer.util.PageSizeCalculator	calculate (Lcom/shockwave/pdfium/util/Size;)Lcom/shockwave/pdfium/util/SizeF;
+M	com.github.barteksc.pdfviewer.util.PageSizeCalculator	getOptimalMaxHeightPageSize ()Lcom/shockwave/pdfium/util/SizeF;
+M	com.github.barteksc.pdfviewer.util.PageSizeCalculator	getOptimalMaxWidthPageSize ()Lcom/shockwave/pdfium/util/SizeF;
+M	com.github.barteksc.pdfviewer.util.PageSizeCalculator$WhenMappings	$EnumSwitchMapping$0 [I
+M	com.github.barteksc.pdfviewer.util.SnapEdge	CENTER Lcom/github/barteksc/pdfviewer/util/SnapEdge;
+M	com.github.barteksc.pdfviewer.util.SnapEdge	END Lcom/github/barteksc/pdfviewer/util/SnapEdge;
+M	com.github.barteksc.pdfviewer.util.SnapEdge	NONE Lcom/github/barteksc/pdfviewer/util/SnapEdge;
+M	com.github.barteksc.pdfviewer.util.SnapEdge	START Lcom/github/barteksc/pdfviewer/util/SnapEdge;
+M	com.github.barteksc.pdfviewer.util.SnapEdge	getEntries ()Lkotlin/enums/EnumEntries;
+M	com.github.barteksc.pdfviewer.util.SnapEdge	valueOf (Ljava/lang/String;)Lcom/github/barteksc/pdfviewer/util/SnapEdge;
+M	com.github.barteksc.pdfviewer.util.SnapEdge	values ()[Lcom/github/barteksc/pdfviewer/util/SnapEdge;
+M	com.github.barteksc.pdfviewer.util.Util	Companion Lcom/github/barteksc/pdfviewer/util/Util$Companion;
+M	com.github.barteksc.pdfviewer.util.Util	Util ()V
+M	com.github.barteksc.pdfviewer.util.Util	getDP (Landroid/content/Context;I)I
+M	com.github.barteksc.pdfviewer.util.Util	toByteArray (Ljava/io/InputStream;)[B
+M	com.github.barteksc.pdfviewer.util.Util$Companion	Util$Companion (Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+M	com.github.barteksc.pdfviewer.util.Util$Companion	getDP (Landroid/content/Context;I)I
+M	com.github.barteksc.pdfviewer.util.Util$Companion	toByteArray (Ljava/io/InputStream;)[B
