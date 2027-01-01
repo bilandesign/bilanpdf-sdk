@@ -78,7 +78,7 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 6. مقارنة سمة `messageDigest` ببصمة المحتوى الموقّع.
 7. التحقق من الطابع الزمني المضمّن في CMS (`id-aa-signatureTimeStampToken`) عند وجوده: بصمة التوقيع، توقيع الرمز، وسلسلة TSA وEKU `id-kp-timeStamping`؛ تُعرض النتيجة في `embeddedTimestampValid`/`embeddedTimestampTime` وتدخل في `valid`.
 8. `coversWholeDocument` يعتمد على وصول نهاية المقطع الثاني إلى EOF؛ سلامة الفجوة نفسها يغطيها `contentsGapValid`.
-9. سلسلة الثقة PKIX اختيارياً عند تمرير جذور ثقة، مع تعطيل فحص الإبطال (لا CRL/OCSP). يطابق المتحقق الشهادة بـ Issuer/Serial أو SubjectKeyIdentifier الاحتياطي، وتُختبر سلسلة Root→Intermediate→Leaf والشهادة المنتهية.
+9. سلسلة الثقة PKIX اختيارياً عند تمرير جذور ثقة، مع تعطيل فحص الإبطال (لا CRL/OCSP). يطابق المتحقق الشهادة بـ Issuer/Serial أو SubjectKeyIdentifier الاحتياطي، ويضم شهادات DSS المضمنة في PDF إلى مجموعة بناء السلسلة، وتُختبر سلسلة Root→Intermediate→Leaf والشهادة المنتهية.
 
 ## الأمان
 
@@ -93,7 +93,7 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 - OCSP: يُقرأ رابط AIA من الشهادة، ويُبنى `OCSPReq` بـ BouncyCastle، ويُرسل POST، ويُقبل الرد بنيويًا إذا حلّ كـ `OCSPResp` وأعطى `BasicOCSPResp`؛ وتُخزَّن استجابة `OCSPResponse` الكاملة (`OCSPResp.encoded`) في مادة DSS، وليس `BasicOCSPResp` المجردة. لا يتحقق التنفيذ من توقيع OCSP أو حالة الشهادة أو nonce؛ والتوافق الخارجي مع DSS/Adobe ما زال غير مختبر.
 - CRL: يُقرأ أول رابط URI من CRL Distribution Points، ويُقبل المحتوى فقط إذا حلّ كـ X.509 CRL.
 - النقل عبر `HttpTransport` قابل للاستبدال، لذا يُختبر بلا شبكة. `UrlConnectionTransport` و`HttpTimestampSource` يفرضان حدًا افتراضيًا 8 MiB لكل استجابة (قابل للضبط عبر `maxResponseBytes`) ويقرآن الاستجابة تدريجيًا دون تجاوز الحد؛ المتحكم المخصص مسؤول عن فرض حدّه.
-- المادة الناتجة تُمرَّر إلى `PdfLtv.addValidationInfo` مع الشهادات لبناء DSS + VRI. الكتابة الحالية تُنشئ VRI لتوقيع واحد فقط وتحسب المفتاح من محتوى `/Contents` بعد قص الحشو؛ التوافق مع مفاتيح VRI الخاصة بـ DSS/Adobe يحتاج تحققًا خارجيًا.
+- المادة الناتجة تُمرَّر إلى `PdfLtv.addValidationInfo` مع الشهادات لبناء DSS + VRI. الكتابة الحالية تُنشئ VRI لتوقيع واحد فقط، لكنها تنشر قاموس VRI نفسه تحت مفتاحي SHA-1 للمحتوى الخام كما يخزنه PDFBox ولـDER المقصوص من الحشو؛ لزيادة احتمال التوافق مع تفسيرات DSS/Adobe. التحقق الخارجي من تطابق المفاتيح ما زال مطلوبًا.
 
 ## طابع الأرشيف (PAdES-LTA)
 
@@ -108,10 +108,11 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 - دعم حقول AcroForm Signature متاح عبر `signatureFieldName`، وDocMDP وFieldMDP مدعومان عند التوقيع والقراءة، ولا توجد واجهة لتوقيع أسماء متعددة في القارئ.
 - التوقيع يحمي البايتات فقط؛ ما يُعرض للمستخدم هو مسؤولية العارض.
 - التوقيع غير المرئي داخل حقل موجود يضبط مستطيل الـwidget إلى صفر حسب سلوك PDFBox القياسي.
-- التصنيف الكامل لما يُسمح به بعد التوقيع وفق DocMDP (تحليل كل تحديث تزايدي) غير منفذ؛ المتاح هو مستوى DocMDP و`coversWholeDocument`. مرجع FieldMDP يحمل الآن `/Data`، لكن إنفاذ قيود الحقول بعد التوقيع غير موجود.
+- التصنيف الكامل لما يُسمح به بعد التوقيع وفق DocMDP (تحليل كل تحديث تزايدي) غير منفذ؛ المتاح هو مستوى DocMDP و`coversWholeDocument`. مرجع FieldMDP يحمل `/Data`، لكن إنفاذ قيود الحقول بعد التوقيع غير موجود.
+- المتحقق يستهلك شهادات DSS لبناء السلسلة فقط؛ لا يتحقق بعد من OCSP/CRL المضمنين في DSS أثناء التحقق، ولا يقرأ VRI كمدخل للتحقق.
 
 ## التحقق
 
-- 48 اختبار JVM (29 في `PdfSignatureTest`، و9 في `RevocationTest`، و9 في `SignatureByteRangeTest`، و1 في `SignatureSampleGeneratorTest`): التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12 ومسح كلمة المرور، `ETSI.CAdES.detached` وESS `signing-certificate-v2`، طابع RFC 3161 الصالح والفاسد، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL ورفض الاستجابات التالفة، اختبار OCSP إيجابي يثبت تخزين `OCSPResponse` الكامل، حدود استجابة `UrlConnectionTransport`/`HttpTimestampSource`، التحقق من فجوة ByteRange/Contents (حالات صحيحة ومحقونة وغير مطابقة)، `/Data` في FieldMDP، مولّد عينات التحقق الخارجي، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، قائمة حقول التوقيع، وإنشاء والتحقق من توقيع DocMDP وكشف التغييرات اللاحقة ورفضه بعد توقيع سابق، وFieldMDP (Include/All/رفض الخيارات غير الصالحة). تغطي اختبارات الخوارزميات أيضًا EC وDSA (بمعرّف SHA-256/DSA الحديث) وEd25519 وRSA-PSS، وسلسلة Root→Intermediate→Leaf، ورفض الثقة في شهادة منتهية مع بقاء سلامة التوقيع الرياضي صحيحة.
+- 50 اختبار JVM (31 في `PdfSignatureTest`، و9 في `RevocationTest`، و9 في `SignatureByteRangeTest`، و1 في `SignatureSampleGeneratorTest`): التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12 ومسح كلمة المرور، `ETSI.CAdES.detached` وESS `signing-certificate-v2`، طابع RFC 3161 الصالح والفاسد، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL ورفض الاستجابات التالفة، اختبار OCSP إيجابي يثبت تخزين `OCSPResponse` الكامل، حدود استجابة `UrlConnectionTransport`/`HttpTimestampSource`، التحقق من فجوة ByteRange/Contents (حالات صحيحة ومحقونة وغير مطابقة)، `/Data` في FieldMDP، مولّد عينات التحقق الخارجي، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، قائمة حقول التوقيع، وإنشاء والتحقق من توقيع DocMDP وكشف التغييرات اللاحقة ورفضه بعد توقيع سابق، وFieldMDP (Include/All/رفض الخيارات غير الصالحة). تغطي اختبارات الخوارزميات أيضًا EC وDSA (بمعرّف SHA-256/DSA الحديث) وEd25519 وRSA-PSS، وسلسلة Root→Intermediate→Leaf، ورفض الثقة في شهادة منتهية مع بقاء سلامة التوقيع الرياضي صحيحة، واستكمال سلسلة ناقصة عبر شهادات DSS، ووجود مفتاحي VRI الخام/المقصوص.
 - اختبارا جهاز على محاكي 16 KB: توقيع غير مرئي وتحقق/ثقة/كشف تعديل، وتوقيع مرئي مع التحقق من مستطيل الـ widget.
 - مولّد عينات التحقق الخارجي: `tools/validation/generate-signature-samples.ps1` (يشغّل `SignatureSampleGeneratorTest` مع `-Dbilanpdf.samplesDir`).

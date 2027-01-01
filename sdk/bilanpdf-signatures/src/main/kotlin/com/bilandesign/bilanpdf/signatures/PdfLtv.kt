@@ -196,20 +196,38 @@ object PdfLtv {
         val trimmed = DerContents.trim(contents)
         if (trimmed.isEmpty()) return
 
-        val digest = java.security.MessageDigest.getInstance("SHA-1").digest(trimmed)
-        val key = digest.joinToString("") { "%02X".format(it) }
+        // Different validators historically hash either the raw /Contents
+        // value as stored by PDFBox (including reserved zero padding) or the
+        // trimmed DER CMS object. Publish the same VRI dictionary under both
+        // keys; DSS/Adobe can then resolve it regardless of that interpretation.
+        val trimmedKey = sha1Hex(trimmed)
+        val rawKey = sha1Hex(contents)
 
         val vri = (dss.getDictionaryObject(VRI) as? COSDictionary)
             ?: COSDictionary().also { dss.setItem(VRI, it) }
-        val entry = (vri.getDictionaryObject(COSName.getPDFName(key)) as? COSDictionary)
-            ?: COSDictionary().also { vri.setItem(COSName.getPDFName(key), it) }
+        val existingEntry = sequenceOf(trimmedKey, rawKey)
+            .mapNotNull { key ->
+                vri.getDictionaryObject(COSName.getPDFName(key)) as? COSDictionary
+            }
+            .firstOrNull()
+        val entry = existingEntry ?: COSDictionary()
 
         addReferences(entry, CERT, certificates)
         addReferences(entry, OCSP, ocsps)
         addReferences(entry, CRL, crls)
 
+        vri.setItem(COSName.getPDFName(trimmedKey), entry)
+        if (rawKey != trimmedKey) {
+            vri.setItem(COSName.getPDFName(rawKey), entry)
+        }
+
         vri.isNeedToBeUpdated = true
         entry.isNeedToBeUpdated = true
+    }
+
+    private fun sha1Hex(bytes: ByteArray): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-1").digest(bytes)
+        return digest.joinToString("") { "%02X".format(it) }
     }
 
     private fun addReferences(entry: COSDictionary, key: COSName, streams: List<COSStream>) {

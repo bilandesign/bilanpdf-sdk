@@ -105,8 +105,10 @@ object PdfSignatureVerifier {
     ): List<PdfSignatureInfo> {
         try {
             PDDocument.load(pdf).use { document ->
+                val dssCertificates = runCatching { extractDssCertificates(document) }
+                    .getOrDefault(emptyList())
                 val dictionaries = document.signatureDictionaries
-                return dictionaries.map { info(it, pdf, trustedRoots) }
+                return dictionaries.map { info(it, pdf, trustedRoots, dssCertificates) }
             }
         } catch (e: PdfSignatureException) {
             throw e
@@ -170,7 +172,8 @@ object PdfSignatureVerifier {
     private fun info(
         signature: PDSignature,
         pdf: ByteArray,
-        trustedRoots: Set<X509Certificate>
+        trustedRoots: Set<X509Certificate>,
+        dssCertificates: List<X509Certificate> = emptyList()
     ): PdfSignatureInfo {
         val range = signature.byteRange
         if (range == null || range.size != 4 ||
@@ -216,13 +219,19 @@ object PdfSignatureVerifier {
             it as? X509CertificateHolder
         }
         val converter = JcaX509CertificateConverter().setProvider(provider)
-        val allCertificates = holders.mapNotNull {
+        val cmsCertificates = holders.mapNotNull {
             try {
                 converter.getCertificate(it)
             } catch (_: Throwable) {
                 null
             }
         }
+        // DSS certificates are part of the same PDF revision and may carry the
+        // intermediate/root certificates omitted from the CMS SignedData.
+        val allCertificates = (cmsCertificates + dssCertificates)
+            .distinctBy { certificate ->
+                MessageDigest.getInstance("SHA-256").digest(certificate.encoded).toList()
+            }
 
         val signers = cms.signerInfos.signers.toList()
         var allSignaturesValid = signers.isNotEmpty()
@@ -633,6 +642,29 @@ object PdfSignatureVerifier {
         else -> null
     }
 
+    /** Reads X.509 certificates embedded in the PDF Document Security Store. */
+    private fun extractDssCertificates(document: PDDocument): List<X509Certificate> {
+        val catalog = document.documentCatalog.cosObject
+        val dss = catalog.getDictionaryObject(COSName.getPDFName("DSS")) as? COSDictionary
+            ?: return emptyList()
+        val certs = dss.getDictionaryObject(COSName.getPDFName("Certs")) as? COSArray
+            ?: return emptyList()
+        val factory = CertificateFactory.getInstance("X.509")
+        val result = ArrayList<X509Certificate>(certs.size())
+        for (index in 0 until certs.size()) {
+            val stream = certs.getObject(index) as? com.tom_roush.pdfbox.cos.COSStream
+                ?: continue
+            try {
+                stream.createInputStream().use { input ->
+                    result += factory.generateCertificate(input) as X509Certificate
+                }
+            } catch (_: Throwable) {
+                // Ignore one malformed DSS certificate; CMS/trust anchors remain.
+            }
+        }
+        return result
+    }
+
     private fun chainTrusted(
         leaf: X509Certificate,
         allCertificates: List<X509Certificate>,
@@ -653,7 +685,12 @@ object PdfSignatureVerifier {
             remaining.remove(issuer)
         }
         return try {
-            val path = CertificateFactory.getInstance("X.509").generateCertPath(ordered)
+            val trustedEncoded = trustedRoots.map { it.encoded.toList() }.toSet()
+            // PKIX CertPath contains the leaf/intermediates; the trust anchor
+            // is supplied separately and should not be a path member.
+            val pathCertificates = ordered.filterNot { it.encoded.toList() in trustedEncoded }
+            val path = CertificateFactory.getInstance("X.509")
+                .generateCertPath(pathCertificates)
             val anchors = trustedRoots.map { TrustAnchor(it, null) }.toSet()
             val params = PKIXParameters(anchors).apply { isRevocationEnabled = false }
             CertPathValidator.getInstance("PKIX").validate(path, params)

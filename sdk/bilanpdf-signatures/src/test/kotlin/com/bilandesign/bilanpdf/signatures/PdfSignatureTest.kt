@@ -968,6 +968,97 @@ class PdfSignatureTest {
         assertEquals(false, info.chainTrusted)
     }
 
+    @Test
+    fun `DSS certificates complete a missing intermediate chain`() {
+        val rootKey = keyPairFor("RSA")
+        val rootName = X500Name("CN=DSS Root CA, O=BilanPDF Test")
+        val rootCert = certificate(rootName, rootName, rootKey.public, rootKey.private, true)
+
+        val intermediateKey = keyPairFor("RSA")
+        val intermediateName = X500Name("CN=DSS Intermediate CA, O=BilanPDF Test")
+        val intermediateCert = certificate(
+            intermediateName,
+            rootName,
+            intermediateKey.public,
+            rootKey.private,
+            true
+        )
+
+        val leafKey = keyPairFor("RSA")
+        val leafName = X500Name("CN=DSS Leaf, O=BilanPDF Test")
+        val leafCert = certificate(
+            leafName,
+            intermediateName,
+            leafKey.public,
+            intermediateKey.private,
+            false
+        )
+
+        // The CMS only carries the leaf; DSS must supply intermediate/root.
+        val leafOnlyCredentials = SignerCredentials(leafKey.private, listOf(leafCert))
+        val out = ByteArrayOutputStream()
+        PdfSigner.sign(
+            ByteArrayInputStream(samplePdf()),
+            out,
+            leafOnlyCredentials,
+            PdfSignatureOptions()
+        )
+        val signed = out.toByteArray()
+        assertEquals(
+            false,
+            PdfSignatureVerifier.verifyLast(signed, setOf(rootCert)).chainTrusted
+        )
+
+        val withDss = PdfLtv.addValidationInfo(
+            signed,
+            LtvMaterial(
+                certificates = listOf(
+                    leafCert.encoded,
+                    intermediateCert.encoded,
+                    rootCert.encoded
+                )
+            )
+        )
+        val verified = PdfSignatureVerifier.verifyLast(withDss, setOf(rootCert))
+        assertTrue(verified.valid)
+        assertEquals(true, verified.chainTrusted)
+    }
+
+    @Test
+    fun `DSS VRI is published under raw and trimmed content keys`() {
+        val identity = newIdentity("VRI Keys")
+        val signed = sign(samplePdf(), identity, PdfSignatureOptions())
+        val enriched = PdfLtv.addValidationInfo(
+            signed,
+            LtvMaterial(certificates = listOf(identity.certificate.encoded))
+        )
+
+        PDDocument.load(enriched).use { document ->
+            val signature = document.signatureDictionaries.last()
+            val contents = signature.contents
+            assertNotNull(contents)
+            val rawKey = sha1Hex(contents!!)
+            val trimmedKey = sha1Hex(DerContents.trim(contents))
+            val dss = document.documentCatalog.cosObject
+                .getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.getPDFName("DSS"))
+                as com.tom_roush.pdfbox.cos.COSDictionary
+            val vri = dss.getDictionaryObject(
+                com.tom_roush.pdfbox.cos.COSName.getPDFName("VRI")
+            ) as com.tom_roush.pdfbox.cos.COSDictionary
+
+            assertNotNull("missing raw-content VRI key $rawKey", vri.getDictionaryObject(
+                com.tom_roush.pdfbox.cos.COSName.getPDFName(rawKey)
+            ))
+            assertNotNull("missing trimmed-content VRI key $trimmedKey", vri.getDictionaryObject(
+                com.tom_roush.pdfbox.cos.COSName.getPDFName(trimmedKey)
+            ))
+        }
+    }
+
+    private fun sha1Hex(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-1").digest(bytes)
+            .joinToString("") { "%02X".format(it.toInt() and 0xFF) }
+
     private fun identityForAlgorithm(algorithm: String): Identity {
         val keyPair = keyPairFor(algorithm)
         val name = X500Name("CN=$algorithm Signer, O=BilanPDF Test")

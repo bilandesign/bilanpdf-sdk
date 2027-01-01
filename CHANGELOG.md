@@ -39,6 +39,9 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   to SubjectKeyIdentifier matching when issuer/serial does not match. Tests
   cover EC, DSA, Ed25519 and RSA-PSS signatures, a Root→Intermediate→Leaf chain,
   and an expired leaf whose CMS signature remains valid but is not trusted.
+  DSS-embedded certificates now participate in chain building, and VRI entries
+  are published under both raw and trimmed `/Contents` SHA-1 keys for broader
+  DSS/Adobe compatibility.
 
 ### Fixed
 
