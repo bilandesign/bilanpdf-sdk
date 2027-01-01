@@ -8,6 +8,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Reproducible compatibility public-API check:** added
+  `tools/compat/check-public-api.ps1` and the committed
+  `tools/compat/public-api-compat.txt` snapshot (62 classes / 502 public or
+  protected members, verified by CI), with optional comparison against an
+  original AndroidPdfViewer AAR. Against `3.2.0-beta06` it reports zero missing
+  members on shared classes and lists only the 15 absent internal nested or
+  anonymous types. Documentation now also spells out the compatibility draw
+  callback/clipping behavior and the 512 viewer vs 256 compatibility tile size.
 - **PAdES-oriented signing and external validation samples:**
   `PdfSigner` now writes `SubFilter /ETSI.CAdES.detached` with an ESS
   `signing-certificate-v2` signed attribute (SHA-256 hash of the signer
