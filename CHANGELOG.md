@@ -88,6 +88,10 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Fixed
 
+- **Bounded image decoding for stamps:** `stampImage` now uses the same
+  bounds/subsampling decoder as `imagesToPdf`, capping oversized source
+  images at 2048px on the longest side before embedding instead of decoding the
+  full bitmap. Instrumented tests now cover 2560×1440 inputs for both paths.
 - **Owner/user password removal coverage:** `removePassword` is documented as
   accepting any valid owner or user password (the API does not expose the role),
   and an instrumented test now creates distinct owner/user passwords and verifies

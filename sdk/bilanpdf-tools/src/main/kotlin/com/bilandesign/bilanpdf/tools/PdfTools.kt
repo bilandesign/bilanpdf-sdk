@@ -1061,9 +1061,9 @@ class PdfTools @JvmOverloads constructor(
             val page = document.pages[placement.pageIndex]
             val space = rotatedPageSpace(page)
 
-            val bitmap = contentResolver.openInputStream(image).use { input ->
-                if (input == null) null else BitmapFactory.decodeStream(input)
-            } ?: throw BilanPdfException("Cannot decode image: $image")
+            // Reuse the bounds/subsampling decoder so a huge stamp source cannot
+            // allocate the full bitmap before it is scaled into the PDF.
+            val bitmap = decodeImage(image)
 
             val bytes = try {
                 ByteArrayOutputStream().use { output ->

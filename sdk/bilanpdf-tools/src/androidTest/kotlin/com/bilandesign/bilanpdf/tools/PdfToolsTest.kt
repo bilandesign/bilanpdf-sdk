@@ -478,6 +478,29 @@ class PdfToolsTest {
     }
 
     @Test
+    fun imagesToPdfSubsamplesOversizedSourceImages() = runBlocking {
+        val largeImage = File(outputDir, "large-source.png").apply {
+            val bitmap = Bitmap.createBitmap(2560, 1440, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.BLUE)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+
+        val destination = output("large-images-subsampled.pdf")
+        tools.imagesToPdf(listOf(Uri.fromFile(largeImage)), destination)
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            assertEquals(1, document.numberOfPages)
+            val page = document.pages[0]
+            assertTrue(
+                "decoded page should be bounded by 2048: ${page.mediaBox.width}x${page.mediaBox.height}",
+                page.mediaBox.width <= 2048f && page.mediaBox.height <= 2048f
+            )
+            assertEquals(16f / 9f, page.mediaBox.width / page.mediaBox.height, 0.02f)
+        }
+    }
+
+    @Test
     fun extractTextReturnsTheDocumentText() = runBlocking {
         val text = tools.extractText(Uri.fromFile(source))
         assertTrue(text.contains("Page 1"))
@@ -613,6 +636,55 @@ class PdfToolsTest {
                 val y = (rendered.height * 0.55f).toInt()
                 val pixel = rendered.getPixel(x, y)
                 assertTrue("expected a red stamp, got $pixel", Color.red(pixel) > 200)
+            } finally {
+                rendered.recycle()
+            }
+        }
+    }
+
+    @Test
+    fun stampImageSubsamplesOversizedSourceBitmap() = runBlocking {
+        val stamp = File(outputDir, "stamp-oversized.png").apply {
+            val bitmap = Bitmap.createBitmap(2560, 1440, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.RED)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        val destination = output("stamped-oversized.pdf")
+
+        tools.stampImage(
+            source = Uri.fromFile(source),
+            image = Uri.fromFile(stamp),
+            placement = PdfStampPlacement(
+                pageIndex = 0,
+                left = 0.40f,
+                top = 0.40f,
+                width = 0.20f,
+                height = 0.10f
+            ),
+            destination = destination
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val images = document.pages[0].resources.xObjectNames
+                .mapNotNull { name -> document.pages[0].resources.getXObject(name) as? PDImageXObject }
+            assertTrue("expected stamp image XObject", images.isNotEmpty())
+            val stampImage = images.maxByOrNull { it.width * it.height }!!
+            assertTrue(
+                "stamp source should be subsampled below 2048, got ${stampImage.width}x${stampImage.height}",
+                stampImage.width <= 2048 && stampImage.height <= 2048
+            )
+
+            val rendered = PDFRenderer(document).renderImage(0, 1f)
+            try {
+                val pixel = rendered.getPixel(
+                    (rendered.width * 0.50f).toInt(),
+                    (rendered.height * 0.45f).toInt()
+                )
+                assertTrue(
+                    "expected red stamp after subsampling, got #${Integer.toHexString(pixel)}",
+                    Color.red(pixel) > 200 && Color.green(pixel) < 100 && Color.blue(pixel) < 100
+                )
             } finally {
                 rendered.recycle()
             }
