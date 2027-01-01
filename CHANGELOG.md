@@ -88,6 +88,10 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Fixed
 
+- **Owner/user password removal coverage:** `removePassword` is documented as
+  accepting any valid owner or user password (the API does not expose the role),
+  and an instrumented test now creates distinct owner/user passwords and verifies
+  that both open the document and produce an unprotected rewrite.
 - **Rotated-page stamp and page-number placement:** `stampImage` and
   `addPageNumbers` now author content in the displayed page space and map it
   back through `/Rotate` (0/90/180/270), so normalized stamp coordinates and

@@ -26,7 +26,9 @@ import com.tom_roush.pdfbox.pdmodel.common.PDMetadata
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification
 import com.tom_roush.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
@@ -491,6 +493,45 @@ class PdfToolsTest {
 
         PDDocument.load(File(decrypted.path!!)).use {
             assertEquals(3, it.numberOfPages)
+        }
+    }
+
+    @Test
+    fun removePasswordAcceptsBothDistinctOwnerAndUserPasswords() = runBlocking {
+        val encrypted = File(outputDir, "distinct-owner-user-passwords.pdf")
+        PDDocument.load(source).use { document ->
+            val policy = StandardProtectionPolicy(
+                "owner-secret",
+                "user-secret",
+                AccessPermission()
+            )
+            policy.encryptionKeyLength = 128
+            document.protect(policy)
+            document.save(encrypted)
+        }
+
+        assertThrows(InvalidPasswordException::class.java) {
+            PDDocument.load(encrypted)
+        }
+        PDDocument.load(encrypted, "user-secret").use {
+            assertEquals(3, it.numberOfPages)
+        }
+        PDDocument.load(encrypted, "owner-secret").use {
+            assertEquals(3, it.numberOfPages)
+        }
+
+        val removedWithUser = output("distinct-password-user-removed.pdf")
+        tools.removePassword(Uri.fromFile(encrypted), "user-secret", removedWithUser)
+        PDDocument.load(File(removedWithUser.path!!)).use { document ->
+            assertFalse(document.isEncrypted)
+            assertEquals(3, document.numberOfPages)
+        }
+
+        val removedWithOwner = output("distinct-password-owner-removed.pdf")
+        tools.removePassword(Uri.fromFile(encrypted), "owner-secret", removedWithOwner)
+        PDDocument.load(File(removedWithOwner.path!!)).use { document ->
+            assertFalse(document.isEncrypted)
+            assertEquals(3, document.numberOfPages)
         }
     }
 

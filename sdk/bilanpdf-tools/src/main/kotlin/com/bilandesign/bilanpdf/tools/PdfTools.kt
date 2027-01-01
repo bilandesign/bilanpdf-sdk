@@ -1105,8 +1105,11 @@ class PdfTools @JvmOverloads constructor(
     }
 
     /**
-     * Saves a decrypted copy of [source] using [password] for its current
-     * protection. The original file is not modified.
+     * Saves a decrypted copy of [source] using a valid user or owner [password].
+     *
+     * The API intentionally does not expose the password role: PDF decryption
+     * only requires one valid password, and the resulting full rewrite removes
+     * the encryption dictionary. The original file is not modified.
      */
     suspend fun removePassword(source: Uri, password: String, destination: Uri) = operation {
         require(password.isNotEmpty()) { "password must not be empty" }
