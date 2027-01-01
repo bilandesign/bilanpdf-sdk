@@ -8,6 +8,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Markup and merge regression coverage, stable instrumented CI emulator:**
+  `AnnotationExporterTest` now checks the exported PDF subtype for
+  Highlight/Underline/StrikeOut/Squiggly before the full round-trip assertions,
+  and `DuplicateDetectorTest` verifies that the duplicate document, its
+  annotations and its text rows are gone after `mergeDocuments`. The CI
+  instrumented job now creates a fresh AVD and passes
+  `-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim`
+  to reduce emulator/`ColorBuffer` flakiness.
 - **Reproducible compatibility public-API check:** added
   `tools/compat/check-public-api.ps1` and the committed
   `tools/compat/public-api-compat.txt` snapshot (62 classes / 502 public or

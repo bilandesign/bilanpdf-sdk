@@ -16,6 +16,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -219,6 +220,9 @@ class DuplicateDetectorTest {
         val pages = database.textDao().pages(first.documentId)
         assertEquals(1, pages.size)
         assertEquals("text from second", pages.single().text)
+        assertTrue(reading.annotations(second.documentId).isEmpty())
+        assertEquals(0, database.textDao().pageCount(second.documentId))
+        assertNull(database.libraryDao().documentById(second.documentId))
     }
 
     @Test

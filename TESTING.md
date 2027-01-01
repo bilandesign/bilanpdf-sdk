@@ -117,3 +117,8 @@ using the *Platform test report* template.
 - Keep enough free disk space: the emulator data partition needs several GB.
 - Prefer `filesDir` over `cacheDir` in tests; the system may clear cache while
   tests run.
+- For headless/CI runs use a fresh AVD without snapshots and software GPU
+  rendering to avoid `ColorBuffer`/GPU instability:
+  `-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim`
+  (the CI instrumented job passes these options and sets
+  `force-avd-creation: true`).

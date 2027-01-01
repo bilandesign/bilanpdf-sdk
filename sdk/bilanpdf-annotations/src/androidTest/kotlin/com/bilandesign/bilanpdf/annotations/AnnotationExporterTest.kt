@@ -230,6 +230,19 @@ class AnnotationExporterTest {
 
             exporter.export(Uri.fromFile(source), listOf(original), target)
 
+            PDDocument.load(File(target.path!!)).use { document ->
+                val annotation = document.pages[0].annotations.single()
+                assertTrue("expected text markup for $type", annotation is PDAnnotationTextMarkup)
+                val expectedSubtype = when (type) {
+                    AnnotationType.HIGHLIGHT -> PDAnnotationTextMarkup.SUB_TYPE_HIGHLIGHT
+                    AnnotationType.UNDERLINE -> PDAnnotationTextMarkup.SUB_TYPE_UNDERLINE
+                    AnnotationType.STRIKEOUT -> PDAnnotationTextMarkup.SUB_TYPE_STRIKEOUT
+                    AnnotationType.SQUIGGLY -> PDAnnotationTextMarkup.SUB_TYPE_SQUIGGLY
+                    else -> error("unexpected markup type $type")
+                }
+                assertEquals(expectedSubtype, (annotation as PDAnnotationTextMarkup).subtype)
+            }
+
             val imported = importer.import(target)
             assertEquals("type $type", 1, imported.size)
             val restored = imported.single()
