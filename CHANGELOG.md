@@ -88,6 +88,11 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Fixed
 
+- **Rotated-page stamp and page-number placement:** `stampImage` and
+  `addPageNumbers` now author content in the displayed page space and map it
+  back through `/Rotate` (0/90/180/270), so normalized stamp coordinates and
+  the bottom-center page label stay in the intended visual corners on rotated
+  pages. Instrumented tests cover a `/Rotate=90` page.
 - **Viewer document swap race:** `BilanPdfPageView.pageCount` now returns 0
   instead of throwing when the owner closes the document before
   `setDocument` reaches the view, and binding/rendering is skipped for a

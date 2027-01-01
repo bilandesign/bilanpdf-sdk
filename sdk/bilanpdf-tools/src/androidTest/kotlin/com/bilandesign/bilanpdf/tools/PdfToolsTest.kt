@@ -185,6 +185,37 @@ class PdfToolsTest {
     }
 
     @Test
+    fun addPageNumbersPlacesLabelAtVisualBottomCenterOnRotatedPage() = runBlocking {
+        val rotatedSource = File(outputDir, "numbered-rotated-source.pdf")
+        createPdfWithLayout(rotatedSource, emptyList(), rotation = 90)
+        val destination = output("numbered-rotated.pdf")
+
+        tools.addPageNumbers(Uri.fromFile(rotatedSource), destination, startAt = 1)
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            assertEquals(90, document.pages[0].rotation)
+            val bitmap = PDFRenderer(document).renderImage(0, 2f)
+            try {
+                val left = (bitmap.width * 0.40f).toInt()
+                val right = (bitmap.width * 0.60f).toInt()
+                val top = (bitmap.height * 0.940f).toInt()
+                val bottom = (bitmap.height * 0.995f).toInt()
+                val pixels = IntArray((right - left) * (bottom - top))
+                bitmap.getPixels(pixels, 0, right - left, left, top, right - left, bottom - top)
+                val darkPixels = pixels.count { pixel ->
+                    Color.red(pixel) < 120 && Color.green(pixel) < 120 && Color.blue(pixel) < 120
+                }
+                assertTrue(
+                    "expected page-number glyphs near visual bottom center, darkPixels=$darkPixels",
+                    darkPixels > 20
+                )
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    @Test
     fun addWatermarkWritesTextOnEveryPage() = runBlocking {
         val destination = output("watermarked.pdf")
         tools.addWatermark(Uri.fromFile(source), destination, "BILANPDF")
@@ -541,6 +572,48 @@ class PdfToolsTest {
                 val y = (rendered.height * 0.55f).toInt()
                 val pixel = rendered.getPixel(x, y)
                 assertTrue("expected a red stamp, got $pixel", Color.red(pixel) > 200)
+            } finally {
+                rendered.recycle()
+            }
+        }
+    }
+
+    @Test
+    fun stampsAnImageAtVisualTopRightOnRotatedPage() = runBlocking {
+        val rotatedSource = File(outputDir, "stamp-rotated-source.pdf")
+        createPdfWithLayout(rotatedSource, emptyList(), rotation = 90)
+        val stamp = File(outputDir, "stamp-rotated.png").apply {
+            val bitmap = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.RED)
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+
+        val destination = output("stamped-rotated.pdf")
+        tools.stampImage(
+            source = Uri.fromFile(rotatedSource),
+            image = Uri.fromFile(stamp),
+            placement = PdfStampPlacement(
+                pageIndex = 0,
+                left = 0.80f,
+                top = 0.05f,
+                width = 0.15f,
+                height = 0.10f
+            ),
+            destination = destination
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            assertEquals(90, document.pages[0].rotation)
+            val rendered = PDFRenderer(document).renderImage(0, 2f)
+            try {
+                val x = (rendered.width * 0.875f).toInt()
+                val y = (rendered.height * 0.100f).toInt()
+                val pixel = rendered.getPixel(x, y)
+                assertTrue(
+                    "expected red stamp at visual top-right, got #${Integer.toHexString(pixel)}",
+                    Color.red(pixel) > 200 && Color.green(pixel) < 100 && Color.blue(pixel) < 100
+                )
             } finally {
                 rendered.recycle()
             }

@@ -762,6 +762,53 @@ class PdfTools @JvmOverloads constructor(
     }
 
     /**
+     * Dimensions and CTM mapping for authoring in the page's displayed
+     * coordinate space. The authoring space is bottom-left origin, y-up, with
+     * dimensions after applying `/Rotate`; [matrix] maps it to raw PDF user
+     * space.
+     */
+    private data class RotatedPageSpace(
+        val width: Float,
+        val height: Float,
+        val matrix: Matrix
+    )
+
+    private fun rotatedPageSpace(page: PDPage): RotatedPageSpace {
+        val box = page.cropBox ?: page.mediaBox
+        val x0 = box.lowerLeftX
+        val y0 = box.lowerLeftY
+        val x1 = box.upperRightX
+        val y1 = box.upperRightY
+        val rawWidth = box.width
+        val rawHeight = box.height
+        return when (val rotation = ((page.rotation % 360) + 360) % 360) {
+            90 -> RotatedPageSpace(
+                width = rawHeight,
+                height = rawWidth,
+                // rawX = x1 - yVisual; rawY = y0 + xVisual
+                matrix = Matrix(0f, 1f, -1f, 0f, x1, y0)
+            )
+            180 -> RotatedPageSpace(
+                width = rawWidth,
+                height = rawHeight,
+                // rawX = x1 - xVisual; rawY = y1 - yVisual
+                matrix = Matrix(-1f, 0f, 0f, -1f, x1, y1)
+            )
+            270 -> RotatedPageSpace(
+                width = rawHeight,
+                height = rawWidth,
+                // rawX = x0 + yVisual; rawY = y1 - xVisual
+                matrix = Matrix(0f, -1f, 1f, 0f, x0, y1)
+            )
+            else -> RotatedPageSpace(
+                width = rawWidth,
+                height = rawHeight,
+                matrix = Matrix(1f, 0f, 0f, 1f, x0, y0)
+            )
+        }
+    }
+
+    /**
      * Adds "n / total" at the bottom center of every page.
      *
      * @param startAt number used for the first page.
@@ -779,21 +826,24 @@ class PdfTools @JvmOverloads constructor(
             val total = document.numberOfPages
             for (index in 0 until total) {
                 val page = document.pages[index]
-                val box = page.cropBox ?: page.mediaBox
+                val space = rotatedPageSpace(page)
                 val label = "${startAt + index} / $total"
 
                 PDPageContentStream(
                     document, page, PDPageContentStream.AppendMode.APPEND, true, true
                 ).use { stream ->
+                    stream.saveGraphicsState()
+                    stream.transform(space.matrix)
                     stream.beginText()
                     stream.setFont(PDType1Font.HELVETICA, fontSize)
                     val textWidth = PDType1Font.HELVETICA.getStringWidth(label) / 1000f * fontSize
                     stream.newLineAtOffset(
-                        box.lowerLeftX + (box.width - textWidth) / 2f,
-                        box.lowerLeftY + 12f
+                        (space.width - textWidth) / 2f,
+                        12f
                     )
                     stream.showText(label)
                     stream.endText()
+                    stream.restoreGraphicsState()
                 }
             }
             write(document, destination)
@@ -996,8 +1046,9 @@ class PdfTools @JvmOverloads constructor(
     /**
      * Draws [image] over one page of [source] and writes a new document.
      *
-     * The placement is relative to the unrotated crop box; on rotated pages the
-     * stamp rotates with the page content.
+     * [PdfStampPlacement] coordinates are normalized against the page as
+     * displayed, including `/Rotate`; the implementation maps that visual
+     * space back to raw PDF user space.
      */
     suspend fun stampImage(
         source: Uri,
@@ -1008,7 +1059,7 @@ class PdfTools @JvmOverloads constructor(
         load(source).use { document ->
             document.requirePage(placement.pageIndex)
             val page = document.pages[placement.pageIndex]
-            val box = page.cropBox ?: page.mediaBox
+            val space = rotatedPageSpace(page)
 
             val bitmap = contentResolver.openInputStream(image).use { input ->
                 if (input == null) null else BitmapFactory.decodeStream(input)
@@ -1026,10 +1077,10 @@ class PdfTools @JvmOverloads constructor(
             }
 
             val stamp = PDImageXObject.createFromByteArray(document, bytes, "stamp")
-            val x = box.lowerLeftX + placement.left * box.width
-            val width = placement.width * box.width
-            val height = placement.height * box.height
-            val y = box.lowerLeftY + (1f - placement.top - placement.height) * box.height
+            val x = placement.left * space.width
+            val width = placement.width * space.width
+            val height = placement.height * space.height
+            val y = (1f - placement.top - placement.height) * space.height
 
             PDPageContentStream(
                 document,
@@ -1038,7 +1089,10 @@ class PdfTools @JvmOverloads constructor(
                 true,
                 true
             ).use { stream ->
+                stream.saveGraphicsState()
+                stream.transform(space.matrix)
                 stream.drawImage(stamp, x, y, width, height)
+                stream.restoreGraphicsState()
             }
 
             write(document, destination)
