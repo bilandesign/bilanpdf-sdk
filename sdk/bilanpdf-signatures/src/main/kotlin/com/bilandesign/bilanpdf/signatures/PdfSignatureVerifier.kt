@@ -86,7 +86,9 @@ data class PdfSignatureInfo(
      * Whether later form-field changes comply with this signature's FieldMDP
      * transform, or null when the signature carries no FieldMDP.
      */
-    val fieldMdpSatisfied: Boolean? = null
+    val fieldMdpSatisfied: Boolean? = null,
+    /** Revocation status derived from OCSP/CRL streams embedded in the DSS. */
+    val embeddedRevocation: PdfEmbeddedRevocation? = null
 ) {
     val valid: Boolean
         get() = signatureValid &&
@@ -124,9 +126,11 @@ object PdfSignatureVerifier {
             PDDocument.load(pdf).use { document ->
                 val dssCertificates = runCatching { extractDssCertificates(document) }
                     .getOrDefault(emptyList())
+                val dssRevocation = runCatching { extractDssRevocation(document) }
+                    .getOrDefault(DssRevocationMaterial())
                 val dictionaries = document.signatureDictionaries
                 return dictionaries.map {
-                    info(it, pdf, trustedRoots, document, dssCertificates)
+                    info(it, pdf, trustedRoots, document, dssCertificates, dssRevocation)
                 }
             }
         } catch (e: PdfSignatureException) {
@@ -193,7 +197,8 @@ object PdfSignatureVerifier {
         pdf: ByteArray,
         trustedRoots: Set<X509Certificate>,
         finalDocument: PDDocument,
-        dssCertificates: List<X509Certificate> = emptyList()
+        dssCertificates: List<X509Certificate> = emptyList(),
+        dssRevocation: DssRevocationMaterial = DssRevocationMaterial()
     ): PdfSignatureInfo {
         val range = signature.byteRange
         if (range == null || range.size != 4 ||
@@ -316,6 +321,15 @@ object PdfSignatureVerifier {
         } else {
             laterChanges(pdf, range, finalDocument)
         }
+        val issuerCertificate = leaf?.let { resolveIssuerCertificate(it, allCertificates) }
+        val embeddedRevocation = leaf?.let {
+            DssRevocationVerifier.evaluate(
+                leaf = it,
+                issuer = issuerCertificate,
+                chain = allCertificates,
+                material = dssRevocation
+            )
+        }
 
         return PdfSignatureInfo(
             signerName = leaf?.let { commonName(it.subjectX500Principal.name) },
@@ -347,7 +361,8 @@ object PdfSignatureVerifier {
                 fieldMdpAction,
                 constraints.fieldMdpFields,
                 changesSinceSignature
-            )
+            ),
+            embeddedRevocation = embeddedRevocation
         )
     }
 
@@ -712,25 +727,89 @@ object PdfSignatureVerifier {
 
     /** Reads X.509 certificates embedded in the PDF Document Security Store. */
     private fun extractDssCertificates(document: PDDocument): List<X509Certificate> {
-        val catalog = document.documentCatalog.cosObject
-        val dss = catalog.getDictionaryObject(COSName.getPDFName("DSS")) as? COSDictionary
-            ?: return emptyList()
-        val certs = dss.getDictionaryObject(COSName.getPDFName("Certs")) as? COSArray
-            ?: return emptyList()
+        val dss = dssDictionary(document) ?: return emptyList()
         val factory = CertificateFactory.getInstance("X.509")
-        val result = ArrayList<X509Certificate>(certs.size())
-        for (index in 0 until certs.size()) {
-            val stream = certs.getObject(index) as? com.tom_roush.pdfbox.cos.COSStream
-                ?: continue
+        return dssStreamBytes(dss, "Certs").mapNotNull { bytes ->
             try {
-                stream.createInputStream().use { input ->
-                    result += factory.generateCertificate(input) as X509Certificate
-                }
+                factory.generateCertificate(bytes.inputStream()) as? X509Certificate
             } catch (_: Throwable) {
                 // Ignore one malformed DSS certificate; CMS/trust anchors remain.
+                null
+            }
+        }
+    }
+
+    /** Reads OCSP responses and CRLs embedded in the PDF Document Security Store. */
+    private fun extractDssRevocation(document: PDDocument): DssRevocationMaterial {
+        val dss = dssDictionary(document) ?: return DssRevocationMaterial()
+        return DssRevocationMaterial(
+            ocspResponses = dssStreamBytes(dss, "OCSPs"),
+            crls = dssStreamBytes(dss, "CRLs")
+        )
+    }
+
+    private fun dssDictionary(document: PDDocument): COSDictionary? =
+        document.documentCatalog.cosObject
+            .getDictionaryObject(COSName.getPDFName("DSS")) as? COSDictionary
+
+    private fun dssStreamBytes(dss: COSDictionary, arrayName: String): List<ByteArray> {
+        val array = dss.getDictionaryObject(COSName.getPDFName(arrayName)) as? COSArray
+            ?: return emptyList()
+        val result = ArrayList<ByteArray>(array.size())
+        for (index in 0 until array.size()) {
+            val stream = array.getObject(index) as? com.tom_roush.pdfbox.cos.COSStream
+                ?: continue
+            try {
+                stream.createInputStream().use { result += it.readBytes() }
+            } catch (_: Throwable) {
+                // Ignore one malformed DSS stream; other entries remain usable.
             }
         }
         return result
+    }
+
+    private fun resolveIssuerCertificate(
+        leaf: X509Certificate,
+        candidates: List<X509Certificate>
+    ): X509Certificate? {
+        if (leaf.subjectX500Principal == leaf.issuerX500Principal) return leaf
+        val sameName = candidates.filter {
+            it.subjectX500Principal == leaf.issuerX500Principal
+        }
+        if (sameName.size <= 1) return sameName.firstOrNull()
+
+        val authorityKeyId = try {
+            leaf.getExtensionValue(
+                org.bouncycastle.asn1.x509.Extension.authorityKeyIdentifier.id
+            )?.let {
+                org.bouncycastle.asn1.x509.AuthorityKeyIdentifier.getInstance(
+                    org.bouncycastle.asn1.ASN1Primitive.fromByteArray(
+                        org.bouncycastle.asn1.ASN1OctetString.getInstance(it).octets
+                    )
+                ).keyIdentifier
+            }
+        } catch (_: Throwable) {
+            null
+        }
+        if (authorityKeyId != null) {
+            val keyMatch = sameName.firstOrNull { candidate ->
+                try {
+                    val ski = candidate.getExtensionValue(
+                        org.bouncycastle.asn1.x509.Extension.subjectKeyIdentifier.id
+                    ) ?: return@firstOrNull false
+                    val keyId = org.bouncycastle.asn1.x509.SubjectKeyIdentifier.getInstance(
+                        org.bouncycastle.asn1.ASN1Primitive.fromByteArray(
+                            org.bouncycastle.asn1.ASN1OctetString.getInstance(ski).octets
+                        )
+                    ).keyIdentifier
+                    keyId.contentEquals(authorityKeyId)
+                } catch (_: Throwable) {
+                    false
+                }
+            }
+            if (keyMatch != null) return keyMatch
+        }
+        return sameName.firstOrNull()
     }
 
     private fun chainTrusted(

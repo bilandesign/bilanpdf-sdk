@@ -12,12 +12,14 @@ import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.cert.X509v2CRLBuilder
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -283,5 +285,43 @@ class PdfSignatureInstrumentedTest {
         )
         assertEquals(0, annotatedInfo.changesSinceSignature.single().pageIndex)
         assertEquals(false, annotatedInfo.docMdpSatisfied)
+    }
+
+    @Test
+    fun evaluatesEmbeddedCrlFromDssOnDevice() {
+        val (keyPair, certificate, pdf) = createCertificate()
+        val crlBuilder = X509v2CRLBuilder(
+            X500Name.getInstance(certificate.subjectX500Principal.encoded),
+            Date()
+        ).apply {
+            setNextUpdate(Date(System.currentTimeMillis() + 86_400_000L))
+        }
+        val crlSigner = JcaContentSignerBuilder("SHA256withRSA")
+            .setProvider(provider)
+            .build(keyPair.private)
+        val crl = crlBuilder.build(crlSigner).encoded
+
+        val signedOut = ByteArrayOutputStream()
+        PdfSigner.sign(
+            ByteArrayInputStream(pdf),
+            signedOut,
+            SignerCredentials(keyPair.private, listOf(certificate)),
+            PdfSignatureOptions(reason = "DSS CRL device test")
+        )
+        val withDss = PdfLtv.addValidationInfo(
+            signedOut.toByteArray(),
+            LtvMaterial(
+                certificates = listOf(certificate.encoded),
+                crls = listOf(crl)
+            )
+        )
+
+        val info = PdfSignatureVerifier.verifyLast(withDss, setOf(certificate))
+        assertTrue(info.valid)
+        val revocation = info.embeddedRevocation
+        assertNotNull(revocation)
+        assertEquals("CRL", revocation!!.source)
+        assertTrue(revocation.detail, revocation.valid)
+        assertEquals(PdfRevocationStatus.GOOD, revocation.status)
     }
 }

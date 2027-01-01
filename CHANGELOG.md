@@ -58,6 +58,13 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   classification; `valid` remains the cryptographic result and does not
   include the policy checks. Verification reads AcroForm with
   `getAcroForm(null)` to avoid mutating the document with default fixups.
+- **DSS-embedded revocation checks:** the verifier now reads `/DSS /OCSPs` and
+  `/DSS /CRLs`, matches them to the signing certificate, verifies the OCSP/CRL
+  signature against the issuer/chain, and reports
+  `PdfSignatureInfo.embeddedRevocation` (`GOOD`/`REVOKED`/`UNKNOWN`). Revocation
+  status is informational and does not change the cryptographic `valid` flag;
+  VRI entries and online revocation fetching during verification remain out of
+  scope.
 
 ### Fixed
 
