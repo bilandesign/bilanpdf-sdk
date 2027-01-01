@@ -3,8 +3,10 @@ package com.bilandesign.bilanpdf.signatures
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
@@ -730,6 +732,11 @@ class PdfSignatureTest {
         assertTrue(info.valid)
         assertFalse(info.coversWholeDocument)
         assertEquals(2, info.docMdpPermission)
+        assertEquals(
+            listOf(PdfSignatureChangeKind.OTHER),
+            info.changesSinceSignature.map { it.kind }
+        )
+        assertEquals(false, info.docMdpSatisfied)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -830,6 +837,331 @@ class PdfSignatureTest {
             fail("expected IllegalArgumentException")
         } catch (_: IllegalArgumentException) {
         }
+    }
+
+    private fun samplePdfWithTextFields(vararg names: String): ByteArray {
+        PDDocument().use { document ->
+            document.addPage(PDPage(PDRectangle.A4))
+            val acroForm = PDAcroForm(document)
+            acroForm.defaultAppearance = "/Helv 0 Tf 0 g"
+            // Skip appearance generation in JVM tests: PDFBox's generator needs
+            // Android font resources and /DR that this sample does not embed.
+            acroForm.setNeedAppearances(true)
+            document.documentCatalog.acroForm = acroForm
+            for (name in names) {
+                acroForm.fields.add(
+                    PDTextField(acroForm).apply { partialName = name }
+                )
+            }
+            val out = ByteArrayOutputStream()
+            document.save(out)
+            return out.toByteArray()
+        }
+    }
+
+    private fun markForUpdate(document: PDDocument) {
+        val visited = java.util.IdentityHashMap<com.tom_roush.pdfbox.cos.COSBase, Boolean>()
+        fun mark(base: com.tom_roush.pdfbox.cos.COSBase?) {
+            if (base == null) return
+            val actual = if (base is com.tom_roush.pdfbox.cos.COSObject) {
+                base.`object`
+            } else {
+                base
+            } ?: return
+            if (visited.put(actual, true) != null) return
+            when (actual) {
+                is com.tom_roush.pdfbox.cos.COSDictionary -> {
+                    val type = actual.getCOSName(com.tom_roush.pdfbox.cos.COSName.TYPE)
+                    // Never rewrite signature dictionaries in a later incremental
+                    // update; COSWriter would try to patch their ByteRange.
+                    if (
+                        type == com.tom_roush.pdfbox.cos.COSName.SIG ||
+                        type == com.tom_roush.pdfbox.cos.COSName.DOC_TIME_STAMP
+                    ) {
+                        return
+                    }
+                    actual.setNeedToBeUpdated(true)
+                    for (value in actual.entrySet().map { it.value }) mark(value)
+                }
+                is com.tom_roush.pdfbox.cos.COSArray -> {
+                    actual.setNeedToBeUpdated(true)
+                    for (index in 0 until actual.size()) mark(actual.getObject(index))
+                }
+                else -> {
+                    if (base is com.tom_roush.pdfbox.cos.COSObject) {
+                        base.setNeedToBeUpdated(true)
+                    }
+                }
+            }
+        }
+        document.documentInformation
+        mark(document.documentCatalog.cosObject)
+        mark(document.documentInformation.cosObject)
+    }
+
+    private fun incrementalUpdate(pdf: ByteArray, mutate: (PDDocument) -> Unit): ByteArray {
+        PDDocument.load(pdf).use { document ->
+            mutate(document)
+            markForUpdate(document)
+            val out = ByteArrayOutputStream()
+            document.saveIncremental(out)
+            return out.toByteArray()
+        }
+    }
+
+    private fun fillField(pdf: ByteArray, name: String, value: String): ByteArray =
+        incrementalUpdate(pdf) { document ->
+            val form = document.documentCatalog.getAcroForm(null)
+            val field = form.getField(name) as PDTextField
+            field.value = value
+            field.cosObject.setNeedToBeUpdated(true)
+            field.widgets.forEach { it.cosObject.setNeedToBeUpdated(true) }
+            form.cosObject.setNeedToBeUpdated(true)
+        }
+
+    private fun addTextAnnotation(pdf: ByteArray): ByteArray =
+        incrementalUpdate(pdf) { document ->
+            val page = document.getPage(0)
+            page.annotations.add(
+                PDAnnotationText().apply {
+                    contents = "Later note"
+                    rectangle = PDRectangle(50f, 50f, 20f, 20f)
+                }
+            )
+            page.cosObject.setNeedToBeUpdated(true)
+        }
+
+    private fun changeMetadata(pdf: ByteArray, title: String): ByteArray =
+        incrementalUpdate(pdf) { document ->
+            document.documentInformation.title = title
+            document.documentInformation.cosObject.setNeedToBeUpdated(true)
+        }
+
+    private fun rotateFirstPage(pdf: ByteArray): ByteArray =
+        incrementalUpdate(pdf) { document ->
+            val page = document.getPage(0)
+            page.rotation = 90
+            page.cosObject.setNeedToBeUpdated(true)
+        }
+
+    @Test
+    fun `DocMDP permission 1 rejects later form filling`() {
+        val identity = newIdentity("Certifier")
+        val certified = sign(
+            samplePdfWithTextFields("Amount"),
+            identity,
+            PdfSignatureOptions(certificationPermission = 1)
+        )
+        val untouched = PdfSignatureVerifier.verifyLast(certified)
+        assertTrue(untouched.valid)
+        assertTrue(untouched.coversWholeDocument)
+        assertTrue(untouched.changesSinceSignature.isEmpty())
+        assertEquals(true, untouched.docMdpSatisfied)
+
+        val filled = fillField(certified, "Amount", "100")
+        val info = PdfSignatureVerifier.verifyLast(filled)
+        assertTrue(info.valid)
+        assertFalse(info.coversWholeDocument)
+        assertEquals(1, info.docMdpPermission)
+        assertEquals(
+            listOf(PdfSignatureChangeKind.FORM_FILL),
+            info.changesSinceSignature.map { it.kind }
+        )
+        assertEquals("Amount", info.changesSinceSignature.single().fieldName)
+        assertEquals(false, info.docMdpSatisfied)
+        assertNull(info.fieldMdpSatisfied)
+    }
+
+    @Test
+    fun `DocMDP permission 2 allows form filling and rejects annotations`() {
+        val identity = newIdentity("Certifier")
+        val certified = sign(
+            samplePdfWithTextFields("Amount"),
+            identity,
+            PdfSignatureOptions(certificationPermission = 2)
+        )
+
+        val filled = fillField(certified, "Amount", "100")
+        val filledInfo = PdfSignatureVerifier.verifyLast(filled)
+        assertTrue(filledInfo.valid)
+        assertEquals(true, filledInfo.docMdpSatisfied)
+        assertEquals(
+            listOf(PdfSignatureChangeKind.FORM_FILL),
+            filledInfo.changesSinceSignature.map { it.kind }
+        )
+        assertEquals("100", PDDocument.load(filled).use {
+            it.documentCatalog.getAcroForm(null).getField("Amount").valueAsString
+        })
+
+        val annotated = addTextAnnotation(certified)
+        val annotatedInfo = PdfSignatureVerifier.verifyLast(annotated)
+        assertTrue(annotatedInfo.valid)
+        assertEquals(false, annotatedInfo.docMdpSatisfied)
+        assertEquals(
+            listOf(PdfSignatureChangeKind.ANNOTATION),
+            annotatedInfo.changesSinceSignature.map { it.kind }
+        )
+        assertEquals(0, annotatedInfo.changesSinceSignature.single().pageIndex)
+    }
+
+    @Test
+    fun `DocMDP permission 3 allows annotations`() {
+        val identity = newIdentity("Certifier")
+        val certified = sign(
+            samplePdf(),
+            identity,
+            PdfSignatureOptions(certificationPermission = 3)
+        )
+        val annotated = addTextAnnotation(certified)
+        val info = PdfSignatureVerifier.verifyLast(annotated)
+        assertTrue(info.valid)
+        assertEquals(3, info.docMdpPermission)
+        assertEquals(
+            listOf(PdfSignatureChangeKind.ANNOTATION),
+            info.changesSinceSignature.map { it.kind }
+        )
+        assertEquals(true, info.docMdpSatisfied)
+    }
+
+    @Test
+    fun `DocMDP permission 2 rejects page and metadata changes`() {
+        val identity = newIdentity("Certifier")
+        val certified = sign(
+            samplePdf(),
+            identity,
+            PdfSignatureOptions(certificationPermission = 2)
+        )
+
+        val rotated = rotateFirstPage(certified)
+        val rotatedInfo = PdfSignatureVerifier.verifyLast(rotated)
+        assertTrue(rotatedInfo.valid)
+        assertEquals(
+            listOf(PdfSignatureChangeKind.PAGE_CONTENT),
+            rotatedInfo.changesSinceSignature.map { it.kind }
+        )
+        assertEquals(false, rotatedInfo.docMdpSatisfied)
+
+        val retitled = changeMetadata(certified, "Changed after signing")
+        val metadataInfo = PdfSignatureVerifier.verifyLast(retitled)
+        assertTrue(metadataInfo.valid)
+        assertEquals(
+            listOf(PdfSignatureChangeKind.OTHER),
+            metadataInfo.changesSinceSignature.map { it.kind }
+        )
+        assertEquals(false, metadataInfo.docMdpSatisfied)
+    }
+
+    @Test
+    fun `DocMDP permission 2 allows a second signature`() {
+        val certifier = newIdentity("Certifier")
+        val certified = sign(
+            samplePdfWithTextFields("Amount"),
+            certifier,
+            PdfSignatureOptions(certificationPermission = 2)
+        )
+        val second = sign(
+            certified,
+            newIdentity("Approver"),
+            PdfSignatureOptions(reason = "Approval")
+        )
+
+        val all = PdfSignatureVerifier.verifyAll(second)
+        assertEquals(2, all.size)
+
+        val certInfo = all.first()
+        assertTrue(certInfo.valid)
+        assertEquals(2, certInfo.docMdpPermission)
+        assertFalse(certInfo.coversWholeDocument)
+        assertEquals(
+            listOf(PdfSignatureChangeKind.SIGNATURE),
+            certInfo.changesSinceSignature.map { it.kind }
+        )
+        assertEquals(true, certInfo.docMdpSatisfied)
+
+        val approval = all.last()
+        assertTrue(approval.valid)
+        assertTrue(approval.coversWholeDocument)
+        assertNull(approval.docMdpPermission)
+        assertNull(approval.docMdpSatisfied)
+        assertNull(approval.fieldMdpSatisfied)
+        assertTrue(approval.changesSinceSignature.isEmpty())
+    }
+
+    @Test
+    fun `FieldMDP Include allows only listed fields`() {
+        val identity = newIdentity("Field Restrictor")
+        val restricted = sign(
+            samplePdfWithTextFields("Amount", "Other"),
+            identity,
+            PdfSignatureOptions(
+                certificationPermission = 2,
+                fieldMdp = PdfFieldMdp("Include", listOf("Amount"))
+            )
+        )
+
+        val allowed = PdfSignatureVerifier.verifyLast(
+            fillField(restricted, "Amount", "10")
+        )
+        assertTrue(allowed.valid)
+        assertEquals("Include", allowed.fieldMdpAction)
+        assertEquals(listOf("Amount"), allowed.fieldMdpFields)
+        assertEquals(true, allowed.docMdpSatisfied)
+        assertEquals(true, allowed.fieldMdpSatisfied)
+
+        val other = PdfSignatureVerifier.verifyLast(
+            fillField(restricted, "Other", "x")
+        )
+        assertTrue(other.valid)
+        assertEquals(false, other.fieldMdpSatisfied)
+        assertEquals("Other", other.changesSinceSignature.single().fieldName)
+    }
+
+    @Test
+    fun `FieldMDP Exclude locks listed fields only`() {
+        val identity = newIdentity("Field Restrictor")
+        val restricted = sign(
+            samplePdfWithTextFields("Amount", "Other"),
+            identity,
+            PdfSignatureOptions(
+                certificationPermission = 2,
+                fieldMdp = PdfFieldMdp("Exclude", listOf("Amount"))
+            )
+        )
+
+        val locked = PdfSignatureVerifier.verifyLast(
+            fillField(restricted, "Amount", "10")
+        )
+        assertTrue(locked.valid)
+        assertEquals(false, locked.fieldMdpSatisfied)
+
+        val allowed = PdfSignatureVerifier.verifyLast(
+            fillField(restricted, "Other", "x")
+        )
+        assertTrue(allowed.valid)
+        assertEquals(true, allowed.fieldMdpSatisfied)
+    }
+
+    @Test
+    fun `FieldMDP All blocks any field change`() {
+        val identity = newIdentity("Field Restrictor")
+        val restricted = sign(
+            samplePdfWithTextFields("Amount"),
+            identity,
+            PdfSignatureOptions(
+                certificationPermission = 2,
+                fieldMdp = PdfFieldMdp("All")
+            )
+        )
+
+        val untouched = PdfSignatureVerifier.verifyLast(restricted)
+        assertTrue(untouched.valid)
+        assertEquals(true, untouched.fieldMdpSatisfied)
+
+        val filled = PdfSignatureVerifier.verifyLast(
+            fillField(restricted, "Amount", "10")
+        )
+        assertTrue(filled.valid)
+        assertEquals(false, filled.fieldMdpSatisfied)
     }
 
     @Test

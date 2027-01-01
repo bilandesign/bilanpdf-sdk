@@ -546,8 +546,8 @@ val fields = PdfSignatureVerifier.signatureFields(pdfBytes)
 - `valid` يعني سلامة التوقيع والبصمة وفجوة ByteRange/Contents وصحة الطابع الزمني المضمّن إن وُجد؛ ولا يعني الثقة في هوية الموقّع، التي تتطلب جذور ثقة في `chainTrusted`. الحقلان `contentsGapValid` و`embeddedTimestampValid` يوضحان النتيجتين على حدة.
 - `PdfVisibleSignature` يرسم توقيعاً مرئياً (صورة PNG/JPEG + مستطيل بنقاط PDF من أسفل يسار الصفحة).
 - `signatureFieldName` يوقّع حقل توقيع AcroForm موجوداً وفارغاً بهذا الاسم، أو ينشئ حقلًا بهذا الاسم إذا لم يوجد؛ `PdfSignatureVerifier.signatureFields(pdf)` يعيد قائمة الحقول وحالتها وصفحتها ومستطيلها.
-- `certificationPermission` (1..3) يضيف توقيع اعتماد DocMDP (`/Reference /DocMDP` و`/Perms /DocMDP`)؛ و`PdfSignatureInfo.docMdpPermission`/`fieldMdpAction` يعرضان القيود المستخرجة.
-- `fieldMdp = PdfFieldMdp("Include", listOf("Amount"))` (أو `All`/`Exclude`) يضيف قيود FieldMDP؛ `PdfSignatureInfo.fieldMdpFields` يعرض أسماء الحقول المقيدة.
+- `certificationPermission` (1..3) يضيف توقيع اعتماد DocMDP (`/Reference /DocMDP` و`/Perms /DocMDP`)؛ و`PdfSignatureInfo.docMdpPermission`/`fieldMdpAction` يعرضان القيود المستخرجة. يقيّم المتحقق التغييرات اللاحقة فعليًا في `changesSinceSignature` (`FORM_FILL`/`SIGNATURE`/`ANNOTATION`/`PAGE_CONTENT`/`OTHER`) ويعيد الحكم في `docMdpSatisfied` (1: لا تغييرات، 2: تعبئة وتوقيع، 3: إضافة تعليقات أيضًا؛ `null` لغير التوقيع المعتمد)، دون تغيير معنى `valid` المشفّر.
+- `fieldMdp = PdfFieldMdp("Include", listOf("Amount"))` (أو `All`/`Exclude`) يضيف قيود FieldMDP؛ `PdfSignatureInfo.fieldMdpFields` يعرض أسماء الحقول المقيدة، و`fieldMdpSatisfied` يبيّن هل التغييرات اللاحقة للأسماء المسمّاة التزمت بالفعل (`All` يمنع أي تغيير حقل، `Include` يسمح فقط بالمدرجة، `Exclude` يمنعها)؛ `null` عند غياب FieldMDP.
 - `timestampSource = HttpTimestampSource("https://tsa.example/rfc3161")` يضيف طابعاً زمنياً RFC 3161 إلى CMS كسمة unsigned، ويتحقق منه `PdfSignatureVerifier` عند القراءة (بصمة التوقيع، توقيع الرمز، EKU الخدمة) ويعرض `embeddedTimestampValid`/`embeddedTimestampTime`. `HttpTimestampSource` يفرض حد 8 MiB للاستجابة افتراضيًا عبر `maxResponseBytes`.
 - `PdfLtv.addValidationInfo(signedPdf, LtvMaterial(certificates, ocspResponses, crls))` يضيف قاموس DSS وVRI كتحديث تزايدي كلبنة PAdES-B-LT؛ بيانات OCSP تُخزَّن كـ`OCSPResponse` كاملة، والتوافق الخارجي ومفتاح VRI يحتاجان تحققًا خارجيًا.
 - `HttpRevocationSource()` تجلب OCSP (من امتداد AIA) وCRL (من نقاط التوزيع) عبر HTTP، ويمكن تمرير `transport` مخصص؛ فشل الشبكة يعيد `null` ولا يكسر التوقيع. `UrlConnectionTransport` الافتراضي يفرض حد 8 MiB لكل استجابة (`maxResponseBytes`).
@@ -571,7 +571,7 @@ val enriched = PdfLtv.addValidationInfo(
 
 - `PdfSignatureVerifier` يتحقق من التوقيعات المضمنة والطابع الزمني المضمّن إن وُجد؛ لا يجلب OCSP/CRL أثناء التحقق ولا يحسب حالة الإبطال. `HttpRevocationSource` اختياري لبناء `LtvMaterial` للتضمين. عينات التحقق الخارجي تُولَّد بـ`tools/validation/generate-signature-samples.ps1`.
 - DSS وVRI وجلب OCSP/CRL وطابع الأرشيف منفذة ومغطاة باختبارات JVM بنيوية/سعيدة، لكن النتيجة لم تُعتمد بعد من مدقق خارجي (Adobe/veraPDF/DSS). المتحقق العادي يتحقق من الطابع الزمني المضمّن في CMS عند وجوده، لكنه لا يستخدم DSS/VRI أو OCSP/CRL؛ تحقق DocTimeStamp الأرشيفي مسار منفصل.
-- `coversWholeDocument=false` يعني أن بايتات أُضيفت بعد التوقيع (تحديث تزايدي لاحق).
+- `coversWholeDocument=false` يعني أن بايتات أُضيفت بعد التوقيع (تحديث تزايدي لاحق)؛ يمكن قراءة تصنيف تلك التغييرات من `changesSinceSignature` ونتيجة تقييم DocMDP/FieldMDP من `docMdpSatisfied`/`fieldMdpSatisfied`. هذا تصنيف دلالي لا مدقق كامل لتحديثات PDF التزايدية.
 - التوقيع يُغلق المستند بعد حفظ النسخة الموقعة؛ المصدر لا يُعدَّل.
 
 ---

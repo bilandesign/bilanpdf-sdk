@@ -69,7 +69,24 @@ data class PdfSignatureInfo(
      */
     val embeddedTimestampValid: Boolean? = null,
     /** Generation time of the embedded timestamp token, when present. */
-    val embeddedTimestampTime: Date? = null
+    val embeddedTimestampTime: Date? = null,
+    /**
+     * Semantic changes found between this signature's signed revision and the
+     * final PDF (form fills, signatures, annotations, page content, other).
+     */
+    val changesSinceSignature: List<PdfSignatureChange> = emptyList(),
+    /**
+     * Whether [changesSinceSignature] comply with this signature's DocMDP
+     * permission, or null when the signature is not a DocMDP certification
+     * signature. `valid` stays the cryptographic result and does not include
+     * this policy check.
+     */
+    val docMdpSatisfied: Boolean? = null,
+    /**
+     * Whether later form-field changes comply with this signature's FieldMDP
+     * transform, or null when the signature carries no FieldMDP.
+     */
+    val fieldMdpSatisfied: Boolean? = null
 ) {
     val valid: Boolean
         get() = signatureValid &&
@@ -108,7 +125,9 @@ object PdfSignatureVerifier {
                 val dssCertificates = runCatching { extractDssCertificates(document) }
                     .getOrDefault(emptyList())
                 val dictionaries = document.signatureDictionaries
-                return dictionaries.map { info(it, pdf, trustedRoots, dssCertificates) }
+                return dictionaries.map {
+                    info(it, pdf, trustedRoots, document, dssCertificates)
+                }
             }
         } catch (e: PdfSignatureException) {
             throw e
@@ -173,6 +192,7 @@ object PdfSignatureVerifier {
         signature: PDSignature,
         pdf: ByteArray,
         trustedRoots: Set<X509Certificate>,
+        finalDocument: PDDocument,
         dssCertificates: List<X509Certificate> = emptyList()
     ): PdfSignatureInfo {
         val range = signature.byteRange
@@ -291,6 +311,11 @@ object PdfSignatureVerifier {
         val constraints = signatureConstraints(signature)
         val docMdpPermission = constraints.docMdpPermission
         val fieldMdpAction = constraints.fieldMdpAction
+        val changesSinceSignature = if (coversWholeDocument) {
+            emptyList()
+        } else {
+            laterChanges(pdf, range, finalDocument)
+        }
 
         return PdfSignatureInfo(
             signerName = leaf?.let { commonName(it.subjectX500Principal.name) },
@@ -312,7 +337,50 @@ object PdfSignatureVerifier {
             fieldMdpAction = constraints.fieldMdpAction,
             fieldMdpFields = constraints.fieldMdpFields,
             embeddedTimestampValid = if (timestampSeen) allTimestampsValid else null,
-            embeddedTimestampTime = timestampTime
+            embeddedTimestampTime = timestampTime,
+            changesSinceSignature = changesSinceSignature,
+            docMdpSatisfied = SignatureChangeAnalysis.docMdpSatisfied(
+                docMdpPermission,
+                changesSinceSignature
+            ),
+            fieldMdpSatisfied = SignatureChangeAnalysis.fieldMdpSatisfied(
+                fieldMdpAction,
+                constraints.fieldMdpFields,
+                changesSinceSignature
+            )
+        )
+    }
+
+    /**
+     * Loads the signed revision (bytes covered by the ByteRange) and compares
+     * it with the final document to classify later changes.
+     */
+    private fun laterChanges(
+        pdf: ByteArray,
+        range: IntArray,
+        finalDocument: PDDocument
+    ): List<PdfSignatureChange> {
+        val signedEnd = range[2].toLong() + range[3].toLong()
+        if (signedEnd >= pdf.size.toLong()) return emptyList()
+        val baselineBytes = pdf.copyOfRange(0, signedEnd.toInt())
+        val changes = try {
+            PDDocument.load(baselineBytes).use { baseline ->
+                SignatureChangeAnalysis.changesBetween(baseline, finalDocument)
+            }
+        } catch (_: Throwable) {
+            return listOf(
+                PdfSignatureChange(
+                    PdfSignatureChangeKind.OTHER,
+                    description = "The signed revision could not be parsed for change classification"
+                )
+            )
+        }
+        if (changes.isNotEmpty()) return changes
+        return listOf(
+            PdfSignatureChange(
+                PdfSignatureChangeKind.OTHER,
+                description = "Bytes were appended after the signed revision without a recognized PDF update"
+            )
         )
     }
 

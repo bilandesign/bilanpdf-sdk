@@ -49,8 +49,24 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   embedded files, with an optional zero-based `pageIndex` in the report model,
   JSON and Markdown.
 
+- **Post-signature change classification and DocMDP/FieldMDP evaluation:**
+  `PdfSignatureInfo` now reports `changesSinceSignature` (form fills, signatures,
+  annotations, page content and other changes) and evaluates `docMdpSatisfied`
+  (P=1 no changes, P=2 form filling and signing, P=3 also annotations) and
+  `fieldMdpSatisfied` (`All`/`Include`/`Exclude`) over real incremental PDF
+  updates. `PdfSignatureChangeKind` and `PdfSignatureChange` expose the
+  classification; `valid` remains the cryptographic result and does not
+  include the policy checks. Verification reads AcroForm with
+  `getAcroForm(null)` to avoid mutating the document with default fixups.
+
 ### Fixed
 
+- **Viewer document swap race:** `BilanPdfPageView.pageCount` now returns 0
+  instead of throwing when the owner closes the document before
+  `setDocument` reaches the view, and binding/rendering is skipped for a
+  closed document. This removes the intermittent main-thread
+  `DocumentClosedException` from `BilanPdfViewerTest` when switching PDF
+  sources.
 - **PDF tools session/import consistency:** `DocumentEditSession.commit` now
   closes the in-memory PDFBox document when the temporary save or final SAF/file
   copy fails, instead of leaving it open until an explicit rollback.

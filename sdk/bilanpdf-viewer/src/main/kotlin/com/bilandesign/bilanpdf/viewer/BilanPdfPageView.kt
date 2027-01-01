@@ -28,6 +28,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bilandesign.bilanpdf.BilanPdfDocument
+import com.bilandesign.bilanpdf.DocumentClosedException
 import com.bilandesign.bilanpdf.engine.BitmapRenderResult
 import com.bilandesign.bilanpdf.engine.PdfLink
 import com.bilandesign.bilanpdf.engine.RenderOptions
@@ -369,7 +370,13 @@ class BilanPdfPageView @JvmOverloads constructor(
     var onPageScrolled: ((pageIndex: Int, positionOffset: Float) -> Unit)? = null
 
     val pageCount: Int
-        get() = pageOrder?.size ?: document?.pageCount ?: 0
+        get() = pageOrder?.size ?: try {
+            document?.pageCount ?: 0
+        } catch (_: DocumentClosedException) {
+            // The owner can close a document before setDocument(null/new)
+            // reaches this view; treat the closed document as empty.
+            0
+        }
 
     val currentPage: Int
         get() = current
@@ -465,10 +472,15 @@ class BilanPdfPageView @JvmOverloads constructor(
         pendingDocumentOffsets = null
         horizontalCrossOffsetPx = 0f
         verticalCrossOffsetPx = 0f
+        val count = try {
+            doc?.pageCount ?: 0
+        } catch (_: DocumentClosedException) {
+            0
+        }
         pageOrder = when {
             pages == null -> null
             doc == null -> emptyList()
-            else -> pages.filter { it in 0 until doc.pageCount }
+            else -> pages.filter { it in 0 until count }
         }
         metricsToken++
         metricsLoaded = false
@@ -1948,6 +1960,7 @@ class BilanPdfPageView @JvmOverloads constructor(
 
         override fun onBindViewHolder(holder: PageHolder, position: Int) {
             val doc = document ?: return
+            if (released || doc.isClosed) return
             val sourcePage = documentPageAt(position)
             val token = ++holder.token
             val generation = renderGeneration
@@ -2030,7 +2043,9 @@ class BilanPdfPageView @JvmOverloads constructor(
 
             try {
                 executor.execute {
-                    if (released || token != holder.token || generation != renderGeneration) {
+                    if (released || doc.isClosed ||
+                        token != holder.token || generation != renderGeneration
+                    ) {
                         return@execute
                     }
 
@@ -2083,9 +2098,14 @@ class BilanPdfPageView @JvmOverloads constructor(
                             rendered.bitmap
                         }
 
-                        if (released || generation != renderGeneration) return@execute
+                        if (released || doc.isClosed ||
+                            generation != renderGeneration
+                        ) {
+                            return@execute
+                        }
                         mainHandler.post {
-                            if (!released && token == holder.token &&
+                            if (!released && !doc.isClosed &&
+                                token == holder.token &&
                                 generation == renderGeneration
                             ) {
                                 holder.image.setImageBitmap(bitmap)
