@@ -7,7 +7,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-Add-Type -AssemblyName System.IO.Compression.FileSystem
+try { Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop } catch { }
 
 function Resolve-Javap {
     $isWindowsHost = ($IsWindows -or $PSVersionTable.PSEdition -eq "Desktop")
