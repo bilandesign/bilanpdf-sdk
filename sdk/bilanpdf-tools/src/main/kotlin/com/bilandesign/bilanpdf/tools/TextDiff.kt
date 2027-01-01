@@ -94,13 +94,25 @@ internal object PdfTextDiffEngine {
         val n = leftTokens.size
         val m = rightTokens.size
         val segments = ArrayList<PdfTextDiffSegment>()
+        val current = StringBuilder()
+        var currentType: PdfTextChangeType? = null
 
+        fun flush() {
+            val type = currentType ?: return
+            segments.add(PdfTextDiffSegment(type, current.toString()))
+            current.setLength(0)
+            currentType = null
+        }
+
+        // Accumulate runs in a StringBuilder so long identical pages stay O(n)
+        // instead of copying the growing segment text for every token.
         fun append(type: PdfTextChangeType, token: String) {
-            val last = segments.lastOrNull()
-            if (last != null && last.type == type) {
-                segments[segments.lastIndex] = last.copy(text = last.text + " " + token)
+            if (currentType == type) {
+                current.append(' ').append(token)
             } else {
-                segments.add(PdfTextDiffSegment(type, token))
+                flush()
+                currentType = type
+                current.append(token)
             }
         }
 
@@ -113,6 +125,7 @@ internal object PdfTextDiffEngine {
             for (i in prefix until n - suffix) append(PdfTextChangeType.REMOVED, leftTokens[i])
             for (j in prefix until m - suffix) append(PdfTextChangeType.ADDED, rightTokens[j])
             for (i in n - suffix until n) append(PdfTextChangeType.EQUAL, leftTokens[i])
+            flush()
             return segments
         }
 
@@ -154,6 +167,7 @@ internal object PdfTextDiffEngine {
             append(PdfTextChangeType.ADDED, rightTokens[j])
             j++
         }
+        flush()
         return segments
     }
 

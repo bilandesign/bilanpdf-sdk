@@ -35,6 +35,40 @@ class TextDiffTest {
     }
 
     @Test
+    fun `falls back to prefix suffix diff above lcs matrix limit`() {
+        val prefix = (0 until 1000).joinToString(" ") { "p$it" }
+        val suffix = (0 until 1000).joinToString(" ") { "s$it" }
+        val left = "$prefix old $suffix"
+        val right = "$prefix new $suffix"
+
+        val segments = PdfTextDiffEngine.diff(left, right)
+
+        assertEquals(
+            listOf(
+                PdfTextChangeType.EQUAL to prefix,
+                PdfTextChangeType.REMOVED to "old",
+                PdfTextChangeType.ADDED to "new",
+                PdfTextChangeType.EQUAL to suffix
+            ),
+            segments.map { it.type to it.text }
+        )
+    }
+
+    @Test
+    fun `large fallback diff is linear in token count`() {
+        val text = (0 until 100_000).joinToString(" ") { "t$it" }
+
+        val startedAt = System.nanoTime()
+        val segments = PdfTextDiffEngine.diff(text, text)
+        val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000
+
+        assertEquals(1, segments.size)
+        assertEquals(PdfTextChangeType.EQUAL, segments.single().type)
+        assertEquals(text, segments.single().text)
+        assertTrue("fallback diff took ${elapsedMillis}ms", elapsedMillis < 5000)
+    }
+
+    @Test
     fun `report json escapes control characters and markdown lists changes`() {
         val report = PdfTextDiffReport(
             identicalText = false,

@@ -88,6 +88,11 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Fixed
 
+- **Linear text-diff segment building and large-page fallback coverage:**
+  `PdfTextDiffEngine` now appends runs through a `StringBuilder` instead of
+  reallocating the trailing segment string per token, keeping `diffText` linear
+  on long equal pages. JVM tests cover the prefix/suffix fallback above the
+  4,000,000-cell LCS limit and a 100,000-token identical page under 5 seconds.
 - **Bounded image decoding for stamps:** `stampImage` now uses the same
   bounds/subsampling decoder as `imagesToPdf`, capping oversized source
   images at 2048px on the longest side before embedding instead of decoding the
