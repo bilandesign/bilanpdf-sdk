@@ -753,11 +753,18 @@ void main() {
   test('PDF/A preparation and optimize reach the channel', () async {
     final controller = BilanPdfController();
 
-    final prepared = await controller.preparePdfA(title: 'Archive');
+    final prepared = await controller.preparePdfA(
+      title: 'Archive',
+      claimConformance: true,
+    );
     final optimized = await controller.optimizePdf(maxImageDimension: 1200, jpegQuality: 70);
 
     expect(prepared['conformanceClaimed'], false);
     expect(prepared['profile'], 'PDF/A-2b');
+    expect(
+      (calls[0].arguments as Map<dynamic, dynamic>)['claimConformance'],
+      true,
+    );
     expect(optimized['replacedImages'], 2);
     expect(calls.map((call) => call.method), ['preparePdfA', 'optimizePdf']);
   });

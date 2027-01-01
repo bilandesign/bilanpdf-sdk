@@ -73,7 +73,7 @@ in [TESTING.md](../TESTING.md).
   searches incomplete.
 - DOCX and HTML export preserve text, RTL and page breaks, not the original
   layout, images or links.
-- PDF/A preparation writes XMP including a PDF/A identification marker and removes active content, but this is not a conformance certificate; an external veraPDF/preflight validator is required.
+- PDF/A preparation writes archival-oriented XMP and removes active content; the PDF/A identification marker is written only when the caller explicitly sets `claimConformance=true`. This is not a conformance certificate; an external veraPDF/preflight validator is required before making a PDF/A claim.
 - Secure and surgical redaction apply a structural document-level scrub, which
   is best-effort and not a formal guarantee against every hidden construct.
   Surgical redaction is experimental and approximate at object boundaries.

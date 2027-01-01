@@ -36,7 +36,7 @@
 | ضغط المستند | `compressPdf(source, destination, maxImageDimension, jpegQuality)` | يعيد ترميز الصور فقط إن صارت أصغر، مع تصغيرها أثناء الفك |
 | N-up | `nUp(source, destination, options, password)` | تجميع معاينة صفحية/طباعة مع rasterization، لا يحافظ على text/vector live |
 | مقارنة نصية | `compareText(left, right, passwords)` | يقارن استخراج النص صفحةً بصفحة ويعطي تشابهًا تقريبيًا؛ ليست مقارنة بصريّة أو تخطيطية |
-| تحضير PDF/A | `preparePdfA(source, destination, profile, title, password)` | يكتب XMP ويضيف معرف PDF/A التعريفي (`pdfaid:part/conformance`) مع تطهير بنيوي وإزالة OpenAction/AA؛ هذا ليس شهادة توافق PDF/A وقد يفشل في veraPDF |
+| تحضير PDF/A | `preparePdfA(source, destination, profile, title, password, claimConformance=false)` | يكتب XMP تحضيريًا مع تطهير بنيوي وإزالة OpenAction/AA؛ لا يكتب معرف `pdfaid:part/conformance` إلا عند `claimConformance=true` لأن المعرف نفسه ادعاء توافق. هذا ليس شهادة PDF/A وقد يفشل في veraPDF |
 | تحسين الصور | `optimizePdf(source, destination, maxImageDimension, jpegQuality, password)` | يعيد ترميز صور PDFBox ويعيد عدد الموارد التي أُعيد ترميزها؛ لا ضغط نص/بنية كامل |
 | المرفقات | `listAttachments(source, password)` / `addAttachments(...)` / `extractAttachment(...)` | `/Names /EmbeddedFiles` عبر PDFBox: قائمة، إضافة، استخراج بأسماء وصيغة MIME ووصف اختياري |
 | فاحص المستند | `inspect(source, password?)` | يعيد `PdfDocumentInspection`: metadata، صناديق الصفحات، روابط، مرفقات مستوى المستند وتعليقات `FileAttachment` (مع `pageIndex` للصفحة 0-based)، عدد الفهرس/الحقول، إحصاءات الكائنات بما فيها قوائم `unusedObjects` (رقم الكائن ونوعه ونوع القاموس) و`structuralObjects` و`brokenReferences` (الهدف والمصدر والمسار وسبب الفشل)، وتقرير preflight؛ `toJson()`/`toMarkdown()` للتصدير |
@@ -97,7 +97,7 @@
 ## القيود الحالية
 
 - العلامة المائية اللاتينية تستخدم خط Helvetica القياسي. النص العربي يستخدم خط Amiri المضمّن، حيث تُحول الحروف إلى أشكال العرض السياقية ويُعاد ترتيبها بصرياً؛ ليست تنفيذاً كاملاً لـOpenType/complex shaping، ولا تدعم التشكيل والتضمين وتمييز الجمل المعقدة بدقة بصرية كاملة.
-- `preparePdfA` لا يثبت PDF/A conformance ولا يستبدل veraPDF؛ يكتب معرف PDF/A في XMP كخطوة تحضيرية، لكن قد يلزم تعيين الخطوط المضمّنة و/أو StructTree وOutputIntent وحل الشفافية وفق الطبعة، وقد يفشل في مدقق خارجي.
+- `preparePdfA` لا يثبت PDF/A conformance ولا يستبدل veraPDF؛ يكتب XMP تحضيريًا دون معرف PDF/A افتراضيًا. عند `claimConformance=true` فقط يكتب `pdfaid:part/conformance` وتعيد النتيجة `conformanceClaimed=true`، ويقع على المستدعي التحقق الخارجي أو اعتماد هذا الادعاء. قد يلزم تعيين الخطوط المضمّنة و/أو StructTree وOutputIntent وحل الشفافية وفق الطبعة، وقد يفشل في مدقق خارجي.
 - N-up ناتج rasterized لأغراض المعاينة/الطباعة ولا يحافظ على text/vector live ولا روابط PDF؛ المقارنة نصية من PDFTextStripper وليست مقارَنات تخطيطية أو بصيرية.
 - الضغط يعيد ترميز الصور فقط (JPEG، أو PNG عند الشفافية)؛ لا يحذف الكائنات المهملة ولا يعيد تدفق النص/الرسوم، لذا قد لا يصغر ملفات نصية.
 - إزالة كلمة المرور تتطلب كلمة مرور صالحة لفتح المستند؛ الكود الحالي لا يميز كلمة المالك عن كلمة المستخدم، ويُختبر بسيناريو كلمة موحدة.

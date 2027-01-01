@@ -187,8 +187,10 @@ class BilanPdfComposeTools(
         destination: Uri,
         profile: PdfAProfile = PdfAProfile.PDF_A_2B,
         title: String? = null,
-        password: String? = null
-    ): PdfAPreparationResult = tools.preparePdfA(source, destination, profile, title, password)
+        password: String? = null,
+        claimConformance: Boolean = false
+    ): PdfAPreparationResult =
+        tools.preparePdfA(source, destination, profile, title, password, claimConformance)
 
     suspend fun optimizePdf(
         source: Uri,

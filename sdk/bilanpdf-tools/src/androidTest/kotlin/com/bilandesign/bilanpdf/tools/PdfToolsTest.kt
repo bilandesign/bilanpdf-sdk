@@ -218,11 +218,38 @@ class PdfToolsTest {
         )
         assertEquals(PdfAProfile.PDF_A_2B, result.profile)
         assertTrue(result.xmpWritten)
-        assertTrue(!result.conformanceClaimed)
+        assertFalse(result.conformanceClaimed)
 
         PDDocument.load(File(pdfADestination.path!!)).use { document ->
             assertTrue(document.documentCatalog.cosObject.containsKey(COSName.METADATA))
+            val xmp = document.documentCatalog.metadata?.createInputStream()
+                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                .orEmpty()
+            assertFalse(
+                "default preparation must not write pdfaid conformance identifiers: $xmp",
+                xmp.contains("pdfaid:part") || xmp.contains("pdfaid:conformance")
+            )
         }
+        assertTrue(tools.preflight(pdfADestination).pdfAIdentification == null)
+
+        val claimedDestination = output("prepared-pdfa-claimed.pdf")
+        val claimed = tools.preparePdfA(
+            Uri.fromFile(source),
+            claimedDestination,
+            PdfAProfile.PDF_A_2B,
+            "Archival copy",
+            null,
+            true
+        )
+        assertTrue(claimed.conformanceClaimed)
+        PDDocument.load(File(claimedDestination.path!!)).use { document ->
+            val xmp = document.documentCatalog.metadata?.createInputStream()
+                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                .orEmpty()
+            assertTrue(xmp.contains("<pdfaid:part>2</pdfaid:part>"))
+            assertTrue(xmp.contains("<pdfaid:conformance>B</pdfaid:conformance>"))
+        }
+        assertEquals("PDF/A-2B", tools.preflight(claimedDestination).pdfAIdentification)
 
         val optimized = output("optimized.pdf")
         tools.optimizePdf(Uri.fromFile(source), optimized)

@@ -455,12 +455,14 @@ class BilanPdfController {
     String profile = 'PDF/A-2b',
     String? title,
     String? password,
+    bool claimConformance = false,
   }) async {
     final map = await _invoke<Map<dynamic, dynamic>>('preparePdfA', {
       'viewId': viewId,
       'profile': profile,
       'title': title,
       'password': password,
+      'claimConformance': claimConformance,
     });
     if (map == null) throw const BilanPdfException('pdfa_failed', 'No result from the native side');
     return Map<String, dynamic>.from(map);

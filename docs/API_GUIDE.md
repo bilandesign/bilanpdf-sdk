@@ -367,7 +367,7 @@ val tools = PdfTools(context)
 | مرفقات | `listAttachments(source, password?)`, `addAttachments(source, destination, attachments, password?)`, `extractAttachment(source, name, destination)`؛ ويضم `inspect` مرفقات تعليقات `FileAttachment` أيضًا |
 | N-up | `nUp(source, destination, PdfNupOptions(columns, rows, dpi))` |
 | مقارنة النص | `compareText(left, right): PdfDocumentComparison` |
-| تجهيز PDF/A | `preparePdfA(source, destination, profile)` |
+| تجهيز PDF/A | `preparePdfA(source, destination, profile, title?, password?, claimConformance=false)` |
 | تحسين | `optimizePdf(source, destination): Int` |
 | الحجب الآمن | `redact(source, regionsByPage, destination, password, dpi)` |
 | الحجب الجراحي | `redact(source, regionsByPage, destination, RedactionMode.SURGICAL, password, dpi)` |

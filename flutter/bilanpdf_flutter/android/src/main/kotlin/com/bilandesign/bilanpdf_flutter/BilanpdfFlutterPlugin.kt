@@ -226,6 +226,7 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 call.argument("profile") ?: "PDF/A-2b",
                 call.argument("title"),
                 call.argument("password"),
+                call.argument("claimConformance") ?: false,
                 result
             )
             "optimizePdf" -> view.optimizePdf(

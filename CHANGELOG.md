@@ -79,6 +79,13 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   for AIA/TSA endpoints, parser attack surface, and how to report disagreements
   with external PDF validators.
 
+- **Honest PDF/A identification:** `preparePdfA` no longer writes the
+  `pdfaid:part`/`pdfaid:conformance` XMP marker by default. The new
+  `claimConformance` parameter (Kotlin/Java/Compose/Flutter) opts into the
+  identifier and sets `PdfAPreparationResult.conformanceClaimed`; callers should
+  enable it only after external validation or explicit acceptance. Preparation
+  metadata cleanup and active-content removal remain enabled by default.
+
 ### Fixed
 
 - **Viewer document swap race:** `BilanPdfPageView.pageCount` now returns 0

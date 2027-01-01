@@ -137,13 +137,19 @@ class PdfTools @JvmOverloads constructor(
      * This is a preparation step, not a PDF/A conformance conversion: fonts,
      * transparency, tagged structure and external validators are profile-specific
      * requirements. Use veraPDF or an equivalent external validator afterward.
+     *
+     * The PDF/A XMP identifier (`pdfaid:part`/`pdfaid:conformance`) is written
+     * only when [claimConformance] is true. Leave it false unless the caller has
+     * independently validated or explicitly accepted responsibility for the
+     * conformance claim; the SDK itself does not certify PDF/A.
      */
     suspend fun preparePdfA(
         source: Uri,
         destination: Uri,
         profile: PdfAProfile = PdfAProfile.PDF_A_2B,
         title: String? = null,
-        password: String? = null
+        password: String? = null,
+        claimConformance: Boolean = false
     ): PdfAPreparationResult = operation {
         load(source, password).use { document ->
             if (document.isEncrypted) document.setAllSecurityToBeRemoved(true)
@@ -154,10 +160,29 @@ class PdfTools @JvmOverloads constructor(
             document.documentCatalog.cosObject.removeItem(COSName.getPDFName("AA"))
 
             val escapedTitle = escapeXml(title ?: info.title ?: "BilanPDF")
+            val pdfAPart = when (profile) {
+                PdfAProfile.PDF_A_1B -> "1"
+                PdfAProfile.PDF_A_2B -> "2"
+                PdfAProfile.PDF_A_3B -> "3"
+            }
+            val pdfANamespace = if (claimConformance) {
+                " xmlns:pdfaid='http://www.aiim.org/pdfa/ns/id/'"
+            } else {
+                ""
+            }
+            val pdfAIdentifier = if (claimConformance) {
+                "<pdfaid:part>$pdfAPart</pdfaid:part>" +
+                    "<pdfaid:conformance>B</pdfaid:conformance>"
+            } else {
+                ""
+            }
             val xmp = "<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF " +
                 "xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#' " +
-                "xmlns:dc='http://purl.org/dc/elements/1.1/' " +
-                "xmlns:pdfaid='http://www.aiim.org/pdfa/ns/id/'><rdf:Description rdf:about=''><dc:title><rdf:Alt><rdf:li xml:lang='x-default'>$escapedTitle</rdf:li></rdf:Alt></dc:title><pdfaid:part>${when(profile){PdfAProfile.PDF_A_1B->"1";PdfAProfile.PDF_A_2B->"2";PdfAProfile.PDF_A_3B->"3"}}</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance></rdf:Description></rdf:RDF></x:xmpmeta>"
+                "xmlns:dc='http://purl.org/dc/elements/1.1/'$pdfANamespace>" +
+                "<rdf:Description rdf:about=''><dc:title><rdf:Alt>" +
+                "<rdf:li xml:lang='x-default'>$escapedTitle</rdf:li></rdf:Alt></dc:title>" +
+                pdfAIdentifier +
+                "</rdf:Description></rdf:RDF></x:xmpmeta>"
             val metadata = PDMetadata(
                 document,
                 xmp.byteInputStream(Charsets.UTF_8)
@@ -171,7 +196,11 @@ class PdfTools @JvmOverloads constructor(
             document.documentCatalog.cosObject.setItem(COSName.METADATA, metadata.cosObject)
             document.documentCatalog.cosObject.isNeedToBeUpdated = true
             write(document, destination)
-            PdfAPreparationResult(profile, xmpWritten = true, conformanceClaimed = false)
+            PdfAPreparationResult(
+                profile,
+                xmpWritten = true,
+                conformanceClaimed = claimConformance
+            )
         }
     }
 

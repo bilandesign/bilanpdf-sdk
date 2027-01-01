@@ -243,9 +243,10 @@ class PdfToolsJava @JvmOverloads constructor(
         destination: Uri,
         profile: PdfAProfile = PdfAProfile.PDF_A_2B,
         title: String? = null,
-        password: String? = null
+        password: String? = null,
+        claimConformance: Boolean = false
     ): PdfAPreparationResult = blocking {
-        tools.preparePdfA(source, destination, profile, title, password)
+        tools.preparePdfA(source, destination, profile, title, password, claimConformance)
     }
 
     @JvmOverloads

@@ -955,7 +955,13 @@ class BilanPdfPlatformView(
         }
     }
 
-    fun preparePdfA(profileCode: String, title: String?, password: String?, result: MethodChannel.Result) {
+    fun preparePdfA(
+        profileCode: String,
+        title: String?,
+        password: String?,
+        claimConformance: Boolean,
+        result: MethodChannel.Result
+    ) {
         runOnWorker(result, "pdfa_failed") {
             val source = sourceUri ?: error("Open a document first")
             val destinationFile = File(appContext.filesDir, "bilanpdf-pdfa-${System.currentTimeMillis()}.pdf")
@@ -965,7 +971,14 @@ class BilanPdfPlatformView(
                 else -> com.bilandesign.bilanpdf.tools.PdfAProfile.PDF_A_2B
             }
             val preparation = runBlocking {
-                pdfTools.preparePdfA(source, Uri.fromFile(destinationFile), profile, title, password)
+                pdfTools.preparePdfA(
+                    source,
+                    Uri.fromFile(destinationFile),
+                    profile,
+                    title,
+                    password,
+                    claimConformance
+                )
             }
             mapOf(
                 "path" to destinationFile.absolutePath,
