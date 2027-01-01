@@ -40,10 +40,18 @@ interface HttpTransport {
     fun get(url: String): ByteArray
 }
 
-/** Transport over `HttpURLConnection` with timeouts. */
+/**
+ * Transport over `HttpURLConnection` with timeouts and a bounded response
+ * size ([maxResponseBytes], default 8 MiB).
+ */
 class UrlConnectionTransport @JvmOverloads constructor(
-    private val timeoutMillis: Int = DEFAULT_TIMEOUT
+    private val timeoutMillis: Int = DEFAULT_TIMEOUT,
+    private val maxResponseBytes: Int = NetworkLimits.DEFAULT_MAX_RESPONSE_BYTES
 ) : HttpTransport {
+
+    init {
+        NetworkLimits.validate(maxResponseBytes)
+    }
 
     override fun post(url: String, contentType: String, body: ByteArray): ByteArray {
         val connection = URL(url).openConnection() as HttpURLConnection
@@ -57,7 +65,7 @@ class UrlConnectionTransport @JvmOverloads constructor(
             if (connection.responseCode !in 200..299) {
                 error("HTTP ${connection.responseCode} from $url")
             }
-            return connection.inputStream.use { it.readBytes() }
+            return NetworkLimits.readBounded(connection, maxResponseBytes, "HTTP")
         } finally {
             connection.disconnect()
         }
@@ -72,7 +80,7 @@ class UrlConnectionTransport @JvmOverloads constructor(
             if (connection.responseCode !in 200..299) {
                 error("HTTP ${connection.responseCode} from $url")
             }
-            return connection.inputStream.use { it.readBytes() }
+            return NetworkLimits.readBounded(connection, maxResponseBytes, "HTTP")
         } finally {
             connection.disconnect()
         }
@@ -89,7 +97,8 @@ class UrlConnectionTransport @JvmOverloads constructor(
  *
  * Responses are validated: an OCSP response must parse and carry a basic
  * response, and a CRL must parse as X.509. Failures return null, so a missing
- * network never breaks signing.
+ * network never breaks signing. The default [UrlConnectionTransport] bounds
+ * each response to 8 MiB; custom transports must enforce their own limit.
  */
 class HttpRevocationSource @JvmOverloads constructor(
     private val transport: HttpTransport = UrlConnectionTransport()

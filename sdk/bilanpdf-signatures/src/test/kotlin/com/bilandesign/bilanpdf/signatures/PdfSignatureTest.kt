@@ -132,14 +132,130 @@ class PdfSignatureTest {
         assertEquals("Approval", info.reason)
         assertEquals("Algiers", info.location)
         assertEquals("SHA-256", info.digestAlgorithm)
-        assertEquals("adbe.pkcs7.detached", info.subFilter)
+        assertEquals("ETSI.CAdES.detached", info.subFilter)
         assertNotNull(info.signingTime)
         assertNull(info.chainTrusted)
+        assertNull(info.embeddedTimestampValid)
 
         val verified = PdfSignatureVerifier.verifyLast(output.toByteArray())
         assertTrue(verified.valid)
         assertTrue(verified.contentsGapValid)
         assertEquals(info.signerSubject, verified.signerSubject)
+    }
+
+    @Test
+    fun `signs with ESS signing-certificate-v2 for the signer certificate`() {
+        val identity = newIdentity("ESS Signer")
+        val signed = sign(samplePdf(), identity, PdfSignatureOptions())
+
+        val cms = cmsFromPdf(signed)
+        val signedAttributes = cms.signerInfos.signers.first().signedAttributes
+        val attribute = signedAttributes?.get(
+            org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers.id_aa_signingCertificateV2
+        )
+        assertNotNull("missing ESS signing-certificate-v2 attribute", attribute)
+        val signingCertificate = org.bouncycastle.asn1.ess.SigningCertificateV2
+            .getInstance(attribute!!.attrValues.getObjectAt(0))
+        val expectedHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(org.bouncycastle.cert.jcajce.JcaX509CertificateHolder(identity.certificate).encoded)
+        assertTrue(
+            "ESS certificate hash does not match the signer certificate",
+            signingCertificate.certs.first().getCertHash().contentEquals(expectedHash)
+        )
+    }
+
+    private fun cmsFromPdf(signed: ByteArray): org.bouncycastle.cms.CMSSignedData {
+        PDDocument.load(signed).use { document ->
+            val rawContents = document.signatureDictionaries.first().getContents(signed)
+            val trimmed = org.bouncycastle.asn1.ASN1InputStream(rawContents).readObject().encoded
+            return org.bouncycastle.cms.CMSSignedData(trimmed)
+        }
+    }
+
+    /** Replaces the CMS payload in the fixed-size `/Contents` hex placeholder. */
+    private fun replaceCmsPayload(
+        signed: ByteArray,
+        transform: (org.bouncycastle.cms.CMSSignedData) -> org.bouncycastle.cms.CMSSignedData
+    ): ByteArray {
+        PDDocument.load(signed).use { document ->
+            val signature = document.signatureDictionaries.first()
+            val range = signature.byteRange
+            val cms = cmsFromPdf(signed)
+            val encoded = transform(cms).encoded
+            val capacity = (range[2] - range[1] - 2) / 2
+            assertTrue("new CMS payload does not fit in /Contents", encoded.size <= capacity)
+            val hex = encoded.joinToString("") { "%02X".format(it.toInt() and 0xFF) }
+                .padEnd(capacity * 2, '0')
+            val replaced = signed.copyOf()
+            System.arraycopy(
+                hex.toByteArray(Charsets.US_ASCII),
+                0,
+                replaced,
+                range[1] + 1,
+                capacity * 2
+            )
+            return replaced
+        }
+    }
+
+    @Test
+    fun `rejects an invalid embedded signature timestamp`() {
+        val identity = newIdentity("Timestamp Tamper")
+        val tsa = newIdentity("Local TSA", timeStamping = true)
+        val signed = sign(
+            samplePdf(),
+            identity,
+            PdfSignatureOptions(timestampSource = timestampSource(tsa))
+        )
+        val valid = PdfSignatureVerifier.verifyLast(signed)
+        assertTrue(valid.valid)
+        assertEquals(true, valid.embeddedTimestampValid)
+        assertNotNull(valid.embeddedTimestampTime)
+
+        val tampered = replaceCmsPayload(signed) { cms ->
+            val signer = cms.signerInfos.signers.first()
+            val unsigned = signer.unsignedAttributes!!
+            val attribute = unsigned.get(
+                org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers.id_aa_signatureTimeStampToken
+            )!!
+            val contentInfo = org.bouncycastle.asn1.cms.ContentInfo.getInstance(
+                attribute.attrValues.getObjectAt(0)
+            )
+            val tokenBytes = contentInfo.encoded
+            tokenBytes[tokenBytes.size - 1] =
+                (tokenBytes[tokenBytes.size - 1].toInt() xor 0x01).toByte()
+            val corrupted = org.bouncycastle.asn1.cms.Attribute(
+                org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers.id_aa_signatureTimeStampToken,
+                org.bouncycastle.asn1.DERSet(
+                    org.bouncycastle.asn1.ASN1Primitive.fromByteArray(tokenBytes)
+                )
+            )
+            val existing = unsigned.toASN1EncodableVector()
+            val vector = org.bouncycastle.asn1.ASN1EncodableVector()
+            for (index in 0 until existing.size()) {
+                val item = existing.get(index)
+                if (item is org.bouncycastle.asn1.cms.Attribute &&
+                    item.attrType ==
+                    org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers.id_aa_signatureTimeStampToken
+                ) {
+                    continue
+                }
+                vector.add(item)
+            }
+            vector.add(corrupted)
+            val replaced = org.bouncycastle.cms.SignerInformation.replaceUnsignedAttributes(
+                signer,
+                org.bouncycastle.asn1.cms.AttributeTable(vector)
+            )!!
+            org.bouncycastle.cms.CMSSignedData.replaceSigners(
+                cms,
+                org.bouncycastle.cms.SignerInformationStore(listOf(replaced))
+            )
+        }
+
+        val invalid = PdfSignatureVerifier.verifyLast(tampered)
+        assertEquals(false, invalid.embeddedTimestampValid)
+        assertFalse(invalid.valid)
     }
 
     @Test
@@ -223,6 +339,10 @@ class PdfSignatureTest {
 
         val credentials = SignerCredentials.fromPkcs12(ByteArrayInputStream(keystore), password)
         assertEquals(identity.certificate, credentials.certificateChain.first())
+        assertTrue(
+            "fromPkcs12 must wipe the supplied password array",
+            password.all { it == '\u0000' }
+        )
 
         val output = ByteArrayOutputStream()
         val info = PdfSigner.sign(
@@ -239,7 +359,15 @@ class PdfSignatureTest {
     fun `rejects a wrong PKCS12 password`() {
         val identity = newIdentity("Keystore Signer")
         val keystore = pkcs12(identity, "secret".toCharArray())
-        SignerCredentials.fromPkcs12(ByteArrayInputStream(keystore), "wrong".toCharArray())
+        val wrong = "wrong".toCharArray()
+        try {
+            SignerCredentials.fromPkcs12(ByteArrayInputStream(keystore), wrong)
+        } finally {
+            assertTrue(
+                "fromPkcs12 must wipe the password array on failure too",
+                wrong.all { it == '\u0000' }
+            )
+        }
     }
 
     @Test
@@ -289,6 +417,8 @@ class PdfSignatureTest {
 
         assertTrue(info.valid)
         assertEquals(1, requests)
+        assertEquals(true, info.embeddedTimestampValid)
+        assertNotNull(info.embeddedTimestampTime)
 
         val signed = output.toByteArray()
         val document = PDDocument.load(signed)
@@ -647,6 +777,26 @@ class PdfSignatureTest {
         assertEquals(2, verified.docMdpPermission)
         assertEquals("Include", verified.fieldMdpAction)
         assertEquals(listOf("Amount"), verified.fieldMdpFields)
+
+        PDDocument.load(out.toByteArray()).use { document ->
+            val signature = document.signatureDictionaries.first()
+            val references = signature.cosObject.getDictionaryObject(
+                com.tom_roush.pdfbox.cos.COSName.REFERENCE
+            ) as com.tom_roush.pdfbox.cos.COSArray
+            val fieldMdp = (0 until references.size()).map {
+                references.getObject(it)
+            }.filterIsInstance<com.tom_roush.pdfbox.cos.COSDictionary>().first { dict ->
+                dict.getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.TRANSFORM_METHOD) ==
+                    com.tom_roush.pdfbox.cos.COSName.getPDFName("FieldMDP")
+            }
+            val params = fieldMdp.getDictionaryObject(
+                com.tom_roush.pdfbox.cos.COSName.TRANSFORM_PARAMS
+            ) as com.tom_roush.pdfbox.cos.COSDictionary
+            assertNotNull(
+                "FieldMDP TransformParams must carry /Data (ISO 32000)",
+                params.getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.getPDFName("Data"))
+            )
+        }
     }
 
     @Test

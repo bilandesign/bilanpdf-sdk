@@ -24,12 +24,16 @@
 
 ## PAdES/LTV/LTA
 
-1. Generate a visible/invisible PAdES signature PDF.
-2. Add DSS material (certificate + OCSP/CRL) and one VRI entry.
-3. Add a PAdES-LTA `DocTimeStamp` archive timestamp.
-4. Record and hash each PDF revision.
-5. Run an external DSS or Acrobat/veraPDF-compatible validator.
-6. Record cryptographic chain, revocation state, timestamp trust and LTA result separately.
+1. Generate the ready sample set with `.\tools\validation\generate-signature-samples.ps1 -UpdateManifest`:
+   - `01-basic-signature.pdf` (CMS, `ETSI.CAdES.detached`, ESS signing-certificate-v2)
+   - `02-timestamped-signature.pdf` (RFC 3161 timestamp)
+   - `03-docmdp-fieldmdp.pdf` (DocMDP + FieldMDP)
+   - `04-ltv-dss.pdf` (DSS/VRI + certificates + full OCSPResponse + CRL)
+   - `05-lta-archive-timestamp.pdf` (DocTimeStamp archive timestamp)
+2. Record and hash each PDF revision (the generator index and manifest store SHA-256).
+3. Run an external DSS or Acrobat/veraPDF-compatible validator.
+4. Record cryptographic chain, revocation state, timestamp trust and LTA result separately.
+5. Note that sample certificates/TSA are synthetic and untrusted until imported into the validator's test trust store.
 
 ## Report rules
 

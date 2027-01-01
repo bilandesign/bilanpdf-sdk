@@ -6,6 +6,35 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **PAdES-oriented signing and external validation samples:**
+  `PdfSigner` now writes `SubFilter /ETSI.CAdES.detached` with an ESS
+  `signing-certificate-v2` signed attribute (SHA-256 hash of the signer
+  certificate). `PdfSignatureVerifier` verifies the embedded RFC 3161
+  signature timestamp when present (`embeddedTimestampValid` /
+  `embeddedTimestampTime`, included in `valid`) and reports the ByteRange
+  gap check separately (`contentsGapValid`). FieldMDP transform parameters
+  now include the ISO 32000 `/Data` reference to the catalog.
+  `SignerCredentials.fromPkcs12` wipes the supplied password array in a
+  `finally` block; `UrlConnectionTransport` and `HttpTimestampSource` bound
+  responses to 8 MiB by default (`maxResponseBytes`).
+  `tools/validation/generate-signature-samples.ps1` generates basic,
+  timestamped, DocMDP/FieldMDP, LTV/DSS (with a full OCSPResponse and CRL)
+  and LTA sample PDFs, writes `samples-index.txt` with hashes, and can register
+  the files in a validation manifest. External Adobe/DSS/veraPDF validation
+  is still not run.
+- **Flutter tool parity:** added `preflight()`, `inspect()`, `diffText()`,
+  `visualDiff()`, `exportFormData()` and `importFormData()` to the Flutter
+  controller, Android plugin and platform view, bringing the bridged set to all
+  38 SDK PDF tools (the transactional edit session remains Kotlin/Java/Compose).
+  `BilanPdfComposeTools` now accepts `PdfResourceLimits`.
+- **Additional tests:** signature tests now cover the CAdES/ESS shape, embedded
+  timestamp verification and tampering, FieldMDP `/Data`, PKCS#12 password
+  wiping, bounded network responses and sample generation; Compose, storage
+  merge and annotation tests cover the previously untested wrappers/merge paths
+  and all markup annotation round-trips.
+
 ### Changed
 
 - **Android 5.0 / API 21 support for the AndroidPdfViewer replacement chain:**

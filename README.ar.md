@@ -46,10 +46,10 @@
   - تصدير واستيراد تعليقات Highlight وUnderline وStrikeOut وSquiggly وText Note إلى ملفات PDF.
 
 - **التوقيعات الرقمية (`bilanpdf-signatures`)**
-  - توقيعات CMS مفصولة بنمط PAdES، مرئية وغير مرئية.
-  - حقول توقيع AcroForm، ومستوى اعتماد DocMDP، وقراءة FieldMDP.
-  - طوابع RFC 3161، وبيانات DSS/VRI، وجلب OCSP/CRL، وطوابع أرشيف كلبنات PAdES-like باتجاه LTA؛ لا يوجد اعتماد خارجي لاكتمال Baseline/LTA.
-  - التحقق من توقيع CMS والبصمات وسلاسل الشهادات وكشف التعديل.
+  - توقيعات CMS مفصولة بنمط PAdES (`ETSI.CAdES.detached` مع سمة ESS `signing-certificate-v2`)، مرئية وغير مرئية.
+  - حقول توقيع AcroForm، ومستوى اعتماد DocMDP، وقيود FieldMDP (مع `/Data`).
+  - طوابع RFC 3161 (تُتحقق عند وجودها)، وبيانات DSS/VRI، وجلب OCSP/CRL محدود الحجم، وطوابع أرشيف؛ لا يوجد اعتماد خارجي لاكتمال Baseline/LTA.
+  - التحقق من توقيع CMS والبصمات وسلاسل الشهادات وفجوة ByteRange/Contents وكشف التعديل.
 
 - **التصدير (`bilanpdf-export`)**
   - نص، Markdown، HTML، صور صفحات PNG، تعليقات، وDOCX.
@@ -72,7 +72,7 @@
   - راجع [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md) للواجهة المدعومة والفروق المتبقية.
 
 - **Flutter (`flutter/bilanpdf_flutter`)**
-  - Platform view على Android، وأدوات المستندات، والبحث، والمكتبة، وبيانات القراءة.
+  - Platform view على Android، وكل أدوات PDF الـ38، والبحث، والمكتبة، وبيانات القراءة.
   - يوجد كود iOS بـSwift/PDFKit للعرض الأساسي والنص والتعليقات، لكن واجهات مكتبة القراءة وكثيرًا من الأدوات غير منفذة؛ ولا يوجد بناء iOS ناجح موثق.
 
 - **Web/WASM (`web/`)**
@@ -105,6 +105,7 @@
 - على `main`/`0.3.0`: `compileSdk 35` أو أحدث لكل الوحدات عدا `bilanpdf-compose`؛ الوحدة `bilanpdf-compose` تتطلب `compileSdk 37.1` لأن Compose UI 1.13.1 يعلن ذلك. سلسلة الاستبدال `bilanpdf-compat-androidpdfviewer` تعلن `minCompileSdk 35` وتم التحقق منها بمشروع مستهلك على `compileSdk 37.0`. أما قطع `0.2.0` المنشورة فبُنيت بـ `compileSdk 37.1`.
 - تضيف إضافة Flutter لنظام Android متطلبًا منفصلًا: `minSdk 24` و`compileSdk 37.1`؛ وهذا يخص الإضافة ولا يغيّر مصفوفة وحدات Android SDK.
 - JDK 17+ للبناء؛ المشروع يستخدم Android Gradle Plugin 9.5.3 وGradle 9.9.4.
+- مولّد عينات التحقق الخارجي: `tools/validation/generate-signature-samples.ps1` (يتطلب JDK وAndroid SDK مثل المشروع).
 - مستوى لغة/API Kotlin 2.2 و`kotlin-stdlib:2.2.0` للمستهلك.
 - جهاز أو محاكي Android لتشغيل اختبارات الجهاز.
 

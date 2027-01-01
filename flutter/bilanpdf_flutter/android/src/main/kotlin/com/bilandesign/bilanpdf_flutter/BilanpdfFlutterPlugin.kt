@@ -266,6 +266,40 @@ class BilanpdfFlutterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 call.argument("rightPassword"),
                 result
             )
+            "preflight" -> view.preflight(
+                call.argument("password"),
+                result
+            )
+            "inspect" -> view.inspect(
+                call.argument("password"),
+                result
+            )
+            "diffText" -> view.diffText(
+                call.argument("right") ?: "",
+                call.argument("leftPassword"),
+                call.argument("rightPassword"),
+                result
+            )
+            "visualDiff" -> view.visualDiff(
+                call.argument("right") ?: "",
+                call.argument("maxDimension") ?: 1024,
+                call.argument("colorTolerance") ?: 16,
+                (call.argument<Number>("changeThreshold") ?: 0.0005).toFloat(),
+                call.argument("leftPassword"),
+                call.argument("rightPassword"),
+                result
+            )
+            "exportFormData" -> view.exportFormData(
+                call.argument("format") ?: "xfdf",
+                call.argument("password"),
+                result
+            )
+            "importFormData" -> view.importFormData(
+                call.argument("formData") ?: "",
+                call.argument("format") ?: "xfdf",
+                call.argument("password"),
+                result
+            )
             "imagesToPdf" -> view.imagesToPdf(
                 call.argument<List<String>>("images") ?: emptyList(),
                 result

@@ -15,7 +15,7 @@ BilanPDF's own verified status is in [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md).
 | Text search (Arabic aware) | ✅ FTS5/BM25 | ❌ | ❌ | ✅ extraction only | ✅ | ✅ |
 | OCR | ✅ optional | ❌ | ❌ | ❌ | ❌ | ❌ |
 | PDF editing (merge, crop, forms, compress, ...) | ✅ 38 capabilities on `main` (25 in `0.2.0`) | ❌ | ❌ | ✅ partial | ✅ | ❌ |
-| Digital signatures (CMS/PAdES-like, LTV blocks) | 🟡 local CMS/LTV blocks; external Baseline/LTA validation pending | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Digital signatures (PAdES-style, LTV blocks) | 🟡 local `ETSI.CAdES.detached` + ESS signing-certificate-v2, timestamp/LTV/LTA blocks; external validation pending | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Annotations / highlights | ✅ | partial | ❌ | ✅ | ✅ | ✅ |
 | Document library (tags, favorites, history, backup) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Java / Kotlin / Compose / Flutter bindings | ✅ | Java/Kotlin (Android Views only) | Java | Java | C/Java | JS |

@@ -5,11 +5,44 @@ It does not install or claim Adobe, veraPDF or DSS validation results.
 
 ## Supported local inputs
 
-- Redaction: generate both `SECURE` and `SURGICAL` outputs and collect the
+- **Signed/PAdES samples:** run
+
+  ```powershell
+  .\tools\validation\generate-signature-samples.ps1
+  # optionally register the generated files in a manifest:
+  .\tools\validation\generate-signature-samples.ps1 -UpdateManifest
+  ```
+
+  This runs `SignatureSampleGeneratorTest` with `-Dbilanpdf.samplesDir=...`
+  and writes, under `build/validation/signature-samples/`:
+
+  - `01-basic-signature.pdf` — CMS signature with
+    `ETSI.CAdES.detached` and ESS `signing-certificate-v2`.
+  - `02-timestamped-signature.pdf` — includes an RFC 3161 timestamp.
+  - `03-docmdp-fieldmdp.pdf` — DocMDP permission 2 + FieldMDP (`Include`).
+  - `04-ltv-dss.pdf` — DSS/VRI with certificates, a full OCSPResponse and a CRL.
+  - `05-lta-archive-timestamp.pdf` — adds a DocTimeStamp archive timestamp.
+  - `samples-index.txt` — identities, caveats and SHA-256 hashes.
+
+  The generator creates synthetic self-signed Root CA, signer and TSA
+  identities at run time. They are **not trusted** by Adobe/DSS/veraPDF; import
+  the generated certificates into the validator's trust store only in a test
+  environment. These samples are evidence inputs, not validation results.
+- **Redaction:** generate both `SECURE` and `SURGICAL` outputs and collect the
   resulting PDFs plus a manifest. Inspect both in Adobe/veraPDF/DSS if available.
-- PAdES/LTV: run the SDK signature tests and collect PDF output from
-  `PdfSignatureTest`; inspect DSS/VRI and archive timestamps in an external
-  validator.
+
+## Manifest workflow
+
+1. `.\tools\validation\prepare-validation.ps1` creates
+   `build/validation/manifest.json` with all claims `not-run`.
+   `-IncludeBuildReports` copies local test reports and records them as
+   `kind=other`, `status=generated` artifacts with SHA-256 hashes.
+2. `.\tools\validation\add-artifact.ps1` records a file with its SHA-256,
+   kind, status, validator and note.
+3. `.\tools\validation\check-manifest.ps1` verifies every artifact exists and
+   matches its hash, validates enum values, and requires a passed artifact of
+   the matching kind (`redaction-secure`/`redaction-surgical`, `dss-ltv`, `lta`)
+   with a non-empty `validator` before a claim may be `passed`.
 
 ## Status vocabulary
 
@@ -19,3 +52,4 @@ It does not install or claim Adobe, veraPDF or DSS validation results.
 - `failed`: the external validator reports failure.
 
 No `passed` result may be written based on local JVM/device tests alone.
+The JSON structure is documented in `manifest.schema.json`.

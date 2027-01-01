@@ -1,6 +1,6 @@
 # تصميم التوقيع الرقمي (bilanpdf-signatures)
 
-**آخر تحديث:** 31 ديسمبر 2026
+**آخر تحديث:** 1 يناير 2027
 
 ## الهدف
 
@@ -8,8 +8,8 @@
 
 ## نموذج التوقيع
 
-- التوقيع غير مرئي افتراضياً: قاموس `/Sig` مع `Filter = Adobe.PPKLite` و`SubFilter = adbe.pkcs7.detached`؛ ويمكن جعله مرئياً عبر `PdfVisibleSignature` (widget بصورة التوقيع واسم الموقّع، مستطيل بنقاط PDF من أسفل اليسار).
-- المحتوى الموقّع هو CMS/PKCS#7 detached من BouncyCastle (SHA-256 مع RSA/ECDSA/DSA حيث ينطبق، وEd25519 كخوارزمية توقيع مستقلة). البناء الحالي PDF CMS مع لبنات PAdES-like؛ ليس ادعاءً بمطابقة PAdES Baseline كاملة أو اعتماد Adobe/DSS/veraPDF.
+- التوقيع غير مرئي افتراضياً: قاموس `/Sig` مع `Filter = Adobe.PPKLite` و`SubFilter = ETSI.CAdES.detached`؛ ويمكن جعله مرئياً عبر `PdfVisibleSignature` (widget بصورة التوقيع واسم الموقّع، مستطيل بنقاط PDF من أسفل اليسار).
+- المحتوى الموقّع هو CMS/PKCS#7 detached من BouncyCastle (SHA-256 مع RSA/ECDSA/DSA حيث ينطبق، وEd25519 كخوارزمية توقيع مستقلة)، وتضاف سمة ESS `signing-certificate-v2` (SHA-256 لترميز شهادة الموقّع) و`messageDigest` و`contentType` ضمن السمات الموقّعة. هذه بنية توقيع PAdES Baseline-compatible؛ لكن المطابقة الكاملة لـ PAdES Baseline/LTV/LTA ما زالت تحتاج اعتمادًا خارجيًا (Adobe/DSS/veraPDF).
 - `ByteRange` يحدد مقطعي البايتات الموقّعة؛ يتحقق المتحقق من الشكل العام وحدود الملف، ومن أن الفجوة بين المقطعين تحتوي فقط على سلسلة `/Contents` المطابقة لبايتات Contents المقروءة (`SignatureByteRange` والحقل `contentsGapValid`). التحديثات اللاحقة تُلحق كتحديث PDF تدريجي دون كسر التوقيع السابق.
 - يُحجز `/Contents` بحجم `reservedBytes` (افتراضي 16 KB) قبل الحساب.
 
@@ -39,7 +39,7 @@ PdfLtv.addArchiveTimestamp(pdf, timestampSource, digestAlgorithm = "SHA-256", re
 HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certificate, issuer)
 ```
 
-`PdfSignatureInfo` يعرض الموقّع (CN/Subject/Issuer)، وقت التوقيع، السبب/الموقع/الاتصال، نوع التوقيع وخوارزمية البصمة، `coversWholeDocument`، `signatureValid`، `digestMatches`، `contentsGapValid`، و`chainTrusted`، مع `valid = signatureValid && digestMatches && contentsGapValid`.
+`PdfSignatureInfo` يعرض الموقّع (CN/Subject/Issuer)، وقت التوقيع، السبب/الموقع/الاتصال، نوع التوقيع وخوارزمية البصمة، `coversWholeDocument`، `signatureValid`، `digestMatches`، `contentsGapValid`، `embeddedTimestampValid`، `embeddedTimestampTime`، و`chainTrusted`، مع `valid = signatureValid && digestMatches && contentsGapValid && embeddedTimestampValid != false`.
 
 ### حقول توقيع AcroForm
 
@@ -63,7 +63,7 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 
 ### قيود FieldMDP
 
-- `PdfSignatureOptions.fieldMdp = PdfFieldMdp(action, fields)` يضيف `/Reference` ثانيًا مع `/TransformMethod /FieldMDP` و`/TransformParams` تحتوي `/Action` (`All` أو `Include` أو `Exclude`) و`/Fields` عند الحاجة.
+- `PdfSignatureOptions.fieldMdp = PdfFieldMdp(action, fields)` يضيف `/Reference` ثانيًا مع `/TransformMethod /FieldMDP` و`/TransformParams` تحتوي `/Action` (`All` أو `Include` أو `Exclude`) و`/Fields` عند الحاجة، وإشارة غير مباشرة `/Data` إلى كتالوج المستند وفق ISO 32000.
 - يُرفض `Include`/`Exclude` بدون أسماء حقول، وتُرفض أسماء الحقول الفارغة والأفعال غير المعروفة.
 - يمكن الجمع بين DocMDP وFieldMDP في التوقيع نفسه.
 - `PdfSignatureInfo.fieldMdpAction` و`fieldMdpFields` يعرضان القيود المقروءة من التوقيع.
@@ -76,14 +76,15 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 4. مطابقة الشهادة بـ `SignerId` (Issuer + Serial).
 5. التحقق الرياضي من التوقيع فوق `signedAttrs` (أو المحتوى إن غابت السمات).
 6. مقارنة سمة `messageDigest` ببصمة المحتوى الموقّع.
-7. `coversWholeDocument` يعتمد حاليًا على وصول نهاية المقطع الثاني إلى EOF؛ لا يثبت وحده سلامة تخطيط `/Contents` أو عدم وجود فجوات غير مفحوصة.
-8. سلسلة الثقة PKIX اختيارياً عند تمرير جذور ثقة، مع تعطيل فحص الإبطال (لا CRL/OCSP).
+7. التحقق من الطابع الزمني المضمّن في CMS (`id-aa-signatureTimeStampToken`) عند وجوده: بصمة التوقيع، توقيع الرمز، وسلسلة TSA وEKU `id-kp-timeStamping`؛ تُعرض النتيجة في `embeddedTimestampValid`/`embeddedTimestampTime` وتدخل في `valid`.
+8. `coversWholeDocument` يعتمد على وصول نهاية المقطع الثاني إلى EOF؛ سلامة الفجوة نفسها يغطيها `contentsGapValid`.
+9. سلسلة الثقة PKIX اختيارياً عند تمرير جذور ثقة، مع تعطيل فحص الإبطال (لا CRL/OCSP).
 
 ## الأمان
 
 - `valid` لا تعني الثقة بهوية الموقّع؛ الثقة تتطلب `trustedRoots` و`chainTrusted`.
-- يمكن إضافة طابع زمني RFC 3161 عبر `PdfSignatureOptions.timestampSource` (سمة unsigned) ويُخزَّن في CMS، لكن المتحقق العادي لا يتحقق حاليًا من الطابع المضمّن؛ التحقق من طابع الأرشيف `DocTimeStamp` منفصل. تُبنى مادة LTV عبر `PdfLtv.addValidationInfo` (DSS + VRI) وجلب OCSP/CRL عبر `HttpRevocationSource`، ويُكتب طابع أرشيف عبر `PdfLtv.addArchiveTimestamp` (`DocTimeStamp` / `ETSI.RFC3161`). هذه لبنات PAdES-like وليست اعتماد PAdES-B-T/B-LT/B-LTA؛ النتيجة لم تُعتمد من مدقق خارجي (Adobe/veraPDF/DSS).
-- كلمة مرور PKCS#12 تبقى `CharArray` عند المستدعي؛ الدالة لا تمسح المصفوفة حاليًا، وعلى المستدعي مسحها بعد انتهاء العملية. غلاف Flutter يمسح نسخته، بينما غلاف Compose لا يمسحها بعد.
+- يمكن إضافة طابع زمني RFC 3161 عبر `PdfSignatureOptions.timestampSource` (سمة unsigned) ويُخزَّن في CMS ويتحقق منه `PdfSignatureVerifier` عند قراءته. التحقق من طابع الأرشيف `DocTimeStamp` منفصل. تُبنى مادة LTV عبر `PdfLtv.addValidationInfo` (DSS + VRI) وجلب OCSP/CRL عبر `HttpRevocationSource`، ويُكتب طابع أرشيف عبر `PdfLtv.addArchiveTimestamp` (`DocTimeStamp` / `ETSI.RFC3161`). تبقى هذه لبنات PAdES/LTV/LTA تحتاج اعتمادًا خارجيًا (Adobe/DSS/veraPDF)، والمتحقق العادي لا يقرأ DSS/VRI ولا يجلب الإبطال.
+- `SignerCredentials.fromPkcs12` يمسح مصفوفة `CharArray` الممررة بـ`\u0000` قبل العودة (نجاحًا أو فشلًا)؛ لا يعيد المستدعي استخدامها. غلاف Compose يكرر المسح في `finally`، وغلاف Flutter يمسح نسخته.
 - لا تُسجّل المفاتيح أو كلمات المرور في السجلات.
 
 ## بيانات الإبطال (OCSP/CRL)
@@ -91,7 +92,7 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 - `RevocationSource` واجهة قابلة للاستبدال، و`HttpRevocationSource` هو التنفيذ الافتراضي.
 - OCSP: يُقرأ رابط AIA من الشهادة، ويُبنى `OCSPReq` بـ BouncyCastle، ويُرسل POST، ويُقبل الرد بنيويًا إذا حلّ كـ `OCSPResp` وأعطى `BasicOCSPResp`؛ وتُخزَّن استجابة `OCSPResponse` الكاملة (`OCSPResp.encoded`) في مادة DSS، وليس `BasicOCSPResp` المجردة. لا يتحقق التنفيذ من توقيع OCSP أو حالة الشهادة أو nonce؛ والتوافق الخارجي مع DSS/Adobe ما زال غير مختبر.
 - CRL: يُقرأ أول رابط URI من CRL Distribution Points، ويُقبل المحتوى فقط إذا حلّ كـ X.509 CRL.
-- النقل عبر `HttpTransport` قابل للاستبدال، لذا يُختبر بلا شبكة.
+- النقل عبر `HttpTransport` قابل للاستبدال، لذا يُختبر بلا شبكة. `UrlConnectionTransport` و`HttpTimestampSource` يفرضان حدًا افتراضيًا 8 MiB لكل استجابة (قابل للضبط عبر `maxResponseBytes`) ويقرآن الاستجابة تدريجيًا دون تجاوز الحد؛ المتحكم المخصص مسؤول عن فرض حدّه.
 - المادة الناتجة تُمرَّر إلى `PdfLtv.addValidationInfo` مع الشهادات لبناء DSS + VRI. الكتابة الحالية تُنشئ VRI لتوقيع واحد فقط وتحسب المفتاح من محتوى `/Contents` بعد قص الحشو؛ التوافق مع مفاتيح VRI الخاصة بـ DSS/Adobe يحتاج تحققًا خارجيًا.
 
 ## طابع الأرشيف (PAdES-LTA)
@@ -107,9 +108,10 @@ HttpRevocationSource(transport = UrlConnectionTransport()).revocationFor(certifi
 - دعم حقول AcroForm Signature متاح عبر `signatureFieldName`، وDocMDP وFieldMDP مدعومان عند التوقيع والقراءة، ولا توجد واجهة لتوقيع أسماء متعددة في القارئ.
 - التوقيع يحمي البايتات فقط؛ ما يُعرض للمستخدم هو مسؤولية العارض.
 - التوقيع غير المرئي داخل حقل موجود يضبط مستطيل الـwidget إلى صفر حسب سلوك PDFBox القياسي.
-- التصنيف الكامل لما يُسمح به بعد التوقيع وفق DocMDP (تحليل كل تحديث تزايدي) غير منفذ؛ المتاح هو مستوى DocMDP و`coversWholeDocument`. مرجع FieldMDP الحالي لا يضيف عنصر `/Data` المطلوب في بعض تفسيرات ISO 32000، وإنفاذ قيود الحقول بعد التوقيع غير موجود.
+- التصنيف الكامل لما يُسمح به بعد التوقيع وفق DocMDP (تحليل كل تحديث تزايدي) غير منفذ؛ المتاح هو مستوى DocMDP و`coversWholeDocument`. مرجع FieldMDP يحمل الآن `/Data`، لكن إنفاذ قيود الحقول بعد التوقيع غير موجود.
 
 ## التحقق
 
-- 37 اختبار JVM (23 في `PdfSignatureTest`، و5 في `RevocationTest`، و9 في `SignatureByteRangeTest`): التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12، طابع RFC 3161، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL ورفض الاستجابات التالفة مع اختبار OCSP إيجابي يثبت تخزين `OCSPResponse` الكامل، التحقق من فجوة ByteRange/Contents (حالات صحيحة ومحقونة وغير مطابقة)، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، قائمة حقول التوقيع، وإنشاء والتحقق من توقيع DocMDP وكشف التغييرات اللاحقة ورفضه بعد توقيع سابق، وFieldMDP (Include/All/رفض الخيارات غير الصالحة).
+- 44 اختبار JVM (25 في `PdfSignatureTest`، و9 في `RevocationTest`، و9 في `SignatureByteRangeTest`، و1 في `SignatureSampleGeneratorTest`): التوقيع/التحقق وسلسلة الثقة وكشف التعديل، PKCS#12 ومسح كلمة المرور، `ETSI.CAdES.detached` وESS `signing-certificate-v2`، طابع RFC 3161 الصالح والفاسد، DSS/VRI، طابع الأرشيف LTA، جلب OCSP/CRL ورفض الاستجابات التالفة، اختبار OCSP إيجابي يثبت تخزين `OCSPResponse` الكامل، حدود استجابة `UrlConnectionTransport`/`HttpTimestampSource`، التحقق من فجوة ByteRange/Contents (حالات صحيحة ومحقونة وغير مطابقة)، `/Data` في FieldMDP، مولّد عينات التحقق الخارجي، توقيع حقل موجود/إنشاء حقل مسمى/رفض الحقل الموقّع/رفض تعارض الاسم، قائمة حقول التوقيع، وإنشاء والتحقق من توقيع DocMDP وكشف التغييرات اللاحقة ورفضه بعد توقيع سابق، وFieldMDP (Include/All/رفض الخيارات غير الصالحة).
 - اختبارا جهاز على محاكي 16 KB: توقيع غير مرئي وتحقق/ثقة/كشف تعديل، وتوقيع مرئي مع التحقق من مستطيل الـ widget.
+- مولّد عينات التحقق الخارجي: `tools/validation/generate-signature-samples.ps1` (يشغّل `SignatureSampleGeneratorTest` مع `-Dbilanpdf.samplesDir`).

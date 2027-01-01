@@ -13,6 +13,7 @@ import com.bilandesign.bilanpdf.tools.PdfEditResult
 import com.bilandesign.bilanpdf.tools.PdfFormDataFormat
 import com.bilandesign.bilanpdf.tools.PdfNupOptions
 import com.bilandesign.bilanpdf.tools.PdfPreflightReport
+import com.bilandesign.bilanpdf.tools.PdfResourceLimits
 import com.bilandesign.bilanpdf.tools.PdfTextDiffReport
 import com.bilandesign.bilanpdf.tools.PdfVisualDiffOptions
 import com.bilandesign.bilanpdf.tools.PdfAProfile
@@ -36,9 +37,12 @@ import com.bilandesign.bilanpdf.tools.RedactionMode
  * (`rememberCoroutineScope` or a ViewModel) and observe their state with
  * [BilanPdfOperationState]. PDF editing never modifies the source file.
  */
-class BilanPdfComposeTools(context: Context) {
+class BilanPdfComposeTools(
+    context: Context,
+    limits: PdfResourceLimits = PdfResourceLimits()
+) {
 
-    private val tools = PdfTools(context.applicationContext)
+    private val tools = PdfTools(context.applicationContext, limits)
 
     /**
      * Runs [block] on one working copy and commits only if the whole block

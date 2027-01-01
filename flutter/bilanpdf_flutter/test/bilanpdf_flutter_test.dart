@@ -83,6 +83,97 @@ void main() {
               },
             ],
           };
+        case 'preflight':
+          return {
+            'pageCount': 3,
+            'encrypted': false,
+            'hasXmpMetadata': false,
+            'pdfAIdentification': null,
+            'imageCount': 0,
+            'hasErrors': false,
+            'hasWarnings': true,
+            'fonts': [
+              {
+                'name': 'Helvetica',
+                'subtype': 'Type1',
+                'embedded': false,
+                'pageIndices': [0, 1],
+              },
+            ],
+            'findings': [
+              {
+                'code': 'MISSING_XMP_METADATA',
+                'severity': 'WARNING',
+                'message': 'No XMP',
+                'pageIndex': null,
+              },
+            ],
+          };
+        case 'inspect':
+          return {
+            'pageCount': 3,
+            'encrypted': false,
+            'metadata': {'title': 'Book'},
+            'pages': [
+              {'pageIndex': 0, 'rotation': 0, 'width': 595.0, 'height': 842.0},
+            ],
+            'links': [],
+            'attachments': [],
+            'outlineEntries': 2,
+            'formFieldCount': 1,
+            'objects': {
+              'totalObjects': 10,
+              'reachableObjects': 9,
+              'unreachableObjects': 1,
+              'unresolvedReferences': 0,
+              'structuralObjects': 6,
+            },
+            'hasErrors': false,
+            'hasWarnings': false,
+            'findings': [],
+          };
+        case 'diffText':
+          return {
+            'identicalText': false,
+            'leftPageCount': 3,
+            'rightPageCount': 3,
+            'pages': [
+              {
+                'pageIndex': 0,
+                'changed': true,
+                'leftLength': 6,
+                'rightLength': 7,
+                'added': 'B',
+                'removed': 'A',
+                'segments': [
+                  {'type': 'REMOVED', 'text': 'A'},
+                  {'type': 'ADDED', 'text': 'B'},
+                ],
+              },
+            ],
+          };
+        case 'visualDiff':
+          return {
+            'identical': false,
+            'leftPageCount': 3,
+            'rightPageCount': 3,
+            'pages': [
+              {
+                'pageIndex': 0,
+                'presentInLeft': true,
+                'presentInRight': true,
+                'leftWidth': 100,
+                'leftHeight': 140,
+                'rightWidth': 100,
+                'rightHeight': 140,
+                'differenceRatio': 0.25,
+                'changed': true,
+              },
+            ],
+          };
+        case 'exportFormData':
+        case 'importFormData':
+          return {'path': '/tmp/form-data.xfdf', 'fields': 2};
         case 'imagesToPdf':
           return '/tmp/tool3.pdf';
         case 'extractImages':
@@ -600,6 +691,61 @@ void main() {
     expect((calls[0].arguments as Map<dynamic, dynamic>)['columns'], 2);
     expect((calls[0].arguments as Map<dynamic, dynamic>)['rows'], 2);
     expect((calls[1].arguments as Map<dynamic, dynamic>)['right'], '/tmp/right.pdf');
+  });
+
+  test('preflight, inspection, text/visual diff and form data reach the channel', () async {
+    final controller = BilanPdfController();
+
+    final preflight = await controller.preflight(password: 'secret');
+    expect(preflight?['pageCount'], 3);
+    expect((preflight?['findings'] as List<dynamic>).single['code'], 'MISSING_XMP_METADATA');
+
+    final inspection = await controller.inspect(password: 'secret');
+    expect(inspection?['pageCount'], 3);
+    expect(inspection?['formFieldCount'], 1);
+    expect((inspection?['objects'] as Map<dynamic, dynamic>)['totalObjects'], 10);
+
+    final diff = await controller.diffText('/tmp/right.pdf', leftPassword: 'l', rightPassword: 'r');
+    expect(diff?['identicalText'], false);
+    expect((diff?['pages'] as List<dynamic>).single['added'], 'B');
+
+    final visual = await controller.visualDiff(
+      '/tmp/right.pdf',
+      maxDimension: 512,
+      colorTolerance: 20,
+      changeThreshold: 0.01,
+      leftPassword: 'l',
+      rightPassword: 'r',
+    );
+    expect(visual?['identical'], false);
+    expect((visual?['pages'] as List<dynamic>).single['differenceRatio'], 0.25);
+
+    final exported = await controller.exportFormData(format: 'fdf', password: 'secret');
+    expect(exported?['path'], '/tmp/form-data.xfdf');
+    expect(exported?['fields'], 2);
+    final imported = await controller.importFormData(
+      '/tmp/form-data.xfdf',
+      format: 'xfdf',
+      password: 'secret',
+    );
+    expect(imported?['fields'], 2);
+
+    expect(calls.map((call) => call.method), [
+      'preflight',
+      'inspect',
+      'diffText',
+      'visualDiff',
+      'exportFormData',
+      'importFormData',
+    ]);
+    expect((calls[0].arguments as Map<dynamic, dynamic>)['password'], 'secret');
+    expect((calls[2].arguments as Map<dynamic, dynamic>)['right'], '/tmp/right.pdf');
+    final visualArgs = calls[3].arguments as Map<dynamic, dynamic>;
+    expect(visualArgs['maxDimension'], 512);
+    expect(visualArgs['colorTolerance'], 20);
+    expect(visualArgs['changeThreshold'], 0.01);
+    expect((calls[4].arguments as Map<dynamic, dynamic>)['format'], 'fdf');
+    expect((calls[5].arguments as Map<dynamic, dynamic>)['formData'], '/tmp/form-data.xfdf');
   });
 
   test('PDF/A preparation and optimize reach the channel', () async {

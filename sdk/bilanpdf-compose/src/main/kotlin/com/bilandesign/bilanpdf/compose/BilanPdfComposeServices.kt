@@ -81,8 +81,14 @@ class BilanPdfComposeSigning {
         password: CharArray,
         options: PdfSignatureOptions = PdfSignatureOptions()
     ): PdfSignatureInfo = withContext(Dispatchers.IO) {
-        val credentials = SignerCredentials.fromPkcs12(keystore, password)
-        PdfSigner.sign(input, output, credentials, options)
+        try {
+            val credentials = SignerCredentials.fromPkcs12(keystore, password)
+            PdfSigner.sign(input, output, credentials, options)
+        } finally {
+            // fromPkcs12 wipes the array too; keep this wrapper safe if that
+            // contract changes or if loading fails earlier.
+            password.fill('\u0000')
+        }
     }
 
     /** Verifies every signature in [pdf]; empty [trustedRoots] skips chain trust. */

@@ -24,6 +24,12 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.all {
+            it.systemProperty(
+                "bilanpdf.samplesDir",
+                System.getProperty("bilanpdf.samplesDir") ?: ""
+            )
+        }
     }
 }
 

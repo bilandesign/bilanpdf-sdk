@@ -95,10 +95,15 @@ node web/test/browser.test.mjs
 ```
 
 For external redaction/LTV/LTA evidence, use
-`tools/validation/prepare-validation.ps1`, `add-artifact.ps1` and
-`check-manifest.ps1`. They collect SHA-256 hashes and keep all external claims
-at `not-run` until a real Adobe/veraPDF/DSS report is supplied. These scripts
-are preparation only and do not validate externally.
+`tools/validation/prepare-validation.ps1`, `generate-signature-samples.ps1`,
+`add-artifact.ps1` and `check-manifest.ps1`. `generate-signature-samples.ps1`
+produces basic, timestamped, DocMDP/FieldMDP, DSS/OCSP/CRL and LTA sample PDFs;
+`prepare-validation.ps1 -IncludeBuildReports` records copied build reports as
+hashed artifacts; `add-artifact.ps1` records each artifact with SHA-256; and
+`check-manifest.ps1` verifies hashes and requires a matching `passed` artifact
+with a non-empty validator before any external claim can be `passed`. All
+external claims stay `not-run` until a real Adobe/veraPDF/DSS report is
+supplied. These scripts are preparation only and do not validate externally.
 
 The browser test covers the WASM build, the pdf.js demo, tesseract.js OCR and
 the IndexedDB library; see [web/README.md](web/README.md). iOS has no test yet

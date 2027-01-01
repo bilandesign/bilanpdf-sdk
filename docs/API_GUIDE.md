@@ -540,16 +540,17 @@ val all = PdfSignatureVerifier.verifyAll(pdfBytes, trustedRoots = setOf(root))
 val fields = PdfSignatureVerifier.signatureFields(pdfBytes)
 ```
 
-- التوقيع غير مرئي ويُضاف كتحديث تزايدي (`adbe.pkcs7.detached`، CMS من BouncyCastle).
+- التوقيع غير مرئي ويُضاف كتحديث تزايدي (`ETSI.CAdES.detached`، CMS من BouncyCastle مع سمة ESS `signing-certificate-v2`).
+  - `SignerCredentials.fromPkcs12` يمسح مصفوفة كلمة المرور الممررة بـ`\u0000` قبل العودة (نجاحًا أو فشلًا).
 - `reservedBytes` (افتراضي 16 KB) يحدد مساحة حقل `/Contents`.
-- `valid` يعني سلامة التوقيع والبصمة وفجوة ByteRange/Contents؛ ولا يعني الثقة في هوية الموقّع، التي تتطلب جذور ثقة في `chainTrusted`. الحقل `contentsGapValid` يوضح نتيجة فحص الفجوة على حدة.
+- `valid` يعني سلامة التوقيع والبصمة وفجوة ByteRange/Contents وصحة الطابع الزمني المضمّن إن وُجد؛ ولا يعني الثقة في هوية الموقّع، التي تتطلب جذور ثقة في `chainTrusted`. الحقلان `contentsGapValid` و`embeddedTimestampValid` يوضحان النتيجتين على حدة.
 - `PdfVisibleSignature` يرسم توقيعاً مرئياً (صورة PNG/JPEG + مستطيل بنقاط PDF من أسفل يسار الصفحة).
 - `signatureFieldName` يوقّع حقل توقيع AcroForm موجوداً وفارغاً بهذا الاسم، أو ينشئ حقلًا بهذا الاسم إذا لم يوجد؛ `PdfSignatureVerifier.signatureFields(pdf)` يعيد قائمة الحقول وحالتها وصفحتها ومستطيلها.
 - `certificationPermission` (1..3) يضيف توقيع اعتماد DocMDP (`/Reference /DocMDP` و`/Perms /DocMDP`)؛ و`PdfSignatureInfo.docMdpPermission`/`fieldMdpAction` يعرضان القيود المستخرجة.
 - `fieldMdp = PdfFieldMdp("Include", listOf("Amount"))` (أو `All`/`Exclude`) يضيف قيود FieldMDP؛ `PdfSignatureInfo.fieldMdpFields` يعرض أسماء الحقول المقيدة.
-- `timestampSource = HttpTimestampSource("https://tsa.example/rfc3161")` يضيف طابعاً زمنياً RFC 3161 إلى CMS كسمة unsigned؛ هذا عنصر من عناصر PAdES-B-T لكنه لا يثبت تحقق المتحقق المدمج من الطابع.
-- `PdfLtv.addValidationInfo(signedPdf, LtvMaterial(certificates, ocspResponses, crls))` يضيف قاموس DSS وVRI كتحديث تزايدي كلبنة PAdES-B-LT؛ التوافق الخارجي ومفتاح VRI وصيغة OCSP المضمّنة تحتاج تحققًا/تصحيحًا.
-- `HttpRevocationSource()` تجلب OCSP (من امتداد AIA) وCRL (من نقاط التوزيع) عبر HTTP، ويمكن تمرير `transport` مخصص؛ فشل الشبكة يعيد `null` ولا يكسر التوقيع.
+- `timestampSource = HttpTimestampSource("https://tsa.example/rfc3161")` يضيف طابعاً زمنياً RFC 3161 إلى CMS كسمة unsigned، ويتحقق منه `PdfSignatureVerifier` عند القراءة (بصمة التوقيع، توقيع الرمز، EKU الخدمة) ويعرض `embeddedTimestampValid`/`embeddedTimestampTime`. `HttpTimestampSource` يفرض حد 8 MiB للاستجابة افتراضيًا عبر `maxResponseBytes`.
+- `PdfLtv.addValidationInfo(signedPdf, LtvMaterial(certificates, ocspResponses, crls))` يضيف قاموس DSS وVRI كتحديث تزايدي كلبنة PAdES-B-LT؛ بيانات OCSP تُخزَّن كـ`OCSPResponse` كاملة، والتوافق الخارجي ومفتاح VRI يحتاجان تحققًا خارجيًا.
+- `HttpRevocationSource()` تجلب OCSP (من امتداد AIA) وCRL (من نقاط التوزيع) عبر HTTP، ويمكن تمرير `transport` مخصص؛ فشل الشبكة يعيد `null` ولا يكسر التوقيع. `UrlConnectionTransport` الافتراضي يفرض حد 8 MiB لكل استجابة (`maxResponseBytes`).
 - `PdfLtv.addArchiveTimestamp(pdf, timestampSource)` يضيف طابع أرشيف DocTimeStamp (`ETSI.RFC3161`) كلبنة LTA؛ لا يعني ذلك اعتماد PAdES-LTA كاملًا من Adobe/DSS/veraPDF.
 
 لجمع بيانات الإبطال تلقائياً:
@@ -568,8 +569,8 @@ val enriched = PdfLtv.addValidationInfo(
 
 ## 10.4 ملاحظات وحدود التوقيع طويل الأمد
 
-- `PdfSignatureVerifier` يتحقق من التوقيعات المضمنة فقط؛ لا يجلب OCSP/CRL أثناء التحقق ولا يحسب حالة الإبطال. `HttpRevocationSource` اختياري لبناء `LtvMaterial` للتضمين.
-- DSS وVRI وجلب OCSP/CRL وطابع الأرشيف منفذة ومغطاة باختبارات JVM بنيوية/سعيدة، لكن النتيجة لم تُعتمد بعد من مدقق خارجي (Adobe/veraPDF/DSS). المتحقق العادي لا يستخدم DSS/VRI أو OCSP/CRL، ولا يتحقق من الطابع الزمني المضمّن في CMS؛ تحقق DocTimeStamp الأرشيفي مسار منفصل.
+- `PdfSignatureVerifier` يتحقق من التوقيعات المضمنة والطابع الزمني المضمّن إن وُجد؛ لا يجلب OCSP/CRL أثناء التحقق ولا يحسب حالة الإبطال. `HttpRevocationSource` اختياري لبناء `LtvMaterial` للتضمين. عينات التحقق الخارجي تُولَّد بـ`tools/validation/generate-signature-samples.ps1`.
+- DSS وVRI وجلب OCSP/CRL وطابع الأرشيف منفذة ومغطاة باختبارات JVM بنيوية/سعيدة، لكن النتيجة لم تُعتمد بعد من مدقق خارجي (Adobe/veraPDF/DSS). المتحقق العادي يتحقق من الطابع الزمني المضمّن في CMS عند وجوده، لكنه لا يستخدم DSS/VRI أو OCSP/CRL؛ تحقق DocTimeStamp الأرشيفي مسار منفصل.
 - `coversWholeDocument=false` يعني أن بايتات أُضيفت بعد التوقيع (تحديث تزايدي لاحق).
 - التوقيع يُغلق المستند بعد حفظ النسخة الموقعة؛ المصدر لا يُعدَّل.
 
@@ -775,7 +776,7 @@ kit.export         // نص/Markdown/صور الصفحات/التعليقات/DOC
 
 - كل دوال `kit.tools` و`kit.storage` و`kit.ocr` و`kit.export` هي `suspend` وآمنة للاستدعاء من الخيط الرئيسي. `BilanPdfOperationState.run` يتتبع `isRunning` و`result` و`error` ويعيد رمي `CancellationException`.
 - يمكن إنشاء الواجهات منفصلة (`BilanPdfComposeTools(context)`، `BilanPdfComposeStorage(context, database)`، `BilanPdfComposeOcr(context)`، `BilanPdfComposeSigning()`، `BilanPdfComposeExport(context)`). عند تمرير قاعدة بيانات خاصة استخدم `BilanPdfComposeKit(context, database)` واغلق القاعدة بنفسك.
-- توفر `BilanPdfComposeTools` حاليًا 38 دالة أدوات معلّقة بالإضافة إلى `edit`؛ القائمة التالية تعرض 32 عملية شائعة: `merge`, `extractPages`, `removePages`, `reorderPages`, `insertPages`, `cropPages`, `setMetadata`, `rotatePages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `imagesToPdf`, `stampImage`, `extractText`, `formFields`, `fillForm`, `extractImages`, `compressPdf`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `flattenForm`, `listAttachments`, `nUp`, `compareText`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `redact`. وتضاف إليها `preflight`, `inspect`, `diffText`, `visualDiff`, `exportFormData`, `importFormData`. تنشئ الواجهة حدود موارد افتراضية فقط؛ تخصيص `PdfResourceLimits` يتطلب استخدام `PdfTools`/`PdfToolsJava`. الحجب الافتراضي آمن:
+- توفر `BilanPdfComposeTools` حاليًا 38 دالة أدوات معلّقة بالإضافة إلى `edit`؛ القائمة التالية تعرض 32 عملية شائعة: `merge`, `extractPages`, `removePages`, `reorderPages`, `insertPages`, `cropPages`, `setMetadata`, `rotatePages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `imagesToPdf`, `stampImage`, `extractText`, `formFields`, `fillForm`, `extractImages`, `compressPdf`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `flattenForm`, `listAttachments`, `nUp`, `compareText`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `redact`. وتضاف إليها `preflight`, `inspect`, `diffText`, `visualDiff`, `exportFormData`, `importFormData`. يقبل المنشئ حدود موارد مخصصة: `BilanPdfComposeTools(context, PdfResourceLimits(...))`، والافتراضي هو حدود SDK. الحجب الافتراضي آمن:
 
 ```kotlin
 kit.tools.redact(
@@ -844,7 +845,7 @@ BilanPdfDocumentHost(engine, source, viewModel = viewModel) { document, viewerSt
 }
 ```
 
-- تغطية الاختبارات: 14 اختبار instrumented في `bilanpdf-compose` تشمل العارض والحالة، دورة حياة ViewModel/Host، `rememberBilanPdfComposeKit`، `rememberBilanPdfDocument` (بما في ذلك إغلاق المستند السابق عند تغيير المصدر)، الأدوات والنماذج والحجب، البحث والمكتبة والقراءة والنسخ الاحتياطي، OCR، التوقيع، والتصدير.
+- تغطية الاختبارات: 15 اختبار instrumented في `bilanpdf-compose` تشمل العارض والحالة، دورة حياة ViewModel/Host، `rememberBilanPdfComposeKit`، `rememberBilanPdfDocument` (بما في ذلك إغلاق المستند السابق عند تغيير المصدر)، الأدوات والنماذج والحجب، وpreflight/inspect/diffText/visualDiff وexportFormData/importFormData وحدود الموارد، البحث والمكتبة والقراءة والنسخ الاحتياطي، OCR، التوقيع، والتصدير.
 
 ### توافق AndroidPdfViewer وCompose
 
@@ -989,7 +990,7 @@ controller.pageChanges.listen((page) { /* الصفحة الحالية */ });
 - `pageChanges` تُطلق أيضاً عند التمرير وتحدد الصفحة بمنتصف إطار العرض.
 - معالجة المستند: `extractText()`، `compress()` (تعيد المسار وعدد الصور)، `sign(keystorePath, password, reason)` (تعيد المسار وصلاحية التوقيع واسم الموقّع)، والنماذج: `formFields()` و`fillForm(values)`.
 - التحويل وOCR: `exportDocx(title)` (تعيد مسار Word وعدد الفقرات)، `makeSearchable()` (تعيد مسار PDF القابل للبحث وعدد الصفحات)، و`ocrPage(page)` (نص صفحة عبر OCR).
-- أدوات PDF: `extractPages`, `rotatePages`, `cropPages`, `setMetadata`, `flattenForm`, `removePages`, `reorderPages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `mergeWith`, `insertPagesFrom`, `imagesToPdf`, `extractImages`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `stampImage`, `listAttachments`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `nUp`, `compareText` (تعيد مسار الملف الجديد في `filesDir`). إجمالاً يربط Flutter حاليًا 32 أداة عبر Android (مع `extractText`/`compress`/`formFields`/`fillForm` و`exportHtml` أعلاه)؛ وهي مجموعة فرعية من قدرات SDK الـ38 على `main`، وتفتقد `preflight` و`inspect` و`diffText` و`visualDiff` و`exportFormData` و`importFormData`، كما لا تتوفر `edit`/جلسة التحرير. يعلن مكوّن Flutter Android `minSdk 24` و`compileSdk 37.1`.
+- أدوات PDF: `extractPages`, `rotatePages`, `cropPages`, `setMetadata`, `flattenForm`, `removePages`, `reorderPages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `mergeWith`, `insertPagesFrom`, `imagesToPdf`, `extractImages`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `stampImage`, `listAttachments`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `nUp`, `compareText` (تعيد مسار الملف الجديد في `filesDir`). إجمالاً يربط Flutter حاليًا 38 أداة عبر Android (مع `extractText`/`compress`/`formFields`/`fillForm` و`exportHtml` أعلاه)، بما فيها `preflight`, `inspect`, `diffText`, `visualDiff`, `exportFormData`, `importFormData`؛ ما عدا جلسة التحرير التعاملي `edit`/`openEditSession` التي ما زالت غير مربوطة. يعلن مكوّن Flutter Android `minSdk 24` و`compileSdk 37.1`.
 - الحجب (redaction): `redact(regionsByPage, mode: BilanPdfRedactionMode.secure, password: ..., dpi: 200)` يرسم مستطيلات محجوبة لكل صفحة ويعيد مسار PDF الجديد. `mode: BilanPdfRedactionMode.surgical` يزيل كائنات PDFium عبر Rust/JNI (يلزم توفر `libbilanpdf_text.so`؛ ليس ضمن APK المثال).
 - التعليقات: `exportAnnotations()` و`importAnnotations(path)` لتبادل التعليقات مع ملفات PDF.
 - بيانات القراءة: `BilanPdfReading` لإدارة الإشارات والملاحظات والاقتباسات (سرد/إضافة/حذف).

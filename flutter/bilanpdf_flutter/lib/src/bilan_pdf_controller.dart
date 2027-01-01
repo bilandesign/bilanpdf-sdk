@@ -514,6 +514,87 @@ class BilanPdfController {
     return value == null ? null : Map<String, dynamic>.from(value);
   }
 
+  /// Structural preflight report: fonts, images, XMP/PDF-A marker, findings.
+  Future<Map<String, dynamic>?> preflight({String? password}) async {
+    final value = await _invoke<Map<Object?, Object?>>('preflight', {
+      'viewId': viewId,
+      'password': password,
+    });
+    return value == null ? null : Map<String, dynamic>.from(value);
+  }
+
+  /// Object-graph inspection: pages, links, attachments, outline, objects.
+  Future<Map<String, dynamic>?> inspect({String? password}) async {
+    final value = await _invoke<Map<Object?, Object?>>('inspect', {
+      'viewId': viewId,
+      'password': password,
+    });
+    return value == null ? null : Map<String, dynamic>.from(value);
+  }
+
+  /// Word-level page-by-page text diff against [right].
+  Future<Map<String, dynamic>?> diffText(
+    String right,
+    {String? leftPassword, String? rightPassword}
+  ) async {
+    final value = await _invoke<Map<Object?, Object?>>('diffText', {
+      'viewId': viewId,
+      'right': right,
+      'leftPassword': leftPassword,
+      'rightPassword': rightPassword,
+    });
+    return value == null ? null : Map<String, dynamic>.from(value);
+  }
+
+  /// Pixel-based page comparison against [right].
+  Future<Map<String, dynamic>?> visualDiff(
+    String right, {
+    int maxDimension = 1024,
+    int colorTolerance = 16,
+    double changeThreshold = 0.0005,
+    String? leftPassword,
+    String? rightPassword,
+  }) async {
+    final value = await _invoke<Map<Object?, Object?>>('visualDiff', {
+      'viewId': viewId,
+      'right': right,
+      'maxDimension': maxDimension,
+      'colorTolerance': colorTolerance,
+      'changeThreshold': changeThreshold,
+      'leftPassword': leftPassword,
+      'rightPassword': rightPassword,
+    });
+    return value == null ? null : Map<String, dynamic>.from(value);
+  }
+
+  /// Exports form data as FDF/XFDF and returns `{path, fields}`.
+  Future<Map<String, dynamic>?> exportFormData({
+    String format = 'xfdf',
+    String? password,
+  }) async {
+    final value = await _invoke<Map<Object?, Object?>>('exportFormData', {
+      'viewId': viewId,
+      'format': format,
+      'password': password,
+    });
+    return value == null ? null : Map<String, dynamic>.from(value);
+  }
+
+  /// Imports FDF/XFDF form data and returns `{path, fields}`.
+  Future<Map<String, dynamic>?> importFormData(
+    String formData, {
+    String format = 'xfdf',
+    String? password,
+  }) async {
+    final value = await _invoke<Map<Object?, Object?>>('importFormData', {
+      'viewId': viewId,
+      'formData': formData,
+      'format': format,
+      'password': password,
+    });
+    return value == null ? null : Map<String, dynamic>.from(value);
+  }
+
   /// Writes an unprotected copy and returns its path.
   Future<String?> removePassword(String password) =>
       _invoke<String>('removePassword', {

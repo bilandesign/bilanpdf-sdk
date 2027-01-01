@@ -46,10 +46,10 @@
   - Export/import d'annotations Highlight, Underline, StrikeOut, Squiggly et Note texte dans les fichiers PDF.
 
 - **Signatures numériques (`bilanpdf-signatures`)**
-  - Signatures CMS détachées de type PAdES, visibles et invisibles.
-  - Champs de signature AcroForm, niveau de certification DocMDP et lecture de FieldMDP.
-  - Horodatage RFC 3161, données DSS/VRI, récupération OCSP/CRL et horodatage d'archive comme briques PAdES-like orientées LTA ; la conformité Baseline/LTA complète n'est pas validée à l'externe.
-  - Vérification CMS, empreintes, chaînes de certificats et détection de modification.
+  - Signatures CMS détachées de type PAdES (`ETSI.CAdES.detached` avec ESS `signing-certificate-v2`), visibles et invisibles.
+  - Champs de signature AcroForm, niveau de certification DocMDP et restrictions FieldMDP (avec `/Data`).
+  - Horodatage RFC 3161 (vérifié lorsqu'il est présent), données DSS/VRI, récupération OCSP/CRL bornée et horodatage d'archive ; la conformité Baseline/LTA complète n'est pas validée à l'externe.
+  - Vérification CMS, empreintes, chaînes de certificats, fentes ByteRange/Contents et détection de modification.
 
 - **Export (`bilanpdf-export`)**
   - Texte, Markdown, HTML, images de pages (PNG), annotations et DOCX.
@@ -72,7 +72,7 @@
   - Voir [docs/ANDROIDPDFVIEWER_COMPAT.md](docs/ANDROIDPDFVIEWER_COMPAT.md) pour l'API prise en charge et les différences restantes.
 
 - **Flutter (`flutter/bilanpdf_flutter`)**
-  - Platform view Android, outils documentaires, recherche, bibliothèque et données de lecture.
+  - Platform view Android, les 38 outils PDF, recherche, bibliothèque et données de lecture.
   - Du code iOS Swift/PDFKit existe pour l'affichage de base, le texte et les annotations, mais les API de bibliothèque/lecture et beaucoup d'outils ne sont pas implémentés ; aucun build iOS réussi n'est validé.
 
 - **Web/WASM (`web/`)**
@@ -105,6 +105,7 @@
 - Sur `main`/`0.3.0` : `compileSdk 35` ou plus récent pour tous les modules sauf `bilanpdf-compose` ; `bilanpdf-compose` exige `compileSdk 37.1` car Compose UI 1.13.1 le déclare. La chaîne de remplacement `bilanpdf-compat-androidpdfviewer` déclare `minCompileSdk 35` et a été vérifiée avec un consommateur en `compileSdk 37.0`. Les artefacts `0.2.0` publiés ont été construits avec `compileSdk 37.1`.
 - Le plugin Flutter Android déclare séparément `minSdk 24` et `compileSdk 37.1` ; ce niveau plugin ne modifie pas la matrice des modules Android SDK.
 - JDK 17+ pour compiler ; le dépôt utilise Android Gradle Plugin 9.5.3 et Gradle 9.9.4.
+- Générateur d’échantillons de validation externe : `tools/validation/generate-signature-samples.ps1` (nécessite un JDK et le SDK Android, comme le projet).
 - Niveau de langage/API Kotlin 2.2 et `kotlin-stdlib:2.2.0` pour les consommateurs.
 - Un appareil ou émulateur Android pour les tests instrumentés.
 

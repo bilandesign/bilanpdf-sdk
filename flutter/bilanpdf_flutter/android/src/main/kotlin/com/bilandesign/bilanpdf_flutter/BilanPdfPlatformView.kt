@@ -32,6 +32,7 @@ import com.bilandesign.bilanpdf.source.DocumentSource
 import com.bilandesign.bilanpdf.storage.model.AnnotationType
 import com.bilandesign.bilanpdf.storage.model.NormalizedRect
 import com.bilandesign.bilanpdf.tools.PdfTools
+import com.bilandesign.bilanpdf.tools.PdfFormDataFormat
 import com.bilandesign.bilanpdf.tools.RedactionMode
 import com.bilandesign.bilanpdf.tools.PdfCropMargins
 import com.bilandesign.bilanpdf.tools.PdfImageFormat
@@ -649,6 +650,235 @@ class BilanPdfPlatformView(
             )
         }
     }
+
+    fun preflight(password: String?, result: MethodChannel.Result) {
+        runOnWorker(result, "preflight_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val report = runBlocking { pdfTools.preflight(source, password) }
+            mapOf(
+                "pageCount" to report.pageCount,
+                "encrypted" to report.encrypted,
+                "hasXmpMetadata" to report.hasXmpMetadata,
+                "pdfAIdentification" to report.pdfAIdentification,
+                "imageCount" to report.imageCount,
+                "hasErrors" to report.hasErrors,
+                "hasWarnings" to report.hasWarnings,
+                "fonts" to report.fonts.map { font ->
+                    mapOf(
+                        "name" to font.name,
+                        "subtype" to font.subtype,
+                        "embedded" to font.embedded,
+                        "pageIndices" to font.pageIndices
+                    )
+                },
+                "findings" to report.findings.map { finding ->
+                    mapOf(
+                        "code" to finding.code,
+                        "severity" to finding.severity.name,
+                        "message" to finding.message,
+                        "pageIndex" to finding.pageIndex
+                    )
+                }
+            )
+        }
+    }
+
+    fun inspect(password: String?, result: MethodChannel.Result) {
+        runOnWorker(result, "inspect_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val report = runBlocking { pdfTools.inspect(source, password) }
+            mapOf(
+                "pageCount" to report.pageCount,
+                "encrypted" to report.encrypted,
+                "metadata" to mapOf(
+                    "title" to report.metadata.title,
+                    "author" to report.metadata.author,
+                    "subject" to report.metadata.subject,
+                    "keywords" to report.metadata.keywords,
+                    "creator" to report.metadata.creator,
+                    "producer" to report.metadata.producer,
+                    "creationDate" to report.metadata.creationDate,
+                    "modificationDate" to report.metadata.modificationDate
+                ),
+                "pages" to report.pages.map { page ->
+                    mapOf(
+                        "pageIndex" to page.pageIndex,
+                        "rotation" to page.rotation,
+                        "width" to page.cropBox.width,
+                        "height" to page.cropBox.height
+                    )
+                },
+                "links" to report.links.map { link ->
+                    mapOf(
+                        "pageIndex" to link.pageIndex,
+                        "uri" to link.uri,
+                        "actionType" to link.actionType,
+                        "left" to link.left,
+                        "top" to link.top,
+                        "right" to link.right,
+                        "bottom" to link.bottom
+                    )
+                },
+                "attachments" to report.attachments.map { attachment ->
+                    mapOf(
+                        "name" to attachment.name,
+                        "sizeBytes" to attachment.sizeBytes,
+                        "description" to attachment.description,
+                        "mimeType" to attachment.mimeType
+                    )
+                },
+                "outlineEntries" to report.outlineEntries,
+                "formFieldCount" to report.formFieldCount,
+                "objects" to mapOf(
+                    "totalObjects" to report.objects.totalObjects,
+                    "reachableObjects" to report.objects.reachableObjects,
+                    "unreachableObjects" to report.objects.unreachableObjects,
+                    "unresolvedReferences" to report.objects.unresolvedReferences,
+                    "structuralObjects" to report.objects.structuralObjects
+                ),
+                "hasErrors" to report.hasErrors,
+                "hasWarnings" to report.hasWarnings,
+                "findings" to report.findings.map { finding ->
+                    mapOf(
+                        "code" to finding.code,
+                        "severity" to finding.severity.name,
+                        "message" to finding.message,
+                        "pageIndex" to finding.pageIndex
+                    )
+                }
+            )
+        }
+    }
+
+    fun diffText(
+        right: String,
+        leftPassword: String?,
+        rightPassword: String?,
+        result: MethodChannel.Result
+    ) {
+        runOnWorker(result, "diff_text_failed") {
+            val left = sourceUri ?: error("Open a document first")
+            val report = runBlocking {
+                pdfTools.diffText(left, toUri(right), leftPassword, rightPassword)
+            }
+            mapOf(
+                "identicalText" to report.identicalText,
+                "leftPageCount" to report.leftPageCount,
+                "rightPageCount" to report.rightPageCount,
+                "pages" to report.pages.map { page ->
+                    mapOf(
+                        "pageIndex" to page.pageIndex,
+                        "changed" to page.changed,
+                        "leftLength" to page.leftLength,
+                        "rightLength" to page.rightLength,
+                        "added" to page.added,
+                        "removed" to page.removed,
+                        "segments" to page.segments.map { segment ->
+                            mapOf(
+                                "type" to segment.type.name,
+                                "text" to segment.text
+                            )
+                        }
+                    )
+                }
+            )
+        }
+    }
+
+    fun visualDiff(
+        right: String,
+        maxDimension: Int,
+        colorTolerance: Int,
+        changeThreshold: Float,
+        leftPassword: String?,
+        rightPassword: String?,
+        result: MethodChannel.Result
+    ) {
+        runOnWorker(result, "visual_diff_failed") {
+            val left = sourceUri ?: error("Open a document first")
+            val options = com.bilandesign.bilanpdf.tools.PdfVisualDiffOptions(
+                maxDimension = maxDimension,
+                colorTolerance = colorTolerance,
+                changeThreshold = changeThreshold
+            )
+            val report = runBlocking {
+                pdfTools.visualDiff(left, toUri(right), options, leftPassword, rightPassword)
+            }
+            mapOf(
+                "identical" to report.identical,
+                "leftPageCount" to report.leftPageCount,
+                "rightPageCount" to report.rightPageCount,
+                "pages" to report.pages.map { page ->
+                    mapOf(
+                        "pageIndex" to page.pageIndex,
+                        "presentInLeft" to page.presentInLeft,
+                        "presentInRight" to page.presentInRight,
+                        "leftWidth" to page.leftWidth,
+                        "leftHeight" to page.leftHeight,
+                        "rightWidth" to page.rightWidth,
+                        "rightHeight" to page.rightHeight,
+                        "differenceRatio" to page.differenceRatio,
+                        "changed" to page.changed
+                    )
+                }
+            )
+        }
+    }
+
+    fun exportFormData(formatCode: String, password: String?, result: MethodChannel.Result) {
+        runOnWorker(result, "export_form_data_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val format = parseFormDataFormat(formatCode)
+            val extension = if (format == PdfFormDataFormat.FDF) "fdf" else "xfdf"
+            val destination = File(
+                appContext.filesDir,
+                "bilanpdf-formdata-${System.currentTimeMillis()}.$extension"
+            )
+            val fields = runBlocking {
+                pdfTools.exportFormData(source, Uri.fromFile(destination), format, password)
+            }
+            mapOf(
+                "path" to destination.absolutePath,
+                "fields" to fields
+            )
+        }
+    }
+
+    fun importFormData(
+        formDataPath: String,
+        formatCode: String,
+        password: String?,
+        result: MethodChannel.Result
+    ) {
+        runOnWorker(result, "import_form_data_failed") {
+            val source = sourceUri ?: error("Open a document first")
+            val format = parseFormDataFormat(formatCode)
+            val destination = File(
+                appContext.filesDir,
+                "bilanpdf-imported-form-${System.currentTimeMillis()}.pdf"
+            )
+            val fields = runBlocking {
+                pdfTools.importFormData(
+                    source,
+                    toUri(formDataPath),
+                    Uri.fromFile(destination),
+                    format,
+                    password
+                )
+            }
+            mapOf(
+                "path" to destination.absolutePath,
+                "fields" to fields
+            )
+        }
+    }
+
+    private fun parseFormDataFormat(value: String): PdfFormDataFormat =
+        if (value.equals("fdf", ignoreCase = true)) {
+            PdfFormDataFormat.FDF
+        } else {
+            PdfFormDataFormat.XFDF
+        }
 
     fun listAttachments(password: String?, result: MethodChannel.Result) {
         runOnWorker(result, "list_attachments_failed") {

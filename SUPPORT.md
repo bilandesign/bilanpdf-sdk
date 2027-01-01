@@ -23,7 +23,7 @@ AndroidPdfViewer compatibility chain (`compat`, `viewer`, `engine-pdfium`,
 |---|---|
 | Android SDK (Kotlin/Java) | Maintained and tested |
 | Jetpack Compose | Maintained and tested: viewer, lifecycle ViewModel/Host, the Compose-exposed PDF tool set (surgical redaction requires the Rust native library; newer SDK tools may be available directly through Kotlin/Java), forms, search/library/reading/backup, OCR, signing and export |
-| Flutter plugin on Android | Maintained and tested: broad coverage (32 bridged PDF tools, a subset of the 38 SDK capabilities on `main`, including secure redaction; verified by mocked-channel Dart tests and an on-device integration test covering a subset; surgical redaction requires the native library). The Flutter plugin declares `minSdk 24`/`compileSdk 37.1`. |
+| Flutter plugin on Android | Maintained and tested: all 38 PDF tools are bridged (including secure/surgical redaction, preflight, inspect, text/visual diff and FDF/XFDF form data); verified by mocked-channel Dart tests and an on-device integration test covering a subset; surgical redaction requires the native library; the transactional edit session is not bridged. The Flutter plugin declares `minSdk 24`/`compileSdk 37.1`. |
 | Flutter plugin on iOS | Community: code exists, unverified |
 | Web/WASM | Partial: text core, browser demo, OCR and IndexedDB library verified; no npm package or signatures yet |
 | Real-device ARM64 results | Community help welcome |

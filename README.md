@@ -59,12 +59,12 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
     annotations into PDF files.
 
 - **Digital signatures (`bilanpdf-signatures`)**
-  - PAdES-style detached CMS signatures, visible and invisible signatures.
+  - PAdES-style detached CMS signatures (`ETSI.CAdES.detached` with ESS `signing-certificate-v2`), visible and invisible signatures.
   - AcroForm signature fields, DocMDP certification level and FieldMDP
-    reporting.
-  - RFC 3161 timestamps, DSS/VRI validation data, OCSP/CRL retrieval and
-    archive timestamps as PAdES-like LTA building blocks; full PAdES Baseline/LTA conformance is not externally validated.
-  - Verification of CMS signatures, digests, certificate chains and tampering.
+    restrictions (with `/Data`).
+  - RFC 3161 timestamps (verified when present), DSS/VRI validation data,
+    bounded OCSP/CRL retrieval and archive timestamps; full PAdES Baseline/LTA conformance is not externally validated.
+  - Verification of CMS signatures, digests, certificate chains, ByteRange/Contents gaps and tampering.
 
 - **Export (`bilanpdf-export`)**
   - Text, Markdown, HTML, page images (PNG), annotations and DOCX.
@@ -95,7 +95,7 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
     the supported API and remaining differences.
 
 - **Flutter (`flutter/bilanpdf_flutter`)**
-  - Android platform view, document tools, search, library and reading APIs.
+  - Android platform view, all 38 PDF tools, search, library and reading APIs.
   - iOS Swift/PDFKit code exists for basic viewing, text and annotations, but reading-library APIs and many tools are not implemented; there is no verified iOS build.
 
 - **Web/WASM (`web/`)**
@@ -130,6 +130,7 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
 - On current `main`/`0.3.0`: `compileSdk 35` or newer for all modules except `bilanpdf-compose`; `bilanpdf-compose` requires `compileSdk 37.1` because Compose UI 1.13.1 declares it. The `bilanpdf-compat-androidpdfviewer` replacement chain declares `minCompileSdk 35` and was verified with a consumer on `compileSdk 37.0`. Published `0.2.0` artifacts were built with `compileSdk 37.1`.
 - The Flutter Android plugin separately declares `minSdk 24` and `compileSdk 37.1`; this is plugin-level and does not change the Android SDK module matrix.
 - JDK 17+ to build; Android Gradle Plugin 9.5.3 and Gradle 9.9.4 are used by this repository.
+- External-validation sample generation: `tools/validation/generate-signature-samples.ps1` (requires a JDK and Android SDK, same as the project).
 - Kotlin 2.2 language/API level and `kotlin-stdlib:2.2.0` for consumers.
 - A device or emulator for instrumented tests.
 

@@ -27,6 +27,16 @@ try {
             if (Test-Path $dir) {
                 $copyDir = Join-Path $OutputDir ([IO.Path]::GetFileName($dir) + "-$(Split-Path $dir -Leaf)")
                 Copy-Item -Recurse -Force $dir $copyDir
+                foreach ($copied in Get-ChildItem -Recurse -File $copyDir) {
+                    $artifacts += [ordered]@{
+                        path = $copied.FullName
+                        sha256 = (Get-FileHash -Algorithm SHA256 $copied.FullName).Hash.ToUpperInvariant()
+                        kind = "other"
+                        status = "generated"
+                        validator = $null
+                        note = "Copied build report from $dir"
+                    }
+                }
             }
         }
     }
@@ -44,7 +54,7 @@ try {
     }
 
     $manifest | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 $manifestPath
-    Write-Host "Prepared external-validation manifest: $manifestPath"
+    Write-Host "Prepared external-validation manifest: $manifestPath ($($artifacts.Count) copied build-report artifacts)"
     Write-Host "No external validator was run; all external claims remain not-run."
 }
 finally {

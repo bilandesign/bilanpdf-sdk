@@ -6,6 +6,9 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bilandesign.bilanpdf.storage.BilanPdfDatabase
+import com.bilandesign.bilanpdf.storage.db.entity.DocumentTextEntity
+import com.bilandesign.bilanpdf.storage.model.AnnotationType
+import com.bilandesign.bilanpdf.storage.model.NormalizedRect
 import com.bilandesign.bilanpdf.storage.repository.LibraryRepository
 import com.bilandesign.bilanpdf.storage.repository.ReadingRepository
 import kotlinx.coroutines.runBlocking
@@ -164,6 +167,95 @@ class DuplicateDetectorTest {
         assertEquals(2, reading.bookmarks(survivor).size)
         assertEquals(1, reading.notes(survivor).size)
         assertNotNull(reading.progress(survivor))
+    }
+
+    @Test
+    fun mergingMovesAnnotationsAndTextFromTheDuplicate() = runBlocking {
+        val bytes = "same content".toByteArray()
+        val first = repository.addDocument(Uri.fromFile(file("a/one.pdf", bytes)))!!
+        val second = repository.addDocument(Uri.fromFile(file("b/two.pdf", bytes)))!!
+        val reading = ReadingRepository(database.readingDao(), clock = { 3_000L })
+        reading.addAnnotation(
+            first.documentId,
+            0,
+            AnnotationType.HIGHLIGHT,
+            0xFFFF0000.toInt(),
+            listOf(NormalizedRect(0.1f, 0.1f, 0.2f, 0.2f)),
+            contents = "first-annotation"
+        )
+        reading.addAnnotation(
+            second.documentId,
+            1,
+            AnnotationType.NOTE,
+            0xFF00FF00.toInt(),
+            listOf(NormalizedRect(0.2f, 0.2f, 0.3f, 0.3f)),
+            contents = "second-annotation"
+        )
+        database.textDao().insertAll(
+            listOf(
+                DocumentTextEntity(
+                    documentId = second.documentId,
+                    pageIndex = 0,
+                    text = "text from second",
+                    normalizedText = "text from second",
+                    extractedAt = 1_000L
+                )
+            )
+        )
+
+        database.libraryDao().mergeDocuments(
+            survivorId = first.documentId,
+            duplicateId = second.documentId,
+            contentKey = "merge-key-1",
+            now = 5_000L
+        )
+
+        val annotations = reading.annotations(first.documentId)
+        assertEquals(2, annotations.size)
+        assertEquals(
+            setOf("first-annotation", "second-annotation"),
+            annotations.map { it.annotation.contents }.toSet()
+        )
+        val pages = database.textDao().pages(first.documentId)
+        assertEquals(1, pages.size)
+        assertEquals("text from second", pages.single().text)
+    }
+
+    @Test
+    fun mergingKeepsTheSurvivorTextWhenBothDocumentsAreIndexed() = runBlocking {
+        val bytes = "same content".toByteArray()
+        val first = repository.addDocument(Uri.fromFile(file("a/one.pdf", bytes)))!!
+        val second = repository.addDocument(Uri.fromFile(file("b/two.pdf", bytes)))!!
+        database.textDao().insertAll(
+            listOf(
+                DocumentTextEntity(
+                    documentId = first.documentId,
+                    pageIndex = 0,
+                    text = "survivor text",
+                    normalizedText = "survivor text",
+                    extractedAt = 1_000L
+                ),
+                DocumentTextEntity(
+                    documentId = second.documentId,
+                    pageIndex = 0,
+                    text = "duplicate text",
+                    normalizedText = "duplicate text",
+                    extractedAt = 1_000L
+                )
+            )
+        )
+
+        database.libraryDao().mergeDocuments(
+            survivorId = first.documentId,
+            duplicateId = second.documentId,
+            contentKey = "merge-key-2",
+            now = 5_000L
+        )
+
+        val pages = database.textDao().pages(first.documentId)
+        assertEquals(1, pages.size)
+        assertEquals("survivor text", pages.single().text)
+        assertEquals(0, database.textDao().pageCount(second.documentId))
     }
 
     @Test

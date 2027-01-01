@@ -12,6 +12,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.bilandesign.bilanpdf.ResourceLimitExceededException
 import com.bilandesign.bilanpdf.ocr.Tessdata
 import com.bilandesign.bilanpdf.signatures.PdfSignatureOptions
 import com.bilandesign.bilanpdf.signatures.SignerCredentials
@@ -23,6 +24,7 @@ import com.bilandesign.bilanpdf.tools.PdfCheckBoxWidget
 import com.bilandesign.bilanpdf.tools.PdfChoiceWidget
 import com.bilandesign.bilanpdf.tools.PdfCropMargins
 import com.bilandesign.bilanpdf.tools.PdfRadioGroupWidget
+import com.bilandesign.bilanpdf.tools.PdfResourceLimits
 import com.bilandesign.bilanpdf.tools.PdfStampPlacement
 import com.bilandesign.bilanpdf.tools.PdfTextWidget
 import com.bilandesign.bilanpdf.tools.RedactionMode
@@ -302,6 +304,55 @@ class BilanPdfComposeOperationsTest {
             redactedDefault
         )
         assertFalse(pageText(outputFile(redactedDefault), 1).contains("Page 1"))
+    }
+
+    @Test
+    fun preflightInspectDiffFormDataAndLimitsWorkThroughComposeWrappers() = runBlocking {
+        val tools = BilanPdfComposeTools(context)
+        val source = Uri.fromFile(sourceFile)
+
+        val preflight = tools.preflight(source)
+        assertEquals(3, preflight.pageCount)
+
+        val inspection = tools.inspect(source)
+        assertEquals(3, inspection.pageCount)
+        assertEquals(3, inspection.pages.size)
+
+        val textDiff = tools.diffText(source, source)
+        assertTrue(textDiff.identicalText)
+        assertEquals(3, textDiff.leftPageCount)
+
+        val visualDiff = tools.visualDiff(source, source)
+        assertTrue(visualDiff.identical)
+        assertEquals(3, visualDiff.leftPageCount)
+
+        val withText = output("compose-extra-form-source.pdf")
+        tools.addTextField(source, PdfTextWidget(0, "name", 50f, 50f, 180f, 24f), withText)
+        val filled = output("compose-extra-form-filled.pdf")
+        tools.fillForm(withText, mapOf("name" to "Bilan"), filled)
+        val exported = output("compose-extra-form-data.xfdf")
+        val exportedFields = tools.exportFormData(filled, exported)
+        assertTrue(exportedFields >= 1)
+        val imported = output("compose-extra-form-imported.pdf")
+        val importedFields = tools.importFormData(withText, exported, imported)
+        assertEquals(exportedFields, importedFields)
+        assertEquals(
+            "Bilan",
+            tools.formFields(imported).first { it.name == "name" }.value
+        )
+
+        val limited = BilanPdfComposeTools(
+            context,
+            PdfResourceLimits(maxInputBytes = 128L)
+        )
+        val error = try {
+            limited.extractText(source)
+            null
+        } catch (e: ResourceLimitExceededException) {
+            e
+        }
+        assertNotNull("expected ResourceLimitExceededException from custom limits", error)
+        assertEquals("inputBytes", error!!.limitName)
     }
 
     @Test

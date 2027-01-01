@@ -12,10 +12,17 @@ import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.visible.PDVisib
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.visible.PDVisibleSignDesigner
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField
+import org.bouncycastle.asn1.cms.Attribute
+import org.bouncycastle.asn1.cms.AttributeTable
+import org.bouncycastle.asn1.ess.ESSCertIDv2
+import org.bouncycastle.asn1.ess.SigningCertificateV2
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
+import org.bouncycastle.asn1.DERSet
 import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder
 import org.bouncycastle.cms.CMSProcessableByteArray
 import org.bouncycastle.cms.CMSSignedData
 import org.bouncycastle.cms.CMSSignedDataGenerator
+import org.bouncycastle.cms.DefaultSignedAttributeTableGenerator
 import org.bouncycastle.cms.jcajce.JcaSignerInfoGeneratorBuilder
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
@@ -53,31 +60,36 @@ data class SignerCredentials(
          * Loads the first key entry of a PKCS#12 (`.p12`/`.pfx`) keystore.
          *
          * [password] is required even for keystores with an empty password.
-         * The password array is not modified; callers may clear their copy.
+         * The supplied array is wiped with `'\u0000'` before this method
+         * returns (on success and on failure); do not reuse it afterwards.
          */
         @JvmStatic
         fun fromPkcs12(input: java.io.InputStream, password: CharArray): SignerCredentials {
             try {
-                val store = java.security.KeyStore.getInstance("PKCS12")
-                input.use { store.load(it, password) }
-                val alias = store.aliases().toList().firstOrNull { store.isKeyEntry(it) }
-                    ?: throw PdfSignatureException("The PKCS#12 file has no private key entry")
-                val key = store.getKey(alias, password) as? PrivateKey
-                    ?: throw PdfSignatureException("The PKCS#12 entry '$alias' has no private key")
-                val chain = store.getCertificateChain(alias)
-                    ?.mapNotNull { it as? X509Certificate }
-                    .orEmpty()
-                if (chain.isEmpty()) {
-                    throw PdfSignatureException("The PKCS#12 entry '$alias' has no certificate chain")
+                try {
+                    val store = java.security.KeyStore.getInstance("PKCS12")
+                    input.use { store.load(it, password) }
+                    val alias = store.aliases().toList().firstOrNull { store.isKeyEntry(it) }
+                        ?: throw PdfSignatureException("The PKCS#12 file has no private key entry")
+                    val key = store.getKey(alias, password) as? PrivateKey
+                        ?: throw PdfSignatureException("The PKCS#12 entry '$alias' has no private key")
+                    val chain = store.getCertificateChain(alias)
+                        ?.mapNotNull { it as? X509Certificate }
+                        .orEmpty()
+                    if (chain.isEmpty()) {
+                        throw PdfSignatureException("The PKCS#12 entry '$alias' has no certificate chain")
+                    }
+                    return SignerCredentials(key, chain)
+                } catch (e: PdfSignatureException) {
+                    throw e
+                } catch (t: Throwable) {
+                    throw PdfSignatureException(
+                        "Cannot read the PKCS#12 keystore (wrong password or unsupported format)",
+                        t
+                    )
                 }
-                return SignerCredentials(key, chain)
-            } catch (e: PdfSignatureException) {
-                throw e
-            } catch (t: Throwable) {
-                throw PdfSignatureException(
-                    "Cannot read the PKCS#12 keystore (wrong password or unsupported format)",
-                    t
-                )
+            } finally {
+                password.fill('\u0000')
             }
         }
     }
@@ -93,11 +105,20 @@ fun interface TimestampSource {
     fun request(request: ByteArray): ByteArray
 }
 
-/** Posts RFC 3161 timestamp requests to a Time-Stamp Authority over HTTP. */
+/**
+ * Posts RFC 3161 timestamp requests to a Time-Stamp Authority over HTTP.
+ *
+ * The response is bounded by [maxResponseBytes] (default 8 MiB).
+ */
 class HttpTimestampSource @JvmOverloads constructor(
     private val url: String,
-    private val timeoutMillis: Int = DEFAULT_TIMEOUT_MILLIS
+    private val timeoutMillis: Int = DEFAULT_TIMEOUT_MILLIS,
+    private val maxResponseBytes: Int = NetworkLimits.DEFAULT_MAX_RESPONSE_BYTES
 ) : TimestampSource {
+
+    init {
+        NetworkLimits.validate(maxResponseBytes)
+    }
 
     override fun request(request: ByteArray): ByteArray {
         val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
@@ -115,7 +136,11 @@ class HttpTimestampSource @JvmOverloads constructor(
                     "The timestamp authority responded with HTTP ${connection.responseCode}"
                 )
             }
-            return connection.inputStream.use { it.readBytes() }
+            return NetworkLimits.readBounded(
+                connection,
+                maxResponseBytes,
+                "Timestamp authority"
+            )
         } finally {
             connection.disconnect()
         }
@@ -241,12 +266,17 @@ data class PdfVisibleSignature(
 }
 
 /**
- * Appends an invisible cryptographic signature (PAdES-style detached CMS,
- * `adbe.pkcs7.detached`) as an incremental update.
+ * Appends an invisible cryptographic signature (detached CMS with
+ * `ETSI.CAdES.detached` and ESS `signing-certificate-v2`, the PAdES Baseline
+ * signing shape) as an incremental update.
  *
  * The source bytes are not modified; a new signed PDF is written to [output].
  * Documents with existing signatures are supported: the new signature covers
  * the previous revision too, but is added as a separate signature.
+ *
+ * This produces a PAdES-compatible signature CMS; full PAdES Baseline/LTV/LTA
+ * conformance still requires validation with an external validator
+ * (Adobe/DSS/veraPDF).
  */
 object PdfSigner {
 
@@ -273,7 +303,8 @@ object PdfSigner {
             PDDocument.load(sourceBytes, options.password ?: "").use { document ->
                 val signature = PDSignature().apply {
                     setFilter(PDSignature.FILTER_ADOBE_PPKLITE)
-                    setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED)
+                    // PAdES Baseline uses ETSI.CAdES.detached (not adbe.pkcs7.detached).
+                    setSubFilter(PDSignature.SUBFILTER_ETSI_CADES_DETACHED)
                     options.name?.let { name = it }
                     options.reason?.let { reason = it }
                     options.location?.let { location = it }
@@ -325,6 +356,12 @@ object PdfSigner {
                                     COSName.getPDFName("TransformParams")
                                 )
                                 setName(COSName.getPDFName("Action"), fieldMdp.action)
+                                // ISO 32000 requires /Data (an indirect reference
+                                // to the document catalog) for FieldMDP transforms.
+                                setItem(
+                                    COSName.getPDFName("Data"),
+                                    document.documentCatalog.cosObject
+                                )
                                 if (fieldMdp.action != "All") {
                                     setItem(
                                         COSName.FIELDS,
@@ -356,9 +393,26 @@ object PdfSigner {
                     val digestProvider = JcaDigestCalculatorProviderBuilder()
                         .setProvider(provider)
                         .build()
+                    val leafCertificate = credentials.certificateChain.first()
+                    val leafHolder = JcaX509CertificateHolder(leafCertificate)
+                    val certificateHash = java.security.MessageDigest
+                        .getInstance("SHA-256")
+                        .digest(leafHolder.encoded)
+                    val signingCertificateV2 = SigningCertificateV2(
+                        ESSCertIDv2(certificateHash)
+                    )
+                    val signedAttributes = AttributeTable(
+                        Attribute(
+                            PKCSObjectIdentifiers.id_aa_signingCertificateV2,
+                            DERSet(signingCertificateV2)
+                        )
+                    )
                     generator.addSignerInfoGenerator(
                         JcaSignerInfoGeneratorBuilder(digestProvider)
-                            .build(signerBuilder, credentials.certificateChain.first())
+                            .setSignedAttributeGenerator(
+                                DefaultSignedAttributeTableGenerator(signedAttributes)
+                            )
+                            .build(signerBuilder, leafCertificate)
                     )
                     val certificates = credentials.certificateChain.map {
                         JcaX509CertificateHolder(it)

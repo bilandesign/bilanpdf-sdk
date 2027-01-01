@@ -7,13 +7,17 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature
 import org.bouncycastle.asn1.ASN1OctetString
 import org.bouncycastle.asn1.cms.AttributeTable
+import org.bouncycastle.asn1.cms.ContentInfo
 import org.bouncycastle.asn1.cms.Time
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
+import org.bouncycastle.asn1.x509.KeyPurposeId
 import org.bouncycastle.cert.X509CertificateHolder
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cms.CMSSignedData
 import org.bouncycastle.cms.SignerInformation
+import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder
 import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.tsp.TimeStampToken
 import java.security.MessageDigest
 import java.security.Signature
 import java.security.cert.CertPathValidator
@@ -58,10 +62,20 @@ data class PdfSignatureInfo(
     /** FieldMDP transform action (e.g. `All`, `Include`, `Exclude`), or null. */
     val fieldMdpAction: String? = null,
     /** Field names listed by a FieldMDP `Include`/`Exclude` transform. */
-    val fieldMdpFields: List<String> = emptyList()
+    val fieldMdpFields: List<String> = emptyList(),
+    /**
+     * Result of verifying the CMS unsigned `signatureTimeStampToken`, or null
+     * when the signature carries no embedded RFC 3161 timestamp.
+     */
+    val embeddedTimestampValid: Boolean? = null,
+    /** Generation time of the embedded timestamp token, when present. */
+    val embeddedTimestampTime: Date? = null
 ) {
     val valid: Boolean
-        get() = signatureValid && digestMatches && contentsGapValid
+        get() = signatureValid &&
+            digestMatches &&
+            contentsGapValid &&
+            embeddedTimestampValid != false
 }
 
 /** One AcroForm signature field and its current signed state. */
@@ -217,6 +231,9 @@ object PdfSignatureVerifier {
         var digestAlgorithm: String? = null
         var signatureAlgorithmOid: String? = null
         var attributeTime: Date? = null
+        var timestampSeen = false
+        var allTimestampsValid = true
+        var timestampTime: Date? = null
 
         for (signer in signers) {
             val holder = holders.firstOrNull {
@@ -241,6 +258,13 @@ object PdfSignatureVerifier {
 
             val digestOk = verifyDigest(signer, signedContent, provider)
             allDigestsMatch = allDigestsMatch && digestOk
+
+            val embeddedTimestamp = verifyEmbeddedTimestamp(signer, provider)
+            if (embeddedTimestamp != null) {
+                timestampSeen = true
+                allTimestampsValid = allTimestampsValid && embeddedTimestamp.first
+                if (timestampTime == null) timestampTime = embeddedTimestamp.second
+            }
 
             if (attributeTime == null) {
                 attributeTime = signingTime(signer)
@@ -277,7 +301,9 @@ object PdfSignatureVerifier {
             chainTrusted = chainTrusted,
             docMdpPermission = constraints.docMdpPermission,
             fieldMdpAction = constraints.fieldMdpAction,
-            fieldMdpFields = constraints.fieldMdpFields
+            fieldMdpFields = constraints.fieldMdpFields,
+            embeddedTimestampValid = if (timestampSeen) allTimestampsValid else null,
+            embeddedTimestampTime = timestampTime
         )
     }
 
@@ -440,6 +466,66 @@ object PdfSignatureVerifier {
             chainTrusted = chainTrusted,
             isDocumentTimestamp = true
         )
+    }
+
+    /**
+     * Verifies the unsigned CMS `signatureTimeStampToken` attribute when
+     * present: the RFC 3161 token signature, its message imprint over the
+     * CMS signature value, and the TSA certificate's timeStamping EKU.
+     *
+     * @return null when no embedded timestamp exists; otherwise (valid, time).
+     */
+    private fun verifyEmbeddedTimestamp(
+        signer: SignerInformation,
+        provider: BouncyCastleProvider
+    ): Pair<Boolean, Date?>? {
+        val attributes = signer.unsignedAttributes ?: return null
+        val attribute =
+            attributes.get(PKCSObjectIdentifiers.id_aa_signatureTimeStampToken)
+                ?: return null
+        return try {
+            val value = attribute.attrValues.getObjectAt(0)
+                ?: return false to null
+            val token = TimeStampToken(ContentInfo.getInstance(value))
+            val info = token.timeStampInfo
+            val time = info.genTime
+            val digest = digestName(info.hashAlgorithm.algorithm.id)
+                ?: return false to time
+            val actual = MessageDigest.getInstance(digest, provider)
+                .digest(signer.signature)
+            if (!actual.contentEquals(info.messageImprintDigest)) {
+                return false to time
+            }
+
+            val holders = token.certificates.getMatches(null).mapNotNull {
+                it as? X509CertificateHolder
+            }
+            val sid = token.sid
+            val holder = holders.firstOrNull {
+                it.issuer == sid.issuer && it.serialNumber == sid.serialNumber
+            } ?: return false to time
+            val converter = JcaX509CertificateConverter().setProvider(provider)
+            val certificate = try {
+                converter.getCertificate(holder)
+            } catch (_: Throwable) {
+                null
+            } ?: return false to time
+            val extendedKeyUsage = certificate.extendedKeyUsage
+            if (extendedKeyUsage == null ||
+                !extendedKeyUsage.contains(KeyPurposeId.id_kp_timeStamping.id)
+            ) {
+                return false to time
+            }
+
+            token.validate(
+                JcaSimpleSignerInfoVerifierBuilder()
+                    .setProvider(provider)
+                    .build(certificate)
+            )
+            true to time
+        } catch (_: Throwable) {
+            false to null
+        }
     }
 
     private fun verifySignature(

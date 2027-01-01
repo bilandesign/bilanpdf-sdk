@@ -32,6 +32,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigInteger
+import java.net.ServerSocket
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.cert.X509Certificate
@@ -213,5 +214,108 @@ class RevocationTest {
         val transport = FakeTransport(byteArrayOf(9, 9, 9))
 
         assertNull(HttpRevocationSource(transport).revocationFor(certificate, certificate))
+    }
+
+    @Test
+    fun `rejects a transport response above the configured byte limit`() {
+        val body = ByteArray(4096) { 'A'.code.toByte() }
+        withHttpServer(body) { url ->
+            val transport = UrlConnectionTransport(
+                timeoutMillis = 5_000,
+                maxResponseBytes = 1024
+            )
+            val error = try {
+                transport.get(url)
+                null
+            } catch (e: PdfSignatureException) {
+                e
+            }
+            assertNotNull("expected the transport to enforce its byte limit", error)
+            assertTrue(
+                "unexpected message: ${error!!.message}",
+                error.message.orEmpty().contains("1024-byte limit")
+            )
+        }
+    }
+
+    @Test
+    fun `transport returns a small response unchanged`() {
+        val body = "small-response".toByteArray()
+        withHttpServer(body) { url ->
+            val transport = UrlConnectionTransport(
+                timeoutMillis = 5_000,
+                maxResponseBytes = 1024
+            )
+            assertArrayEquals(body, transport.get(url))
+        }
+    }
+
+    @Test
+    fun `timestamp source rejects a response above the configured byte limit`() {
+        val body = ByteArray(4096) { 'B'.code.toByte() }
+        withHttpServer(body) { url ->
+            val source = HttpTimestampSource(
+                url = url,
+                timeoutMillis = 5_000,
+                maxResponseBytes = 1024
+            )
+            val error = try {
+                source.request(byteArrayOf(1, 2, 3))
+                null
+            } catch (e: PdfSignatureException) {
+                e
+            }
+            assertNotNull("expected the timestamp source to enforce its byte limit", error)
+            assertTrue(
+                "unexpected message: ${error!!.message}",
+                error.message.orEmpty().contains("1024-byte limit")
+            )
+        }
+    }
+
+    @Test
+    fun `timestamp source returns a small response unchanged`() {
+        val body = "timestamp-reply".toByteArray()
+        withHttpServer(body) { url ->
+            val source = HttpTimestampSource(
+                url = url,
+                timeoutMillis = 5_000,
+                maxResponseBytes = 1024
+            )
+            assertArrayEquals(body, source.request(byteArrayOf(1, 2, 3)))
+        }
+    }
+
+    private fun withHttpServer(body: ByteArray, block: (String) -> Unit) {
+        val server = ServerSocket(0)
+        val thread = Thread {
+            try {
+                server.accept().use { socket ->
+                    val input = socket.getInputStream()
+                    val buffer = ByteArray(4096)
+                    var headers = ""
+                    while (!headers.contains("\r\n\r\n")) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        headers += String(buffer, 0, read, Charsets.ISO_8859_1)
+                    }
+                    val output = socket.getOutputStream()
+                    val responseHeaders =
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n" +
+                            "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+                    output.write(responseHeaders.toByteArray(Charsets.ISO_8859_1))
+                    output.write(body)
+                    output.flush()
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        thread.start()
+        try {
+            block("http://127.0.0.1:${server.localPort}/resource")
+        } finally {
+            server.close()
+            thread.join(5_000)
+        }
     }
 }

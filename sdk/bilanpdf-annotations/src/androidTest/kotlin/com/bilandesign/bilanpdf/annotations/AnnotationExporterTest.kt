@@ -208,6 +208,40 @@ class AnnotationExporterTest {
     }
 
     @Test
+    fun roundTripsAllSupportedMarkupTypes() = runBlocking {
+        val importer = AnnotationImporter(context)
+        val types = listOf(
+            AnnotationType.HIGHLIGHT,
+            AnnotationType.UNDERLINE,
+            AnnotationType.STRIKEOUT,
+            AnnotationType.SQUIGGLY
+        )
+        for (type in types) {
+            val target = destination("roundtrip-${type.name.lowercase()}.pdf")
+            val rect = NormalizedRect(0.11f, 0.22f, 0.44f, 0.33f)
+            val original = PdfAnnotation(
+                id = "markup-${type.name}",
+                pageIndex = 0,
+                type = type,
+                color = 0xFF2277AA.toInt(),
+                rects = listOf(rect),
+                contents = "content ${type.name}"
+            )
+
+            exporter.export(Uri.fromFile(source), listOf(original), target)
+
+            val imported = importer.import(target)
+            assertEquals("type $type", 1, imported.size)
+            val restored = imported.single()
+            assertEquals(type, restored.type)
+            assertEquals("markup-${type.name}", restored.id)
+            assertEquals("content ${type.name}", restored.contents)
+            assertRectEquals(rect, restored.rects.single())
+            assertColorEquals(original.color, restored.color)
+        }
+    }
+
+    @Test
     fun rejectsInkForNow() {
         val target = destination("ink.pdf")
         val annotation = PdfAnnotation(
