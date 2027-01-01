@@ -67,7 +67,7 @@ object PdfLtv {
                 val crls = addStreams(document, dss, CRLS, material.crls)
 
                 if (certificates.size + ocsps.size + crls.size == 0) return pdf
-                addVri(document, dss, certificates, ocsps, crls)
+                addVriEntries(document, dss, certificates, ocsps, crls)
 
                 val output = ByteArrayOutputStream(pdf.size + 8192)
                 document.saveIncremental(output)
@@ -181,48 +181,60 @@ object PdfLtv {
     }
 
     /**
-     * Adds a VRI entry keyed by the uppercase SHA-1 of the signature contents,
-     * referencing the same streams as the DSS (as PAdES expects).
+     * Adds one VRI entry for every signature dictionary. Each entry is keyed by
+     * the uppercase SHA-1 of both the raw `/Contents` value and the trimmed DER
+     * CMS object, because validators historically use either interpretation.
+     * Entries reference the same DSS streams supplied to this update.
      */
-    private fun addVri(
+    private fun addVriEntries(
         document: PDDocument,
         dss: COSDictionary,
         certificates: List<COSStream>,
         ocsps: List<COSStream>,
         crls: List<COSStream>
     ) {
-        val signature = document.signatureDictionaries.lastOrNull() ?: return
-        val contents = signature.contents ?: return
-        val trimmed = DerContents.trim(contents)
-        if (trimmed.isEmpty()) return
-
-        // Different validators historically hash either the raw /Contents
-        // value as stored by PDFBox (including reserved zero padding) or the
-        // trimmed DER CMS object. Publish the same VRI dictionary under both
-        // keys; DSS/Adobe can then resolve it regardless of that interpretation.
-        val trimmedKey = sha1Hex(trimmed)
-        val rawKey = sha1Hex(contents)
+        val signatures = document.signatureDictionaries
+        if (signatures.isEmpty()) return
 
         val vri = (dss.getDictionaryObject(VRI) as? COSDictionary)
             ?: COSDictionary().also { dss.setItem(VRI, it) }
-        val existingEntry = sequenceOf(trimmedKey, rawKey)
-            .mapNotNull { key ->
-                vri.getDictionaryObject(COSName.getPDFName(key)) as? COSDictionary
+        var wroteEntry = false
+
+        for (signature in signatures) {
+            val contents = try {
+                signature.contents
+            } catch (_: Throwable) {
+                null
+            } ?: continue
+            val trimmed = DerContents.trim(contents)
+            if (trimmed.isEmpty()) continue
+
+            val trimmedKey = sha1Hex(trimmed)
+            val rawKey = sha1Hex(contents)
+
+            val existingEntry = sequenceOf(trimmedKey, rawKey)
+                .mapNotNull { key ->
+                    vri.getDictionaryObject(COSName.getPDFName(key)) as? COSDictionary
+                }
+                .firstOrNull()
+            val entry = existingEntry ?: COSDictionary()
+
+            addReferences(entry, CERT, certificates)
+            addReferences(entry, OCSP, ocsps)
+            addReferences(entry, CRL, crls)
+
+            vri.setItem(COSName.getPDFName(trimmedKey), entry)
+            if (rawKey != trimmedKey) {
+                vri.setItem(COSName.getPDFName(rawKey), entry)
             }
-            .firstOrNull()
-        val entry = existingEntry ?: COSDictionary()
 
-        addReferences(entry, CERT, certificates)
-        addReferences(entry, OCSP, ocsps)
-        addReferences(entry, CRL, crls)
-
-        vri.setItem(COSName.getPDFName(trimmedKey), entry)
-        if (rawKey != trimmedKey) {
-            vri.setItem(COSName.getPDFName(rawKey), entry)
+            entry.isNeedToBeUpdated = true
+            wroteEntry = true
         }
 
-        vri.isNeedToBeUpdated = true
-        entry.isNeedToBeUpdated = true
+        if (wroteEntry) {
+            vri.isNeedToBeUpdated = true
+        }
     }
 
     private fun sha1Hex(bytes: ByteArray): String {

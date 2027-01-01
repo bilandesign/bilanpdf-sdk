@@ -88,7 +88,9 @@ data class PdfSignatureInfo(
      */
     val fieldMdpSatisfied: Boolean? = null,
     /** Revocation status derived from OCSP/CRL streams embedded in the DSS. */
-    val embeddedRevocation: PdfEmbeddedRevocation? = null
+    val embeddedRevocation: PdfEmbeddedRevocation? = null,
+    /** True when `/DSS /VRI` contains a raw or trimmed content key for this signature. */
+    val vriEntryPresent: Boolean = false
 ) {
     val valid: Boolean
         get() = signatureValid &&
@@ -128,9 +130,19 @@ object PdfSignatureVerifier {
                     .getOrDefault(emptyList())
                 val dssRevocation = runCatching { extractDssRevocation(document) }
                     .getOrDefault(DssRevocationMaterial())
+                val vriKeys = runCatching { extractDssVriKeys(document) }
+                    .getOrDefault(emptySet())
                 val dictionaries = document.signatureDictionaries
                 return dictionaries.map {
-                    info(it, pdf, trustedRoots, document, dssCertificates, dssRevocation)
+                    info(
+                        it,
+                        pdf,
+                        trustedRoots,
+                        document,
+                        dssCertificates,
+                        dssRevocation,
+                        vriKeys
+                    )
                 }
             }
         } catch (e: PdfSignatureException) {
@@ -198,7 +210,8 @@ object PdfSignatureVerifier {
         trustedRoots: Set<X509Certificate>,
         finalDocument: PDDocument,
         dssCertificates: List<X509Certificate> = emptyList(),
-        dssRevocation: DssRevocationMaterial = DssRevocationMaterial()
+        dssRevocation: DssRevocationMaterial = DssRevocationMaterial(),
+        vriKeys: Set<String> = emptySet()
     ): PdfSignatureInfo {
         val range = signature.byteRange
         if (range == null || range.size != 4 ||
@@ -330,6 +343,11 @@ object PdfSignatureVerifier {
                 material = dssRevocation
             )
         }
+        val vriEntryPresent = vriKeys.isNotEmpty() && rawContents?.isNotEmpty() == true &&
+            (
+                sha1Hex(rawContents) in vriKeys ||
+                    sha1Hex(DerContents.trim(rawContents)) in vriKeys
+                )
 
         return PdfSignatureInfo(
             signerName = leaf?.let { commonName(it.subjectX500Principal.name) },
@@ -362,7 +380,8 @@ object PdfSignatureVerifier {
                 constraints.fieldMdpFields,
                 changesSinceSignature
             ),
-            embeddedRevocation = embeddedRevocation
+            embeddedRevocation = embeddedRevocation,
+            vriEntryPresent = vriEntryPresent
         )
     }
 
@@ -751,6 +770,18 @@ object PdfSignatureVerifier {
     private fun dssDictionary(document: PDDocument): COSDictionary? =
         document.documentCatalog.cosObject
             .getDictionaryObject(COSName.getPDFName("DSS")) as? COSDictionary
+
+    private fun extractDssVriKeys(document: PDDocument): Set<String> {
+        val dss = dssDictionary(document) ?: return emptySet()
+        val vri = dss.getDictionaryObject(COSName.getPDFName("VRI")) as? COSDictionary
+            ?: return emptySet()
+        return vri.keySet().map { it.name }.toSet()
+    }
+
+    private fun sha1Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-1").digest(bytes)
+        return digest.joinToString("") { "%02X".format(it) }
+    }
 
     private fun dssStreamBytes(dss: COSDictionary, arrayName: String): List<ByteArray> {
         val array = dss.getDictionaryObject(COSName.getPDFName(arrayName)) as? COSArray

@@ -63,8 +63,13 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   signature against the issuer/chain, and reports
   `PdfSignatureInfo.embeddedRevocation` (`GOOD`/`REVOKED`/`UNKNOWN`). Revocation
   status is informational and does not change the cryptographic `valid` flag;
-  VRI entries and online revocation fetching during verification remain out of
-  scope.
+  online revocation fetching during verification remains out of scope.
+- **Per-signature VRI entries:** `PdfLtv` now writes a VRI dictionary for every
+  signature in the PDF (not only the last one), each under both raw and trimmed
+  `/Contents` SHA-1 keys. `PdfSignatureInfo.vriEntryPresent` reports whether the
+  DSS VRI dictionary contains a matching key for that signature. The verifier
+  checks key presence but does not yet use VRI references as an independent
+  trust/revocation source.
 
 ### Fixed
 

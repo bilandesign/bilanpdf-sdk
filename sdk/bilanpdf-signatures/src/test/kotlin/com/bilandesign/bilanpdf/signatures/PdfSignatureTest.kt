@@ -1364,6 +1364,7 @@ class PdfSignatureTest {
             signed,
             LtvMaterial(certificates = listOf(identity.certificate.encoded))
         )
+        assertTrue(PdfSignatureVerifier.verifyLast(enriched).vriEntryPresent)
 
         PDDocument.load(enriched).use { document ->
             val signature = document.signatureDictionaries.last()
@@ -1385,6 +1386,60 @@ class PdfSignatureTest {
                 com.tom_roush.pdfbox.cos.COSName.getPDFName(trimmedKey)
             ))
         }
+    }
+
+    @Test
+    fun `DSS VRI includes raw and trimmed keys for every signature`() {
+        val first = newIdentity("First VRI Signer")
+        val second = newIdentity("Second VRI Signer")
+        val once = sign(samplePdf(), first, PdfSignatureOptions())
+        val twice = sign(once, second, PdfSignatureOptions())
+        val enriched = PdfLtv.addValidationInfo(
+            twice,
+            LtvMaterial(
+                certificates = listOf(
+                    first.certificate.encoded,
+                    second.certificate.encoded
+                )
+            )
+        )
+
+        PDDocument.load(enriched).use { document ->
+            val signatures = document.signatureDictionaries
+            assertEquals(2, signatures.size)
+
+            val dss = document.documentCatalog.cosObject
+                .getDictionaryObject(com.tom_roush.pdfbox.cos.COSName.getPDFName("DSS"))
+                as com.tom_roush.pdfbox.cos.COSDictionary
+            val vri = dss.getDictionaryObject(
+                com.tom_roush.pdfbox.cos.COSName.getPDFName("VRI")
+            ) as com.tom_roush.pdfbox.cos.COSDictionary
+
+            val expectedKeys = signatures.flatMap { signature ->
+                val contents = signature.contents
+                assertNotNull(contents)
+                listOf(
+                    sha1Hex(contents!!),
+                    sha1Hex(DerContents.trim(contents))
+                )
+            }.toSet()
+            // Raw and trimmed hashes may coincide when PDFBox returns the exact
+            // DER contents; the important invariant is one resolvable VRI entry
+            // set per signature, not four globally distinct hash strings.
+            assertTrue(expectedKeys.size >= signatures.size)
+            for (key in expectedKeys) {
+                assertNotNull(
+                    "missing VRI key $key",
+                    vri.getDictionaryObject(
+                        com.tom_roush.pdfbox.cos.COSName.getPDFName(key)
+                    )
+                )
+            }
+        }
+
+        val verified = PdfSignatureVerifier.verifyAll(enriched)
+        assertEquals(2, verified.size)
+        assertTrue(verified.all { it.vriEntryPresent })
     }
 
     private fun sha1Hex(bytes: ByteArray): String =
