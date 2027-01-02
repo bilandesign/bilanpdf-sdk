@@ -52,7 +52,7 @@ in [TESTING.md](../TESTING.md).
 | Flutter plugin, iOS | 🟡 | Swift/PDFKit code compiles successfully in the `iOS build` workflow (example app, `flutter build ios --debug --no-codesign` on `macos-latest`), covering basic viewing, navigation, search, text, annotations, form-field reading/filling and simple document opening; library/reading APIs return `not_implemented` explicitly and many tools return `FlutterMethodNotImplemented`; no functional iOS tests have been run and `compress`/`sign` return `not_implemented` |
 | Web/WASM | 🟡 | WASM text core, pdf.js demo, OCR and IndexedDB demo verified in headless Chrome; no published npm package, full Web SDK or Web signatures |
 | Real ARM64 device | ⏸ | Emulator only; real-device memory/performance tests have not been run |
-| Android 5.0–5.1 (API 21–22), compat chain | 🟡 | The four-module AndroidPdfViewer chain declares `minSdk 21`; the API 21/22 compatibility work was verified with the 23-test suite on x86 API 21 and API 22 emulators. Current `main` expands the suite to 25 tests (run on API 36 and CI API 37.2); the two newest tests have not been re-run on API 21/22. Old ARM devices are not tested. |
+| Android 5.0–5.1 (API 21–22), compat chain | 🟡 | The four-module AndroidPdfViewer chain declares `minSdk 21`; the current 25-test compatibility suite passes on x86 API 21 and API 22 emulators (Android 5.0.2 and 5.1.1, re-run 2 January 2027), on API 36 locally and API 37.2 in CI. Old ARM devices are not tested. |
 | Android 6–9 (API 23–28) | 🟡 | Most modules declare `minSdk 23`; automated tests run on API 36 locally and API 37.2 in CI |
 
 ## Known limitations
@@ -90,7 +90,8 @@ in [TESTING.md](../TESTING.md).
   on current `main`/the next release, the compatibility chain
   (`compat` → `viewer` → `engine-pdfium` → `core`) supports `minSdk 21`;
   the original 23-test compatibility suite passed on x86 API 21 and API 22
-  emulators, while current `main` has 25 tests verified on API 36/CI API 37.2. Other SDK
-  modules remain at `minSdk 23`; the published `0.2.0` artifact contains the
-  earlier subset and still requires `minSdk 23`. `bilanpdf-compose` remains on
+  emulators, and current `main` has all 25 tests verified on x86 API 21/API 22
+  plus API 36/CI API 37.2. Other SDK modules remain at `minSdk 23`; the
+  published `0.2.0` artifact contains the earlier subset and still requires
+  `minSdk 23`. `bilanpdf-compose` remains on
   `compileSdk 37.1` because Compose UI 1.13.1 declares it.

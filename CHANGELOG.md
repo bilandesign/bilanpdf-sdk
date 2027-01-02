@@ -8,6 +8,12 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **Compatibility suite re-verified on API 21/22 x86:** the current 25-test
+  `bilanpdf-compat-androidpdfviewer` suite passes on Android 5.0.2 (API 21)
+  and Android 5.1.1 (API 22) x86 emulators, covering the two newest tests
+  (`invalidZoomBoundsAreNormalizedForGetters` and
+  `detachingFromWindowRecyclesTheView`) as well. Real ARM devices remain
+  untested.
 - **iOS Flutter plugin builds in CI:** fixed the PDFKit form-field subtype
   handling (the current SDK exposes `widgetFieldType` as a non-optional
   `PDFAnnotationWidgetSubtype`) and made reading APIs return an explicit
