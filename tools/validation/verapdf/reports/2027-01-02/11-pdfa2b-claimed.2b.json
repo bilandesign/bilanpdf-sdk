@@ -1,0 +1,170 @@
+{
+  "report": {
+    "buildInformation": {
+      "releaseDetails": [
+        {
+          "id": "core",
+          "version": "1.28.2",
+          "buildDate": 1752592020000
+        },
+        {
+          "id": "validation-model",
+          "version": "1.28.2",
+          "buildDate": 1752592320000
+        },
+        {
+          "id": "gui",
+          "version": "1.28.2",
+          "buildDate": 1752595140000
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "itemDetails": {
+          "name": "fixtures/11-pdfa2b-claimed.pdf",
+          "size": 2026
+        },
+        "validationResult": [
+          {
+            "details": {
+              "passedRules": 142,
+              "failedRules": 2,
+              "passedChecks": 334,
+              "failedChecks": 10,
+              "ruleSummaries": [
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 19005-2:2011",
+                  "clause": "6.2.4.3",
+                  "testNumber": 4,
+                  "status": "failed",
+                  "failedChecks": 9,
+                  "description": "DeviceGray shall only be used if a device independent DefaultGray colour space has been set when the DeviceGray colour space is used, or if a PDF/A OutputIntent is present",
+                  "object": "PDDeviceGray",
+                  "test": "gOutputCS != null",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](5 0 obj PDPage)/contentStream[0](9 0 obj PDContentStream)/operators[3]/fillCS[0]",
+                      "errorMessage": "DeviceGray colour space is used without output intent profile",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](5 0 obj PDPage)/contentStream[0](9 0 obj PDContentStream)/operators[5]/fillCS[0]",
+                      "errorMessage": "DeviceGray colour space is used without output intent profile",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](5 0 obj PDPage)/contentStream[0](9 0 obj PDContentStream)/operators[7]/fillCS[0]",
+                      "errorMessage": "DeviceGray colour space is used without output intent profile",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[1](6 0 obj PDPage)/contentStream[0](10 0 obj PDContentStream)/operators[3]/fillCS[0]",
+                      "errorMessage": "DeviceGray colour space is used without output intent profile",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[1](6 0 obj PDPage)/contentStream[0](10 0 obj PDContentStream)/operators[5]/fillCS[0]",
+                      "errorMessage": "DeviceGray colour space is used without output intent profile",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[1](6 0 obj PDPage)/contentStream[0](10 0 obj PDContentStream)/operators[7]/fillCS[0]",
+                      "errorMessage": "DeviceGray colour space is used without output intent profile",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[2](7 0 obj PDPage)/contentStream[0](11 0 obj PDContentStream)/operators[3]/fillCS[0]",
+                      "errorMessage": "DeviceGray colour space is used without output intent profile",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[2](7 0 obj PDPage)/contentStream[0](11 0 obj PDContentStream)/operators[5]/fillCS[0]",
+                      "errorMessage": "DeviceGray colour space is used without output intent profile",
+                      "errorArguments": []
+                    },
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[2](7 0 obj PDPage)/contentStream[0](11 0 obj PDContentStream)/operators[7]/fillCS[0]",
+                      "errorMessage": "DeviceGray colour space is used without output intent profile",
+                      "errorArguments": []
+                    }
+                  ]
+                },
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 19005-2:2011",
+                  "clause": "6.2.11.4.1",
+                  "testNumber": 1,
+                  "status": "failed",
+                  "failedChecks": 1,
+                  "description": "The font programs for all fonts used for rendering within a conforming file shall be embedded within that file, as defined in ISO 32000-1:2008, 9.9",
+                  "object": "PDFont",
+                  "test": "Subtype == \"Type3\" || Subtype == \"Type0\" || renderingMode == 3 || containsFontFile == true",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](5 0 obj PDPage)/contentStream[0](9 0 obj PDContentStream)/operators[3]/font[0](Helvetica)",
+                      "errorMessage": "The font program is not embedded",
+                      "errorArguments": []
+                    }
+                  ]
+                }
+              ]
+            },
+            "jobEndStatus": "normal",
+            "profileName": "PDF/A-2B validation profile",
+            "statement": "PDF file is not compliant with Validation Profile requirements.",
+            "compliant": false
+          }
+        ],
+        "processingTime": {
+          "start": 1798884158874,
+          "finish": 1798884159373,
+          "duration": "00:00:00.499",
+          "difference": 499
+        }
+      }
+    ],
+    "batchSummary": {
+      "duration": {
+        "start": 1798884158772,
+        "finish": 1798884159435,
+        "duration": "00:00:00.663",
+        "difference": 663
+      },
+      "totalJobs": 1,
+      "outOfMemory": 0,
+      "veraExceptions": 0,
+      "validationSummary": {
+        "nonCompliantPdfaCount": 1,
+        "failedJobCount": 0,
+        "totalJobCount": 1,
+        "compliantPdfaCount": 0,
+        "successfulJobCount": 1
+      },
+      "failedEncryptedJobs": 0,
+      "failedParsingJobs": 0,
+      "multiJob": false,
+      "featuresSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "repairSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      }
+    }
+  }
+}

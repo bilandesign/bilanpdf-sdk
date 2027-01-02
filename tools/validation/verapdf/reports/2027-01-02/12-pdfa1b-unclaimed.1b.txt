@@ -1,0 +1,4 @@
+FAIL fixtures/12-pdfa1b-unclaimed.pdf 1b
+  FAIL 6.3.4-1
+  FAIL 6.2.3.3-3
+  FAIL 6.7.11-1

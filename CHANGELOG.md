@@ -8,6 +8,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **First real veraPDF PDF/A validation evidence:** added
+  `tools/validation/run-verapdf.ps1` plus committed PDF/A preparation
+  fixtures and veraPDF `1.28.2` JSON/text reports under
+  `tools/validation/verapdf/`. The run confirms that `preparePdfA` fixes the
+  trailer `/ID`, binary header and XMP metadata checks, while both claimed and
+  unclaimed outputs remain non-conformant because the preparation does not
+  add an OutputIntent or embed fonts; the `pdfaid` marker is an assertion, not
+  conversion. PAdES/LTV/redaction external claims remain `not-run`.
 - **Compatibility suite re-verified on API 21/22 x86:** the current 25-test
   `bilanpdf-compat-androidpdfviewer` suite passes on Android 5.0.2 (API 21)
   and Android 5.1.1 (API 22) x86 emulators, covering the two newest tests

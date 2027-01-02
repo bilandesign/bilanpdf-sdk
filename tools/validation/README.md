@@ -1,7 +1,16 @@
 # External validation preparation
 
 This directory prepares reproducible evidence for external PDF validators.
-It does not install or claim Adobe, veraPDF or DSS validation results.
+
+**First real external run (2 January 2027):** veraPDF `1.28.2` validated the
+`preparePdfA` fixtures; all four files remain PDF/A non-conformant (missing
+OutputIntent/font embedding after preparation). See
+[`verapdf/README.md`](verapdf/README.md) for the rule-level report, committed
+fixtures and reports, and [`run-verapdf.ps1`](run-verapdf.ps1) to reproduce.
+This covers PDF/A preparation only; the PAdES/LTV/redaction claims below stay
+`not-run`.
+
+It does not install or claim Adobe or DSS validation results.
 
 ## Supported local inputs
 
