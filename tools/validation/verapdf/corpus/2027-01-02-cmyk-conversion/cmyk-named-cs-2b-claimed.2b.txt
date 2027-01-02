@@ -1,0 +1,1 @@
+PASS cmyk-named-cs-2b-claimed.pdf 2b

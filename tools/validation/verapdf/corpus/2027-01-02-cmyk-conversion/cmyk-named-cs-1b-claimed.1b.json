@@ -1,0 +1,83 @@
+{
+  "report": {
+    "buildInformation": {
+      "releaseDetails": [
+        {
+          "id": "core",
+          "version": "1.28.2",
+          "buildDate": 1752592020000
+        },
+        {
+          "id": "validation-model",
+          "version": "1.28.2",
+          "buildDate": 1752592320000
+        },
+        {
+          "id": "gui",
+          "version": "1.28.2",
+          "buildDate": 1752595140000
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "itemDetails": {
+          "name": "cmyk-named-cs-1b-claimed.pdf",
+          "size": 4233
+        },
+        "validationResult": [
+          {
+            "details": {
+              "passedRules": 129,
+              "failedRules": 0,
+              "passedChecks": 205,
+              "failedChecks": 0,
+              "ruleSummaries": []
+            },
+            "jobEndStatus": "normal",
+            "profileName": "PDF/A-1B validation profile",
+            "statement": "PDF file is compliant with Validation Profile requirements.",
+            "compliant": true
+          }
+        ],
+        "processingTime": {
+          "start": 1798903533491,
+          "finish": 1798903533979,
+          "difference": 488,
+          "duration": "00:00:00.488"
+        }
+      }
+    ],
+    "batchSummary": {
+      "duration": {
+        "start": 1798903533385,
+        "finish": 1798903534007,
+        "difference": 622,
+        "duration": "00:00:00.622"
+      },
+      "totalJobs": 1,
+      "outOfMemory": 0,
+      "veraExceptions": 0,
+      "featuresSummary": {
+        "totalJobCount": 0,
+        "failedJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "repairSummary": {
+        "totalJobCount": 0,
+        "failedJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "failedParsingJobs": 0,
+      "failedEncryptedJobs": 0,
+      "validationSummary": {
+        "totalJobCount": 1,
+        "failedJobCount": 0,
+        "nonCompliantPdfaCount": 0,
+        "compliantPdfaCount": 1,
+        "successfulJobCount": 1
+      },
+      "multiJob": false
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "report": {
+    "buildInformation": {
+      "releaseDetails": [
+        {
+          "id": "core",
+          "version": "1.28.2",
+          "buildDate": 1752592020000
+        },
+        {
+          "id": "validation-model",
+          "version": "1.28.2",
+          "buildDate": 1752592320000
+        },
+        {
+          "id": "gui",
+          "version": "1.28.2",
+          "buildDate": 1752595140000
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "itemDetails": {
+          "name": "cmyk-annots-1b-claimed.pdf",
+          "size": 4455
+        },
+        "validationResult": [
+          {
+            "details": {
+              "passedRules": 129,
+              "failedRules": 0,
+              "passedChecks": 239,
+              "failedChecks": 0,
+              "ruleSummaries": []
+            },
+            "jobEndStatus": "normal",
+            "profileName": "PDF/A-1B validation profile",
+            "statement": "PDF file is compliant with Validation Profile requirements.",
+            "compliant": true
+          }
+        ],
+        "processingTime": {
+          "start": 1798903485665,
+          "finish": 1798903486170,
+          "difference": 505,
+          "duration": "00:00:00.505"
+        }
+      }
+    ],
+    "batchSummary": {
+      "duration": {
+        "start": 1798903485546,
+        "finish": 1798903486203,
+        "difference": 657,
+        "duration": "00:00:00.657"
+      },
+      "totalJobs": 1,
+      "outOfMemory": 0,
+      "veraExceptions": 0,
+      "failedEncryptedJobs": 0,
+      "failedParsingJobs": 0,
+      "validationSummary": {
+        "nonCompliantPdfaCount": 0,
+        "failedJobCount": 0,
+        "totalJobCount": 1,
+        "compliantPdfaCount": 1,
+        "successfulJobCount": 1
+      },
+      "multiJob": false,
+      "featuresSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "repairSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      }
+    }
+  }
+}

@@ -17,9 +17,11 @@ also passes PDF/A-2B; PDF/A-1B rejects that transparent sample only via
 (2B/3B 770/770), an encrypted source (517/517) and optional-content samples
 with/without marked content (2B 545/545 and 571/571, 1B 507/507 and 540/540)
 also pass after annotation appearance synthesis and optional-content
-normalization; the DeviceCMYK sample intentionally fails only `6.2.4.3-3`
-because `preparePdfA` ships an sRGB OutputIntent and does not convert CMYK.
-See
+normalization. DeviceCMYK conversion was then added to `preparePdfA`: 15
+prepared samples (page operators, named colour spaces, images, inline images,
+Form XObjects, tiling patterns and annotation appearances) all **PASS**
+PDF/A-1B, 2B and 3B in veraPDF; the earlier DeviceCMYK sample failed only
+`6.2.4.3-3` before that conversion. See
 [`verapdf/README.md`](verapdf/README.md) for rule-level reports, committed
 fixtures and reports, and [`run-verapdf.ps1`](run-verapdf.ps1) to reproduce.
 This covers PDF/A preparation only; the PAdES/LTV/redaction claims below stay

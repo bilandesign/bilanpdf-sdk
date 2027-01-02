@@ -18,18 +18,25 @@ import com.bilandesign.bilanpdf.ResourceLimitExceededException
 import com.bilandesign.bilanpdf.nativebridge.NativeRedaction
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.contentstream.operator.Operator
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
+import com.tom_roush.pdfbox.cos.COSBoolean
 import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSFloat
+import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSNull
 import com.tom_roush.pdfbox.cos.COSNumber
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSObjectKey
+import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.io.RandomAccessRead
 import com.tom_roush.pdfbox.io.ScratchFile
 import com.tom_roush.pdfbox.pdfparser.PDFParser
+import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
 import com.tom_roush.pdfbox.pdmodel.fdf.FDFDocument
 import com.tom_roush.pdfbox.pdmodel.PDDocumentNameDictionary
 import com.tom_roush.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode
@@ -50,7 +57,9 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.font.encoding.WinAnsiEncoding
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDOutputIntent
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.pattern.PDTilingPattern
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
@@ -79,10 +88,12 @@ import java.io.FilterOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.OutputStreamWriter
+import java.util.ArrayDeque
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Document processing operations built on PDFBox-Android.
@@ -154,8 +165,10 @@ class PdfTools @JvmOverloads constructor(
      * synthesized vector appearance (except links, popups and zero-area
      * annotations). Optional content is removed for PDF/A-1B (which forbids
      * it) and its configuration dictionaries receive a `/Name` entry for
-     * PDF/A-2B/3B. DeviceCMYK content is not converted and still requires a
-     * CMYK OutputIntent or DefaultCMYK colour space to pass PDF/A validation.
+     * PDF/A-2B/3B. DeviceCMYK paint in page content, Form XObjects, annotation
+     * appearances, tiling patterns, inline images and image XObjects is
+     * converted to DeviceRGB unless the source already declares a CMYK
+     * OutputIntent; shadings and unsupported image encodings are left as-is.
      */
     suspend fun preparePdfA(
         source: Uri,
@@ -208,10 +221,12 @@ class PdfTools @JvmOverloads constructor(
 
             sanitizeDocument(document)
             normalizeOptionalContent(document, profile)
+            val hasCmykOutputIntent = hasCmykOutputIntent(document)
             addDefaultSrgbOutputIntent(document)
             embedNonEmbeddedType1Fonts(document)
             ensureAnnotationPrintFlags(document)
             ensureAnnotationAppearances(document)
+            if (!hasCmykOutputIntent) convertDeviceCmykToRgb(document)
             document.documentCatalog.cosObject.setItem(COSName.METADATA, metadata.cosObject)
             document.documentCatalog.cosObject.isNeedToBeUpdated = true
             write(document, destination)
@@ -777,6 +792,593 @@ class PdfTools @JvmOverloads constructor(
         val nameKey = COSName.getPDFName("Name")
         if (config.getDictionaryObject(nameKey) is COSString) return
         config.setString(nameKey, "Default")
+    }
+
+    /**
+     * Checks whether any existing OutputIntent carries a CMYK destination
+     * profile (ICC header bytes 16..19 equal to `CMYK`). When true DeviceCMYK
+     * content already satisfies PDF/A rule 6.2.4.3-3 and is left untouched.
+     */
+    private fun hasCmykOutputIntent(document: PDDocument): Boolean {
+        for (intent in document.documentCatalog.outputIntents) {
+            val profile = intent.destOutputIntent ?: continue
+            val header = try {
+                profile.createInputStream().use { input ->
+                    val buffer = ByteArray(20)
+                    var read = 0
+                    while (read < buffer.size) {
+                        val count = input.read(buffer, read, buffer.size - read)
+                        if (count <= 0) break
+                        read += count
+                    }
+                    buffer.copyOf(read)
+                }
+            } catch (_: Exception) {
+                continue
+            }
+            if (header.size >= 20 &&
+                String(header, 16, 4, Charsets.US_ASCII) == "CMYK"
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * veraPDF rule 6.2.4.3-3 rejects DeviceCMYK paint in page content, Form
+     * XObjects, annotation appearance streams, tiling patterns, inline images
+     * and image XObjects unless the file declares a CMYK OutputIntent or a
+     * DefaultCMYK colour space. When the preparation keeps or adds the default
+     * sRGB OutputIntent, remaining DeviceCMYK paint is converted to DeviceRGB
+     * with the simple subtractive formula `rgb = (1 - cmyk) * (1 - k)` (the
+     * same approximation used for 4-component annotation colours). Shadings
+     * and images whose filter/bit depth is not supported by the conversion are
+     * left untouched; content streams are only rewritten when they actually
+     * contain DeviceCMYK.
+     */
+    private fun convertDeviceCmykToRgb(document: PDDocument) {
+        val converter = DeviceCmykConverter(document)
+        for (page in document.pages) {
+            val resources = page.resources
+            converter.convertPageContents(page, resources)
+            converter.convertResources(resources)
+            val annotations = try {
+                page.annotations
+            } catch (_: Exception) {
+                emptyList()
+            }
+            for (annotation in annotations) {
+                val appearance = annotation.cosObject.getCOSDictionary(COSName.AP) ?: continue
+                for (key in APPEARANCE_ENTRY_NAMES) {
+                    converter.convertAppearanceEntry(appearance.getDictionaryObject(key))
+                }
+            }
+        }
+    }
+
+    private fun isDeviceCmykColorSpace(value: COSBase?): Boolean {
+        if (value == null) return false
+        if (value is COSName) return value.name == "DeviceCMYK"
+        if (value is COSArray && value.size() > 0) {
+            val first = value.getObject(0)
+            return first is COSName && first.name == "DeviceCMYK"
+        }
+        return false
+    }
+
+    private fun resolvesToDeviceCmyk(name: COSName, resources: PDResources?): Boolean {
+        if (name.name == "DeviceCMYK") return true
+        val colorSpaces = resources?.cosObject
+            ?.getDictionaryObject(COSName.COLORSPACE) as? COSDictionary ?: return false
+        return isDeviceCmykColorSpace(colorSpaces.getDictionaryObject(name))
+    }
+
+    private inner class DeviceCmykConverter(private val document: PDDocument) {
+        private val seenStreams: MutableSet<COSBase> =
+            Collections.newSetFromMap(IdentityHashMap())
+        private val seenResources: MutableSet<COSBase> =
+            Collections.newSetFromMap(IdentityHashMap())
+        private val seenImages: MutableSet<COSBase> =
+            Collections.newSetFromMap(IdentityHashMap())
+
+        fun convertPageContents(page: PDPage, resources: PDResources?) {
+            val contents = page.cosObject.getDictionaryObject(COSName.CONTENTS) ?: return
+            val firstStream = when (contents) {
+                is COSStream -> contents
+                is COSArray -> contents.getObject(0) as? COSStream
+                else -> null
+            } ?: return
+            if (!seenStreams.add(firstStream)) return
+            val parser = try {
+                PDFStreamParser(page)
+            } catch (_: Exception) {
+                return
+            }
+            val bytes = rewriteContent(parser, resources) ?: return
+            val replacement = document.document.createCOSStream()
+            replacement.createOutputStream(COSName.FLATE_DECODE).use { it.write(bytes) }
+            page.cosObject.setItem(COSName.CONTENTS, replacement)
+        }
+
+        fun convertForm(form: PDFormXObject) {
+            val pdStream = form.contentStream ?: return
+            if (!seenStreams.add(pdStream.cosObject)) return
+            val parser = try {
+                PDFStreamParser(form)
+            } catch (_: Exception) {
+                return
+            }
+            val bytes = rewriteContent(parser, form.resources) ?: return
+            pdStream.cosObject.createOutputStream(COSName.FLATE_DECODE).use { it.write(bytes) }
+            pdStream.cosObject.isNeedToBeUpdated = true
+            convertResources(form.resources)
+        }
+
+        fun convertAppearanceEntry(entry: COSBase?) {
+            when (entry) {
+                is COSStream -> convertForm(PDAppearanceStream(entry))
+                is COSDictionary -> {
+                    for (key in entry.keySet()) {
+                        convertAppearanceEntry(entry.getDictionaryObject(key))
+                    }
+                }
+            }
+        }
+
+        fun convertResources(resources: PDResources?) {
+            if (resources == null) return
+            if (!seenResources.add(resources.cosObject)) return
+            for (name in resources.xObjectNames) {
+                val xObject = runCatching { resources.getXObject(name) }.getOrNull() ?: continue
+                when (xObject) {
+                    is PDFormXObject -> convertForm(xObject)
+                    is PDImageXObject -> convertImage(xObject, resources)
+                }
+            }
+            for (name in resources.patternNames) {
+                val pattern = runCatching { resources.getPattern(name) }.getOrNull() ?: continue
+                if (pattern is PDTilingPattern) convertPattern(pattern)
+            }
+        }
+
+        private fun convertPattern(pattern: PDTilingPattern) {
+            val pdStream = pattern.contentStream ?: return
+            if (!seenStreams.add(pdStream.cosObject)) return
+            val parser = try {
+                PDFStreamParser(pattern)
+            } catch (_: Exception) {
+                return
+            }
+            val bytes = rewriteContent(parser, pattern.resources) ?: return
+            pdStream.cosObject.createOutputStream(COSName.FLATE_DECODE).use { it.write(bytes) }
+            pdStream.cosObject.isNeedToBeUpdated = true
+            convertResources(pattern.resources)
+        }
+
+        private fun convertImage(image: PDImageXObject, resources: PDResources?) {
+            val dict = image.cosObject
+            if (dict.getBoolean(COSName.IMAGE_MASK, false)) return
+            val colorSpace = dict.getDictionaryObject(COSName.COLORSPACE) ?: return
+            val isCmyk = if (colorSpace is COSName) {
+                resolvesToDeviceCmyk(colorSpace, resources)
+            } else {
+                isDeviceCmykColorSpace(colorSpace)
+            }
+            if (!isCmyk) return
+            if (!seenImages.add(dict)) return
+            val width = dict.getInt(COSName.WIDTH, 0)
+            val height = dict.getInt(COSName.HEIGHT, 0)
+            val bits = dict.getInt(COSName.BITS_PER_COMPONENT, 8)
+            if (width <= 0 || height <= 0 || bits != 8) return
+            if (width.toLong() * height.toLong() > MAX_CMYK_IMAGE_PIXELS) return
+            val filters = rawFilterNames(dict)
+            val bitmap = when {
+                filters.isEmpty() || filters == listOf("FlateDecode") ->
+                    decodeFlateCmykImage(image, dict, width, height)
+                filters == listOf("DCTDecode") -> decodeJpegImage(dict)
+                else -> null
+            } ?: return
+            try {
+                // The conversion output is always opaque; clearing the alpha
+                // flag keeps LosslessFactory from adding an /SMask (forbidden in
+                // PDF/A-1B, rule 6.4-2).
+                bitmap.setHasAlpha(false)
+                val replacement = runCatching {
+                    LosslessFactory.createFromImage(document, bitmap)
+                }.getOrNull() ?: return
+                replaceStream(dict, replacement.cosObject)
+            } finally {
+                bitmap.recycle()
+            }
+        }
+
+        private fun rawFilterNames(dict: COSStream): List<String> {
+            val filters = dict.getDictionaryObject(COSName.FILTER) ?: return emptyList()
+            return when (filters) {
+                is COSName -> listOf(filters.name)
+                is COSArray -> (0 until filters.size()).mapNotNull {
+                    (filters.getObject(it) as? COSName)?.name
+                }
+                else -> emptyList()
+            }
+        }
+
+        private fun decodeFlateCmykImage(
+            image: PDImageXObject,
+            dict: COSStream,
+            width: Int,
+            height: Int
+        ): Bitmap? {
+            val bytes = try {
+                image.createInputStream().use { it.readBytes() }
+            } catch (_: Exception) {
+                return null
+            }
+            if (bytes.size < width * height * 4) return null
+            val invert = isInvertedDecode(dict.getCOSArray(COSName.DECODE))
+            val pixels = IntArray(width * height)
+            var offset = 0
+            for (index in pixels.indices) {
+                val r = convertSamplePair(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3], invert)
+                pixels[index] = r
+                offset += 4
+            }
+            return try {
+                Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun decodeJpegImage(dict: COSStream): Bitmap? {
+            val raw = try {
+                dict.createRawInputStream().use { it.readBytes() }
+            } catch (_: Exception) {
+                return null
+            }
+            val decoded = try {
+                BitmapFactory.decodeByteArray(raw, 0, raw.size)
+            } catch (_: Exception) {
+                null
+            } ?: return null
+            if (decoded.config == Bitmap.Config.ARGB_8888) return decoded
+            val converted = decoded.copy(Bitmap.Config.ARGB_8888, false)
+            if (converted !== decoded) decoded.recycle()
+            return converted
+        }
+
+        private fun convertSamplePair(
+            cByte: Byte,
+            mByte: Byte,
+            yByte: Byte,
+            kByte: Byte,
+            invert: Boolean
+        ): Int {
+            var c = (cByte.toInt() and 0xFF) / 255f
+            var m = (mByte.toInt() and 0xFF) / 255f
+            var y = (yByte.toInt() and 0xFF) / 255f
+            var k = (kByte.toInt() and 0xFF) / 255f
+            if (invert) {
+                c = 1f - c
+                m = 1f - m
+                y = 1f - y
+                k = 1f - k
+            }
+            val rgb = cmykToRgb(c, m, y, k)
+            return Color.rgb(
+                (rgb[0] * 255f).roundToInt().coerceIn(0, 255),
+                (rgb[1] * 255f).roundToInt().coerceIn(0, 255),
+                (rgb[2] * 255f).roundToInt().coerceIn(0, 255)
+            )
+        }
+
+        private fun replaceStream(target: COSStream, replacement: COSStream) {
+            val keys = target.keySet().toList()
+            for (key in keys) target.removeItem(key)
+            for (key in replacement.keySet()) {
+                target.setItem(key, replacement.getItem(key))
+            }
+            target.isNeedToBeUpdated = true
+            replacement.createRawInputStream().use { input ->
+                target.createRawOutputStream().use { output -> input.copyTo(output) }
+            }
+        }
+
+        /**
+         * Parses a content stream and rewrites only DeviceCMYK paint into
+         * DeviceRGB. Returns null when nothing had to change.
+         */
+        private fun rewriteContent(parser: PDFStreamParser, resources: PDResources?): ByteArray? {
+            val tokens: List<Any> = try {
+                parser.parse()
+                parser.tokens ?: return null
+            } catch (_: Exception) {
+                return null
+            }
+            if (tokens.isEmpty()) return null
+            val output = ByteArrayOutputStream()
+            val operands = ArrayList<Any>()
+            var nonStrokingCmyk = false
+            var strokingCmyk = false
+            val states = ArrayDeque<BooleanArray>()
+            var changed = false
+            for (token in tokens) {
+                if (token !is Operator) {
+                    operands.add(token)
+                    continue
+                }
+                var operatorName = token.name
+                var rewrittenOperands: List<Any>? = null
+                when (operatorName) {
+                    "q" -> states.addLast(booleanArrayOf(nonStrokingCmyk, strokingCmyk))
+                    "Q" -> if (states.isNotEmpty()) {
+                        val state = states.removeLast()
+                        nonStrokingCmyk = state[0]
+                        strokingCmyk = state[1]
+                    }
+                    "k", "K" -> {
+                        val numbers = if (operands.size == 4) {
+                            operands.map { it as? COSNumber }
+                        } else {
+                            emptyList()
+                        }
+                        if (numbers.size == 4 && numbers.all { it != null }) {
+                            val rgb = cmykToRgb(
+                                numbers[0]!!.floatValue(),
+                                numbers[1]!!.floatValue(),
+                                numbers[2]!!.floatValue(),
+                                numbers[3]!!.floatValue()
+                            )
+                            rewrittenOperands = listOf(
+                                COSFloat(rgb[0]),
+                                COSFloat(rgb[1]),
+                                COSFloat(rgb[2])
+                            )
+                            if (operatorName == "k") {
+                                operatorName = "rg"
+                                nonStrokingCmyk = false
+                            } else {
+                                operatorName = "RG"
+                                strokingCmyk = false
+                            }
+                            changed = true
+                        }
+                    }
+                    "g" -> nonStrokingCmyk = false
+                    "G" -> strokingCmyk = false
+                    "rg" -> nonStrokingCmyk = false
+                    "RG" -> strokingCmyk = false
+                    "cs", "CS" -> {
+                        val name = operands.firstOrNull() as? COSName
+                        val cmyk = name != null && resolvesToDeviceCmyk(name, resources)
+                        if (cmyk && name != null) {
+                            rewrittenOperands = listOf(COSName.DEVICERGB)
+                            changed = true
+                        }
+                        if (operatorName == "cs") {
+                            nonStrokingCmyk = cmyk
+                        } else {
+                            strokingCmyk = cmyk
+                        }
+                    }
+                    "sc", "scn", "SC", "SCN" -> {
+                        val cmyk = if (operatorName == "sc" || operatorName == "scn") {
+                            nonStrokingCmyk
+                        } else {
+                            strokingCmyk
+                        }
+                        if (cmyk) {
+                            val converted = convertColorOperands(operands)
+                            if (converted != null) {
+                                rewrittenOperands = converted
+                                changed = true
+                            }
+                        }
+                    }
+                    "BI" -> {
+                        if (convertInlineImage(token)) {
+                            writeInlineImage(token, output)
+                            operands.clear()
+                            changed = true
+                            continue
+                        }
+                    }
+                }
+                val toWrite = rewrittenOperands ?: operands
+                for (operand in toWrite) writeToken(operand, output)
+                writeOperator(operatorName, output)
+                operands.clear()
+            }
+            return if (changed) output.toByteArray() else null
+        }
+
+        private fun convertColorOperands(operands: List<Any>): List<Any>? {
+            if (operands.size != 4 && operands.size != 5) return null
+            val numbers = operands.take(4).map { it as? COSNumber }
+            if (numbers.any { it == null }) return null
+            val trailing = operands.getOrNull(4)
+            if (trailing != null && trailing !is COSName) return null
+            val rgb = cmykToRgb(
+                numbers[0]!!.floatValue(),
+                numbers[1]!!.floatValue(),
+                numbers[2]!!.floatValue(),
+                numbers[3]!!.floatValue()
+            )
+            val result = ArrayList<Any>(4)
+            result.add(COSFloat(rgb[0]))
+            result.add(COSFloat(rgb[1]))
+            result.add(COSFloat(rgb[2]))
+            if (trailing != null) result.add(trailing)
+            return result
+        }
+
+        private fun convertInlineImage(operator: Operator): Boolean {
+            val params = operator.imageParameters ?: return false
+            val data = operator.imageData ?: return false
+            if (params.getBoolean(COSName.getPDFName("IM"), false) ||
+                params.getBoolean(COSName.getPDFName("ImageMask"), false)
+            ) {
+                return false
+            }
+            val colorSpace = params.getDictionaryObject(COSName.getPDFName("CS"))
+                ?: params.getDictionaryObject(COSName.COLORSPACE)
+                ?: return false
+            if (!isDeviceCmykColorSpace(colorSpace)) return false
+            if (params.containsKey(COSName.getPDFName("F")) || params.containsKey(COSName.FILTER)) {
+                return false
+            }
+            val width = params.getInt(COSName.getPDFName("W"), params.getInt(COSName.WIDTH, 0))
+            val height = params.getInt(COSName.getPDFName("H"), params.getInt(COSName.HEIGHT, 0))
+            val bits = params.getInt(
+                COSName.getPDFName("BPC"),
+                params.getInt(COSName.BITS_PER_COMPONENT, 8)
+            )
+            if (width <= 0 || height <= 0 || bits != 8) return false
+            if (data.size < width * height * 4) return false
+            val decode = params.getCOSArray(COSName.getPDFName("D"))
+                ?: params.getCOSArray(COSName.DECODE)
+            val invert = isInvertedDecode(decode)
+            val rgb = ByteArray(width * height * 3)
+            var source = 0
+            var target = 0
+            for (pixel in 0 until width * height) {
+                var c = (data[source].toInt() and 0xFF) / 255f
+                var m = (data[source + 1].toInt() and 0xFF) / 255f
+                var y = (data[source + 2].toInt() and 0xFF) / 255f
+                var k = (data[source + 3].toInt() and 0xFF) / 255f
+                source += 4
+                if (invert) {
+                    c = 1f - c
+                    m = 1f - m
+                    y = 1f - y
+                    k = 1f - k
+                }
+                val color = cmykToRgb(c, m, y, k)
+                rgb[target++] = (color[0] * 255f).roundToInt().coerceIn(0, 255).toByte()
+                rgb[target++] = (color[1] * 255f).roundToInt().coerceIn(0, 255).toByte()
+                rgb[target++] = (color[2] * 255f).roundToInt().coerceIn(0, 255).toByte()
+            }
+            operator.setImageData(rgb)
+            val abbreviation = COSName.getPDFName("CS")
+            if (params.containsKey(abbreviation)) {
+                params.setItem(abbreviation, COSName.DEVICERGB)
+            } else {
+                params.setItem(COSName.COLORSPACE, COSName.DEVICERGB)
+            }
+            return true
+        }
+
+        private fun writeInlineImage(operator: Operator, output: OutputStream) {
+            output.write("BI\n".toByteArray(Charsets.ISO_8859_1))
+            val params = operator.imageParameters
+            if (params != null) {
+                for (key in params.keySet()) {
+                    writeToken(key, output)
+                    writeToken(params.getItem(key), output)
+                }
+            }
+            output.write("\nID\n".toByteArray(Charsets.ISO_8859_1))
+            operator.imageData?.let { output.write(it) }
+            output.write("\nEI\n".toByteArray(Charsets.ISO_8859_1))
+        }
+
+        private fun isInvertedDecode(decode: COSArray?): Boolean {
+            if (decode == null || decode.size() != 8) return false
+            for (i in 0 until 4) {
+                val min = (decode.getObject(i * 2) as? COSNumber)?.floatValue() ?: return false
+                val max = (decode.getObject(i * 2 + 1) as? COSNumber)?.floatValue() ?: return false
+                if (min != 1f || max != 0f) return false
+            }
+            return true
+        }
+
+        private fun writeOperator(name: String, output: OutputStream) {
+            output.write(name.toByteArray(Charsets.ISO_8859_1))
+            output.write('\n'.code)
+        }
+
+        private fun writeToken(token: Any, output: OutputStream) {
+            when (token) {
+                is Operator -> writeOperator(token.name, output)
+                is COSNumber -> {
+                    when (token) {
+                        is COSFloat -> token.writePDF(output)
+                        is COSInteger -> token.writePDF(output)
+                        else -> output.write(
+                            String.format(Locale.US, "%.4f", token.floatValue())
+                                .toByteArray(Charsets.ISO_8859_1)
+                        )
+                    }
+                    output.write(' '.code)
+                }
+                is COSName -> {
+                    token.writePDF(output)
+                    output.write(' '.code)
+                }
+                is COSString -> {
+                    writeHexString(token.bytes, output)
+                    output.write(' '.code)
+                }
+                is COSArray -> {
+                    output.write('['.code)
+                    for (i in 0 until token.size()) {
+                        writeToken(token.get(i), output)
+                    }
+                    output.write(']'.code)
+                    output.write(' '.code)
+                }
+                is COSDictionary -> {
+                    output.write("<< ".toByteArray(Charsets.ISO_8859_1))
+                    for (key in token.keySet()) {
+                        writeToken(key, output)
+                        writeToken(token.getItem(key), output)
+                    }
+                    output.write(">> ".toByteArray(Charsets.ISO_8859_1))
+                }
+                is COSObject -> {
+                    output.write(
+                        "${token.objectNumber} ${token.generationNumber} R "
+                            .toByteArray(Charsets.ISO_8859_1)
+                    )
+                }
+                is COSBoolean -> {
+                    token.writePDF(output)
+                    output.write(' '.code)
+                }
+                is COSNull -> {
+                    token.writePDF(output)
+                    output.write(' '.code)
+                }
+                else -> {
+                    output.write(token.toString().toByteArray(Charsets.ISO_8859_1))
+                    output.write(' '.code)
+                }
+            }
+        }
+    }
+
+    private fun cmykToRgb(c: Float, m: Float, y: Float, k: Float): FloatArray {
+        val cc = c.coerceIn(0f, 1f)
+        val mm = m.coerceIn(0f, 1f)
+        val yy = y.coerceIn(0f, 1f)
+        val kk = k.coerceIn(0f, 1f)
+        return floatArrayOf(
+            (1f - cc) * (1f - kk),
+            (1f - mm) * (1f - kk),
+            (1f - yy) * (1f - kk)
+        )
+    }
+
+    private fun writeHexString(bytes: ByteArray, output: OutputStream) {
+        val hex = "0123456789ABCDEF"
+        output.write('<'.code)
+        for (b in bytes) {
+            val value = b.toInt() and 0xFF
+            output.write(hex[value shr 4].code)
+            output.write(hex[value and 0x0F].code)
+        }
+        output.write('>'.code)
     }
 
     /**
@@ -3159,6 +3761,12 @@ class PdfTools @JvmOverloads constructor(
         private const val ANNOTATION_FLAG_PRINT = 4
         private const val FONT_FLAG_ITALIC = 1 shl 6
         private const val FONT_FLAG_FORCE_BOLD = 1 shl 18
+        private const val MAX_CMYK_IMAGE_PIXELS = 16_000_000L
+        private val APPEARANCE_ENTRY_NAMES = listOf(
+            COSName.getPDFName("N"),
+            COSName.getPDFName("R"),
+            COSName.getPDFName("D")
+        )
     }
 }
 

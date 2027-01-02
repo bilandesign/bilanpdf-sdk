@@ -167,12 +167,37 @@ following prepared samples were validated with veraPDF `1.28.2`:
   PDF/A-1B (previously failed `6.1.13-1`).
 - Optional-content source actually used by `/OC /MC0 BDC ... EMC` marked
   content: **571/571** PASS in PDF/A-2B, **540/540** PASS in PDF/A-1B.
-- DeviceCMYK fill: 540/542, FAIL only `6.2.4.3-3` as expected. DeviceCMYK
-  needs a CMYK OutputIntent or DefaultCMYK; `preparePdfA` adds the sRGB
-  OutputIntent and does not convert CMYK content.
+- DeviceCMYK fill: 540/542, FAIL only `6.2.4.3-3` at that point. DeviceCMYK
+  needs a CMYK OutputIntent or DefaultCMYK; `preparePdfA` added the sRGB
+  OutputIntent and did not yet convert CMYK content. This was fixed in the
+  next batch (see the CMYK conversion corpus below); this directory remains
+  the historical evidence of the failure.
 
 Prepared files, reports and hashes are in
 [`corpus/2027-01-02-annotations-ocg/`](corpus/2027-01-02-annotations-ocg/README.md).
+
+## DeviceCMYK conversion corpus
+
+`preparePdfA` now converts DeviceCMYK paint to DeviceRGB
+(`rgb = (1 - cmyk) * (1 - k)`) in page content streams (`k`/`K`,
+`cs`/`CS` + `sc`/`scn`/`SC`/`SCN`, named colour-space resources, inline
+images), Form XObjects, annotation appearance streams, tiling patterns and
+image XObjects, unless the source already declares a CMYK OutputIntent.
+Fifteen prepared samples (PDF/A-1B, 2B and 3B, `claimConformance = true`)
+**all PASS** with veraPDF `1.28.2`:
+
+- Page operators (`k`/`K`): 164/164 (2B and 3B), 179/179 (1B).
+- Named colour spaces (`/DeviceCMYK cs/sc`, `CS/SC`, `scn`, `/CS0 cs`):
+  195/195 (2B), 205/205 (1B).
+- Image XObject (Flate CMYK): 172/172 (2B), 196/196 (1B).
+- Inline image: 160/160 (2B), 183/183 (1B).
+- Form XObject: 193/193 (2B), 213/213 (1B).
+- Tiling pattern: 197/197 (2B), 215/215 (1B).
+- Existing annotation appearance stream: 216/216 (2B), 239/239 (1B).
+
+Before preparation each source failed `6.2.4.3-3` (DeviceCMYK without a CMYK
+OutputIntent). Prepared files, reports and hashes are in
+[`corpus/2027-01-02-cmyk-conversion/`](corpus/2027-01-02-cmyk-conversion/README.md).
 
 ## Reproduce the validation
 

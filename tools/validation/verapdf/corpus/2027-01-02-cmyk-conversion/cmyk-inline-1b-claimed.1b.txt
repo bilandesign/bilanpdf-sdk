@@ -1,0 +1,1 @@
+PASS cmyk-inline-1b-claimed.pdf 1b

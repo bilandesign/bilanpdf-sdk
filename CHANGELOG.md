@@ -8,6 +8,22 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Changed
 
+- **DeviceCMYK to DeviceRGB conversion for PDF/A:** `preparePdfA` now converts
+  DeviceCMYK paint to DeviceRGB with the subtractive formula
+  `rgb = (1 - cmyk) * (1 - k)` in page content streams (`k`/`K`,
+  `cs`/`CS` with `sc`/`scn`/`SC`/`SCN`, including named colour-space
+  resources, and inline images), Form XObjects, annotation appearance streams,
+  tiling patterns and image XObjects. Sources that already declare a CMYK
+  OutputIntent (ICC header colour space `CMYK`) keep their DeviceCMYK content
+  unchanged. Shadings and images unsupported by the conversion (non-8-bit or
+  unsupported filters) are left untouched. This removes the documented
+  `6.2.4.3-3` failure from the previous batch. Three new device tests
+  (`PdfToolsTest` now 75/75) cover operator and image conversion, Form
+  XObjects/inline images/named colour spaces, and CMYK OutputIntent
+  preservation. External veraPDF `1.28.2` passed all 15 prepared CMYK samples
+  across PDF/A-1B, 2B and 3B (e.g. operators 164/164 in 2B/3B and 179/179 in
+  1B, annotation appearance 239/239 in 1B). Evidence is under
+  `tools/validation/verapdf/corpus/2027-01-02-cmyk-conversion/`.
 - **PDF/A annotation appearances, optional content and output truncation:**
   `preparePdfA` now synthesizes simple vector appearance streams for
   remaining annotations that lack `/AP` (Square/Circle, Line, Ink,
@@ -23,9 +39,9 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   truncation. External veraPDF `1.28.2` passed the annotated samples in 2B
   and 3B (770/770 each), the encrypted source (517/517), optional-content
   samples in 2B/3B (545/545, 571/571) and 1B (507/507, 540/540); the
-  DeviceCMYK sample fails only `6.2.4.3-3` because `preparePdfA` adds an
-  sRGB OutputIntent and does not convert CMYK content (documented). Evidence
-  is under
+  DeviceCMYK sample failed only `6.2.4.3-3` because `preparePdfA` added an
+  sRGB OutputIntent without converting CMYK content (addressed by the
+  DeviceCMYK conversion entry above). Evidence is under
   `tools/validation/verapdf/corpus/2027-01-02-annotations-ocg/`.
 - **PDF/A-3B and transparency validation:** a new device test confirms
   `preparePdfA(..., PDF_A_3B, claimConformance = true)` writes `pdfaid:part=3`

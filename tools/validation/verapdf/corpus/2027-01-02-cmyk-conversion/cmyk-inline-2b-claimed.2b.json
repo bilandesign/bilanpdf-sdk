@@ -1,0 +1,83 @@
+{
+  "report": {
+    "buildInformation": {
+      "releaseDetails": [
+        {
+          "id": "core",
+          "version": "1.28.2",
+          "buildDate": 1752592020000
+        },
+        {
+          "id": "validation-model",
+          "version": "1.28.2",
+          "buildDate": 1752592320000
+        },
+        {
+          "id": "gui",
+          "version": "1.28.2",
+          "buildDate": 1752595140000
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "itemDetails": {
+          "name": "cmyk-inline-2b-claimed.pdf",
+          "size": 4173
+        },
+        "validationResult": [
+          {
+            "details": {
+              "passedRules": 144,
+              "failedRules": 0,
+              "passedChecks": 160,
+              "failedChecks": 0,
+              "ruleSummaries": []
+            },
+            "jobEndStatus": "normal",
+            "profileName": "PDF/A-2B validation profile",
+            "statement": "PDF file is compliant with Validation Profile requirements.",
+            "compliant": true
+          }
+        ],
+        "processingTime": {
+          "start": 1798903527550,
+          "finish": 1798903527938,
+          "difference": 388,
+          "duration": "00:00:00.388"
+        }
+      }
+    ],
+    "batchSummary": {
+      "duration": {
+        "start": 1798903527446,
+        "finish": 1798903527968,
+        "difference": 522,
+        "duration": "00:00:00.522"
+      },
+      "totalJobs": 1,
+      "outOfMemory": 0,
+      "veraExceptions": 0,
+      "featuresSummary": {
+        "totalJobCount": 0,
+        "failedJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "repairSummary": {
+        "totalJobCount": 0,
+        "failedJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "validationSummary": {
+        "totalJobCount": 1,
+        "failedJobCount": 0,
+        "nonCompliantPdfaCount": 0,
+        "compliantPdfaCount": 1,
+        "successfulJobCount": 1
+      },
+      "failedEncryptedJobs": 0,
+      "failedParsingJobs": 0,
+      "multiJob": false
+    }
+  }
+}

@@ -14,9 +14,13 @@ import com.bilandesign.bilanpdf.DocumentPasswordException
 import com.bilandesign.bilanpdf.PageIndexOutOfBoundsException
 import com.bilandesign.bilanpdf.ResourceLimitExceededException
 import com.bilandesign.bilanpdf.nativebridge.NativeRedaction
+import com.tom_roush.pdfbox.contentstream.PDContentStream
+import com.tom_roush.pdfbox.contentstream.operator.Operator
 import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSNumber
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
@@ -33,6 +37,9 @@ import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.graphics.color.PDColor
+import com.tom_roush.pdfbox.pdmodel.graphics.color.PDColorSpace
+import com.tom_roush.pdfbox.pdmodel.graphics.color.PDOutputIntent
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
@@ -40,6 +47,7 @@ import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionJavaScript
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquareCircle
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationTextMarkup
@@ -53,6 +61,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -60,6 +69,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -104,6 +114,38 @@ class PdfToolsTest {
                 endPage = pageNumber
             }.getText(document)
         }
+
+    private fun contentTokens(stream: PDContentStream): List<Any> {
+        val parser = PDFStreamParser(stream)
+        parser.parse()
+        return parser.tokens ?: emptyList()
+    }
+
+    private fun operatorNames(tokens: List<Any>): List<String> =
+        tokens.filterIsInstance<Operator>().map { it.name }
+
+    private fun cmykTestColorSpace() = object : PDColorSpace() {
+        override fun getCOSObject(): COSBase = COSName.DEVICECMYK
+        override fun getName(): String = "DeviceCMYK"
+        override fun getNumberOfComponents(): Int = 4
+        override fun getDefaultDecode(bitDepth: Int): FloatArray =
+            floatArrayOf(0f, 1f, 0f, 1f, 0f, 1f, 0f, 1f)
+
+        override fun getInitialColor(): PDColor = PDColor(floatArrayOf(0f, 0f, 0f, 1f), this)
+        override fun toRGB(value: FloatArray): FloatArray = floatArrayOf(
+            (1f - value[0]) * (1f - value[3]),
+            (1f - value[1]) * (1f - value[3]),
+            (1f - value[2]) * (1f - value[3])
+        )
+        override fun toRGBImage(value: Bitmap?): Bitmap? = value
+    }
+
+    private fun assertRgbTriplet(tokens: List<Any>, operatorName: String, expected: List<Float>) {
+        val index = tokens.indexOfFirst { it is Operator && it.name == operatorName }
+        assertTrue("expected operator $operatorName in $tokens", index >= 3)
+        val actual = tokens.subList(index - 3, index).map { (it as COSNumber).floatValue() }
+        assertEquals(expected, actual)
+    }
 
     /**
      * When the instrumentation is run with `bilanpdfRequireNative=true` (CI and
@@ -643,6 +685,235 @@ class PdfToolsTest {
             )
             val text = PDFTextStripper().getText(document)
             assertTrue("expected text preserved, got: $text", text.contains("Optional content PDF/A"))
+        }
+    }
+
+    @Test
+    fun preparePdfAConvertsDeviceCmykContentToRgb(): Unit = runBlocking {
+        val input = File(outputDir, "cmyk-source.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            val raw = byteArrayOf(
+                0, -1, -1, 0,          // CMYK 0,1,1,0 -> red
+                -1, -1, 0, 0,          // CMYK 1,1,0,0 -> blue
+                -128, -128, -128, -128, // mid gray
+                0, 0, 0, 0             // white
+            )
+            // Constructor order in pdfbox-android: width, height, bitsPerComponent.
+            val image = PDImageXObject(
+                document,
+                ByteArrayInputStream(raw),
+                null,
+                2,
+                2,
+                8,
+                cmykTestColorSpace()
+            )
+            PDPageContentStream(document, page).use { stream ->
+                stream.setFont(PDType1Font.HELVETICA, 12f)
+                stream.beginText()
+                stream.newLineAtOffset(50f, 760f)
+                stream.showText("CMYK PDF/A")
+                stream.endText()
+                stream.setNonStrokingColor(0f, 1f, 1f, 0f)
+                stream.addRect(50f, 500f, 100f, 40f)
+                stream.fill()
+                stream.setStrokingColor(1f, 0f, 0f, 0f)
+                stream.setLineWidth(2f)
+                stream.addRect(50f, 560f, 100f, 40f)
+                stream.stroke()
+                stream.drawImage(image, 200f, 500f, 50f, 50f)
+            }
+            document.save(input)
+        }
+
+        val destination = output("prepared-cmyk-rgb.pdf")
+        tools.preparePdfA(
+            Uri.fromFile(input),
+            destination,
+            PdfAProfile.PDF_A_2B,
+            "CMYK conversion",
+            claimConformance = true
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val page = document.pages.single()
+            val tokens = contentTokens(page)
+            val operators = operatorNames(tokens)
+            assertFalse("DeviceCMYK fill operator must be converted: $operators", "k" in operators)
+            assertFalse("DeviceCMYK stroke operator must be converted: $operators", "K" in operators)
+            assertRgbTriplet(tokens, "rg", listOf(1f, 0f, 0f))
+            assertRgbTriplet(tokens, "RG", listOf(0f, 1f, 1f))
+            val text = PDFTextStripper().getText(document)
+            assertTrue("expected text preserved, got: $text", text.contains("CMYK PDF/A"))
+
+            var convertedImages = 0
+            for (name in page.resources.xObjectNames) {
+                val xObject = page.resources.getXObject(name)
+                if (xObject !is PDImageXObject) continue
+                convertedImages++
+                val dict = xObject.cosObject
+                val colorSpace = dict.getDictionaryObject(COSName.COLORSPACE) as? COSName
+                assertEquals("DeviceRGB", colorSpace?.name)
+                assertNull(
+                    "converted image must not keep an SMask",
+                    dict.getDictionaryObject(COSName.getPDFName("SMask"))
+                )
+                val bitmap = xObject.image
+                assertEquals(Color.rgb(255, 0, 0), bitmap.getPixel(0, 0))
+                assertEquals(Color.rgb(0, 0, 255), bitmap.getPixel(1, 0))
+                assertEquals(Color.rgb(255, 255, 255), bitmap.getPixel(1, 1))
+                val gray = Color.red(bitmap.getPixel(0, 1))
+                assertTrue("expected mid gray pixel, got channel $gray", gray in 62..64)
+            }
+            assertEquals("expected one converted image XObject", 1, convertedImages)
+        }
+    }
+
+    @Test
+    fun preparePdfAConvertsDeviceCmykInFormsAndInlineImages(): Unit = runBlocking {
+        val input = File(outputDir, "cmyk-form-inline-source.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            val form = PDAppearanceStream(document).apply {
+                bBox = PDRectangle(0f, 0f, 100f, 100f)
+                resources = PDResources()
+            }
+            PDPageContentStream(document, form).use { stream ->
+                stream.setNonStrokingColor(0f, 1f, 1f, 0f)
+                stream.addRect(10f, 10f, 50f, 50f)
+                stream.fill()
+            }
+            val resources = page.resources ?: PDResources().also { page.resources = it }
+            val formName = resources.add(form)
+            val content = document.document.createCOSStream()
+            val bytes = ByteArrayOutputStream().apply {
+                write(
+                    (
+                        "q /DeviceCMYK cs 0 1 1 0 sc 20 20 100 100 re f " +
+                            "BI /W 2 /H 2 /CS /DeviceCMYK /BPC 8 ID "
+                        ).toByteArray(Charsets.ISO_8859_1)
+                )
+                write(byteArrayOf(0, -1, -1, 0, -1, -1, 0, 0, -128, -128, -128, -128, 0, 0, 0, 0))
+                write(" EI Q\n".toByteArray(Charsets.ISO_8859_1))
+                write("/$formName Do\n".toByteArray(Charsets.ISO_8859_1))
+            }.toByteArray()
+            content.createOutputStream(COSName.FLATE_DECODE).use { it.write(bytes) }
+            page.cosObject.setItem(COSName.CONTENTS, content)
+            document.save(input)
+        }
+
+        val destination = output("prepared-cmyk-form-inline.pdf")
+        tools.preparePdfA(
+            Uri.fromFile(input),
+            destination,
+            PdfAProfile.PDF_A_2B,
+            "CMYK form and inline",
+            claimConformance = true
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val page = document.pages.single()
+            val tokens = contentTokens(page)
+            val operators = operatorNames(tokens)
+            assertFalse("DeviceCMYK fill operator must be converted: $operators", "k" in operators)
+            assertFalse("DeviceCMYK stroke operator must be converted: $operators", "K" in operators)
+            val csIndex = tokens.indexOfFirst {
+                it is Operator && (it.name == "cs" || it.name == "CS")
+            }
+            assertTrue("expected cs operator", csIndex > 0)
+            val csName = tokens[csIndex - 1] as COSName
+            assertEquals("DeviceRGB", csName.name)
+            assertRgbTriplet(tokens, "sc", listOf(1f, 0f, 0f))
+
+            val inline = tokens.filterIsInstance<Operator>().firstOrNull { it.name == "BI" }
+            assertNotNull("expected inline image", inline)
+            val inlineCs = inline!!.imageParameters
+                ?.getDictionaryObject(COSName.getPDFName("CS")) as? COSName
+            assertEquals("DeviceRGB", inlineCs?.name)
+            val inlineData = inline.imageData
+            assertNotNull(inlineData)
+            assertTrue("inline image data too short: ${inlineData!!.size}", inlineData.size >= 12)
+            val expectedRgb = byteArrayOf(
+                0xFF.toByte(), 0, 0,
+                0, 0, 0xFF.toByte(),
+                63, 63, 63,
+                0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte()
+            )
+            assertEquals(
+                "inline image pixels should be converted to RGB",
+                expectedRgb.toList(),
+                inlineData.copyOfRange(0, 12).toList()
+            )
+
+            var convertedForm = false
+            for (name in page.resources.xObjectNames) {
+                val xObject = page.resources.getXObject(name)
+                if (xObject !is PDFormXObject) continue
+                convertedForm = true
+                val formTokens = contentTokens(xObject)
+                val formOperators = operatorNames(formTokens)
+                assertFalse("form CMYK fill must be converted: $formOperators", "k" in formOperators)
+                assertRgbTriplet(formTokens, "rg", listOf(1f, 0f, 0f))
+            }
+            assertTrue("expected a converted form XObject", convertedForm)
+        }
+    }
+
+    @Test
+    fun preparePdfAPreservesDeviceCmykWithCmykOutputIntent(): Unit = runBlocking {
+        val input = File(outputDir, "cmyk-output-intent-source.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            val icc = ByteArray(128).apply {
+                "CMYK".toByteArray(Charsets.US_ASCII).copyInto(this, 16)
+                "acsp".toByteArray(Charsets.US_ASCII).copyInto(this, 36)
+            }
+            val intent = PDOutputIntent(document, ByteArrayInputStream(icc)).apply {
+                info = "FOGRA39"
+                outputCondition = "Coated FOGRA39"
+                outputConditionIdentifier = "FOGRA39"
+                registryName = "http://www.color.org"
+            }
+            document.documentCatalog.addOutputIntent(intent)
+            PDPageContentStream(document, page).use { stream ->
+                stream.setFont(PDType1Font.HELVETICA, 12f)
+                stream.beginText()
+                stream.newLineAtOffset(50f, 760f)
+                stream.showText("CMYK output intent")
+                stream.endText()
+                stream.setNonStrokingColor(0f, 1f, 1f, 0f)
+                stream.addRect(50f, 500f, 100f, 40f)
+                stream.fill()
+            }
+            document.save(input)
+        }
+
+        val destination = output("prepared-cmyk-output-intent.pdf")
+        tools.preparePdfA(
+            Uri.fromFile(input),
+            destination,
+            PdfAProfile.PDF_A_2B,
+            "CMYK output intent",
+            claimConformance = true
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val intents = document.documentCatalog.outputIntents
+            assertEquals(1, intents.size)
+            assertEquals("FOGRA39", intents.single().outputConditionIdentifier)
+            val tokens = contentTokens(document.pages.single())
+            val operators = operatorNames(tokens)
+            assertTrue(
+                "DeviceCMYK content with a CMYK OutputIntent must be preserved: $operators",
+                "k" in operators
+            )
+            assertFalse("no RGB conversion expected: $operators", "rg" in operators)
+            val text = PDFTextStripper().getText(document)
+            assertTrue("expected text preserved, got: $text", text.contains("CMYK output intent"))
         }
     }
 

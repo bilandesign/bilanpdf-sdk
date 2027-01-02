@@ -1,0 +1,1 @@
+PASS cmyk-image-2b-claimed.pdf 2b

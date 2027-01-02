@@ -2,6 +2,8 @@
 
 Prepared on an x86_64 Android 36 emulator with `preparePdfA(..., claimConformance = true)`. Seven outputs **PASS**; the DeviceCMYK sample fails only rule `6.2.4.3-3` as a documented limitation.
 
+> Note: DeviceCMYK-to-RGB conversion was added in the following batch. This directory is kept as the historical evidence of the failure; the passing CMYK corpus is in [`../2027-01-02-cmyk-conversion/`](../2027-01-02-cmyk-conversion/README.md).
+
 | Prepared file | Profile | Prepared SHA-256 | Checks | VeraPDF verdict | Failed rules |
 |---|---|---|---:|---|---|
 | [annotated-2b-claimed.pdf](./annotated-2b-claimed.pdf) | PDF/A-2B | `ce4db5dd59e47cd8…` | 770/770 | **PASS** | — |
