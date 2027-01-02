@@ -989,12 +989,12 @@ controller.pageChanges.listen((page) { /* الصفحة الحالية */ });
 - الضغط على رابط داخلي ينتقل تلقائياً إلى صفحة الوجهة ويُبلَّغ Dart عبر `pageChanges`.
 - الرابط الخارجي يصل كـ URI في `links`؛ فتح المتصفح مسؤولية التطبيق، ويُستحسن قصر المخططات على `http`/`https`/`mailto` كما يفعل `LinkPolicy` في تطبيق القارئ.
 - `pageChanges` تُطلق أيضاً عند التمرير وتحدد الصفحة بمنتصف إطار العرض.
-- معالجة المستند: `extractText()`، `compress()` (تعيد المسار وعدد الصور)، `sign(keystorePath, password, reason)` (تعيد المسار وصلاحية التوقيع واسم الموقّع)، والنماذج: `formFields(password: ...)` و`fillForm(values, password: ...)`؛ كلمة المرور اختيارية للنماذج المشفرة على جسر Android، بينما يبقى جسر iOS غير متحقق وقد يتجاهل المعامل.
+- معالجة المستند: `extractText()`، `compress()` (تعيد المسار وعدد الصور)، `sign(keystorePath, password, reason)` (تعيد المسار وصلاحية التوقيع واسم الموقّع)، والنماذج: `formFields(password: ...)` و`fillForm(values, password: ...)`؛ كلمة المرور اختيارية للنماذج المشفرة على جسر Android، بينما جسر iOS يُبنى في CI لكنه لا يمرر كلمة المرور للنماذج ولا يدعم `compress`/`sign` بعد (يعيدان `not_implemented`).
 - التحويل وOCR: `exportDocx(title)` (تعيد مسار Word وعدد الفقرات)، `makeSearchable()` (تعيد مسار PDF القابل للبحث وعدد الصفحات)، و`ocrPage(page)` (نص صفحة عبر OCR).
 - أدوات PDF: `extractPages`, `rotatePages`, `cropPages`, `setMetadata`, `flattenForm`, `removePages`, `reorderPages`, `addPageNumbers`, `addWatermark`, `protectWithPassword`, `removePassword`, `mergeWith`, `insertPagesFrom`, `imagesToPdf`, `extractImages`, `addTextField`, `addCheckBox`, `addChoiceField`, `addRadioGroup`, `stampImage`, `listAttachments`, `addAttachments`, `extractAttachment`, `preparePdfA`, `optimizePdf`, `nUp`, `compareText` (تعيد مسار الملف الجديد في `filesDir`). إجمالاً يربط Flutter حاليًا 38 أداة عبر Android (مع `extractText`/`compress`/`formFields`/`fillForm` و`exportHtml` أعلاه)، بما فيها `preflight`, `inspect`, `diffText`, `visualDiff`, `exportFormData`, `importFormData`؛ ما عدا جلسة التحرير التعاملي `edit`/`openEditSession` التي ما زالت غير مربوطة. يعلن مكوّن Flutter Android `minSdk 24` و`compileSdk 37.1`.
 - الحجب (redaction): `redact(regionsByPage, mode: BilanPdfRedactionMode.secure, password: ..., dpi: 200)` يرسم مستطيلات محجوبة لكل صفحة ويعيد مسار PDF الجديد. `mode: BilanPdfRedactionMode.surgical` يزيل كائنات PDFium عبر Rust/JNI (يلزم توفر `libbilanpdf_text.so`؛ ليس ضمن APK المثال).
 - التعليقات: `exportAnnotations()` و`importAnnotations(path)` لتبادل التعليقات مع ملفات PDF.
-- بيانات القراءة: `BilanPdfReading` لإدارة الإشارات والملاحظات والاقتباسات (سرد/إضافة/حذف).
+- بيانات القراءة: `BilanPdfReading` لإدارة الإشارات والملاحظات والاقتباسات (سرد/إضافة/حذف) على Android؛ على iOS تعيد `not_implemented`، وكذلك `BilanPdfLibrary`.
 - المكتبة: `recent()` لسجل القراءة و`readingStatistics()` لإحصاءات الإشارات والملاحظات والتعليقات.
 - العرض: `setRotation(90)` لتدوير الصفحات (0/90/180/270).
 - المكتبة المستمرة عبر `BilanPdfLibrary`:

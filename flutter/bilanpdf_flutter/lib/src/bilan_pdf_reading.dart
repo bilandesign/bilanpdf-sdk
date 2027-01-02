@@ -6,6 +6,9 @@ import 'bilan_pdf_exception.dart';
 ///
 /// The methods are static because the data belongs to the app library, not to
 /// one viewer. Call them from the main isolate like the viewer controller.
+///
+/// Android only. The iOS plugin does not implement these methods yet and
+/// throws [BilanPdfException] with code `not_implemented`.
 class BilanPdfReading {
   BilanPdfReading._();
 

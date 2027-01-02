@@ -8,6 +8,12 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Added
 
+- **iOS Flutter plugin builds in CI:** fixed the PDFKit form-field subtype
+  handling (the current SDK exposes `widgetFieldType` as a non-optional
+  `PDFAnnotationWidgetSubtype`) and made reading APIs return an explicit
+  `not_implemented` error on iOS. The `iOS build` workflow now compiles the
+  example app successfully on `macos-latest`; reading/library APIs and many
+  tools remain unimplemented and no functional iOS tests are run yet.
 - **Markup and merge regression coverage, stable instrumented CI emulator:**
   `AnnotationExporterTest` now checks the exported PDF subtype for
   Highlight/Underline/StrikeOut/Squiggly before the full round-trip assertions,

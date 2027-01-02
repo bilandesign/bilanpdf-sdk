@@ -10,6 +10,12 @@ import 'bilan_pdf_models.dart';
 /// Every [BilanPdfView] needs its own controller; the view id ties channel
 /// calls to the native view instance. Native selection events are dispatched
 /// back to [selections].
+///
+/// Android supports the full method set. The iOS PDFKit implementation
+/// compiles and supports basic viewing, navigation, search, text extraction,
+/// annotations and simple form-field reading/filling; document tools,
+/// compression, signing and the remaining operations are not implemented on
+/// iOS yet (`FlutterMethodNotImplemented`/`not_implemented`).
 class BilanPdfController {
   BilanPdfController() : viewId = _nextId++ {
     _instances[viewId] = this;

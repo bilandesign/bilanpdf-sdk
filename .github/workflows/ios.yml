@@ -1,7 +1,8 @@
 name: iOS build
 
 # Compiles the PDFKit-based iOS implementation of the Flutter plugin on a
-# macOS runner. It is unverified code, so this workflow is the first real test.
+# macOS runner. This is a build check only; functional iOS tests are still
+# pending.
 on:
   workflow_dispatch:
   push:
@@ -9,6 +10,8 @@ on:
       - 'flutter/bilanpdf_flutter/ios/**'
       - 'flutter/bilanpdf_flutter/lib/**'
       - 'flutter/bilanpdf_flutter/example/lib/**'
+      - 'flutter/bilanpdf_flutter/example/pubspec.yaml'
+      - 'flutter/bilanpdf_flutter/pubspec.yaml'
       - '.github/workflows/ios.yml'
 
 concurrency:

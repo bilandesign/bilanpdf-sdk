@@ -94,6 +94,9 @@ class BilanPdfAddResult {
 /// On Android 11+ keep the URI permission (for example with
 /// `takePersistableUriPermission`) or the file may become unreadable later;
 /// [BilanPdfLibraryLocation.accessState] reports that.
+///
+/// Android only. The iOS plugin does not implement the document library yet
+/// and throws [BilanPdfException] with code `not_implemented`.
 class BilanPdfLibrary {
   BilanPdfLibrary._();
 

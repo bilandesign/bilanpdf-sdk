@@ -1,6 +1,6 @@
 # Support matrix
 
-**Last updated:** 31 December 2026
+**Last updated:** 2 January 2027
 **Latest published release:** `0.2.0` on Maven Central.
 
 This page describes what BilanPDF SDK implements, what has been tested, and
@@ -49,7 +49,7 @@ in [TESTING.md](../TESTING.md).
 | Android Java | ✅ | Java facades and source-compatibility tests |
 | Jetpack Compose | ✅ | Viewer/state/lifecycle/kit and operation wrappers; instrumented tests |
 | Flutter plugin, Android | 🟡 | Dart API, platform view and integration test; Dart unit tests use the mocked channel; 38 PDF tools are bridged (the transactional edit session is not); surgical redaction requires the native library |
-| Flutter plugin, iOS | 🟡 | Swift/PDFKit code exists for basic viewing/text/annotations, but there is no documented successful build/test (needs macOS/Xcode); reading-library APIs and many operations return `not_implemented` or `FlutterMethodNotImplemented` |
+| Flutter plugin, iOS | 🟡 | Swift/PDFKit code compiles successfully in the `iOS build` workflow (example app, `flutter build ios --debug --no-codesign` on `macos-latest`), covering basic viewing, navigation, search, text, annotations, form-field reading/filling and simple document opening; library/reading APIs return `not_implemented` explicitly and many tools return `FlutterMethodNotImplemented`; no functional iOS tests have been run and `compress`/`sign` return `not_implemented` |
 | Web/WASM | 🟡 | WASM text core, pdf.js demo, OCR and IndexedDB demo verified in headless Chrome; no published npm package, full Web SDK or Web signatures |
 | Real ARM64 device | ⏸ | Emulator only; real-device memory/performance tests have not been run |
 | Android 5.0–5.1 (API 21–22), compat chain | 🟡 | The four-module AndroidPdfViewer chain declares `minSdk 21`; the API 21/22 compatibility work was verified with the 23-test suite on x86 API 21 and API 22 emulators. Current `main` expands the suite to 25 tests (run on API 36 and CI API 37.2); the two newest tests have not been re-run on API 21/22. Old ARM devices are not tested. |
@@ -83,7 +83,7 @@ in [TESTING.md](../TESTING.md).
   `AndroidPdfRendererEngine` honors `renderAnnotations=false` through a PDFBox
   fallback renderer with an annotation filter, while `true` uses the platform
   `PdfRenderer`.
-- iOS has no verified build or automated tests; reading progress/bookmarks/notes/quotes and many Flutter tools are not implemented in Swift.
+- iOS builds the Flutter example in the `iOS build` CI workflow but has no functional tests; reading progress/bookmarks/notes/quotes, the document library and many Flutter tools are not implemented in Swift (`compress`/`sign` and reading/library calls return `not_implemented`).
 - Touch-driven cross-axis panning in `BilanPdfPageView`/the compatibility `PDFView` is wired through `GestureDetector.onScroll` (disabled during text/marker selection) and covered by a drag-sequence instrumented test in both display modes; programmatic offsets remain available via `moveDocumentTo`.
 - The Flutter Android plugin declares `minSdk 24` and `compileSdk 37.1`, separate from the Android SDK module matrix.
 - The `bilanpdf-compat-androidpdfviewer` module declares `minCompileSdk 35`;

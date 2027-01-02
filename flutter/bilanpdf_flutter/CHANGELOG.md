@@ -1,5 +1,6 @@
 ## Unreleased
 
+- iOS: fixed the PDFKit form-field subtype typing (`widgetFieldType` is non-optional in the current SDK) so the example app compiles in the `iOS build` workflow; reading APIs now return an explicit `not_implemented` error instead of asking for `viewId`.
 - Added `preflight()`, `inspect()`, `diffText()`, `visualDiff()`, `exportFormData()` and `importFormData()`; all 38 SDK PDF tools are now reachable from Dart (the transactional edit session remains Kotlin/Java/Compose only).
 - Exposed redaction through `BilanPdfController.redact(regionsByPage, mode: BilanPdfRedactionMode, password, dpi)` and `BilanPdfRedactionMode.secure` / `surgical`; all 32 PDF tools are now reachable from Dart.
 - Fixed navigation/close method-channel replies returning `kotlin.Unit` instead of `null`, which broke Dart callers.

@@ -96,7 +96,7 @@ viewing, search, OCR, editing, storage, annotations and digital signatures.
 
 - **Flutter (`flutter/bilanpdf_flutter`)**
   - Android platform view, all 38 PDF tools, search, library and reading APIs.
-  - iOS Swift/PDFKit code exists for basic viewing, text and annotations, but reading-library APIs and many tools are not implemented; there is no verified iOS build.
+  - iOS Swift/PDFKit code builds the example app in the `iOS build` macOS CI workflow and covers basic viewing, text, annotations and simple forms; reading-library APIs and many tools are not implemented (`not_implemented`), and no functional iOS tests are run yet.
 
 - **Web/WASM (`web/`)**
   - Rust text core compiled to WebAssembly, with a browser demo using pdf.js,
@@ -238,8 +238,10 @@ See [TESTING.md](TESTING.md) for the full list and prerequisites.
 
 ## Limitations
 
-- iOS code in the Flutter plugin was written without a macOS/Xcode environment
-  and has not been compiled or tested.
+- The iOS Flutter plugin is compile-checked by the `iOS build` workflow on a
+  macOS runner, but it has no automated functional tests and implements only a
+  subset of the Android feature set (reading/library APIs and many tools are
+  not implemented).
 - The Web target is a partial demo; there is no published npm package or Web
   signing yet.
 - Surgical redaction is experimental and approximate at object boundaries;
