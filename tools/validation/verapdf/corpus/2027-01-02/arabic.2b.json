@@ -1,0 +1,83 @@
+{
+  "report": {
+    "buildInformation": {
+      "releaseDetails": [
+        {
+          "id": "core",
+          "version": "1.28.2",
+          "buildDate": 1752592020000
+        },
+        {
+          "id": "validation-model",
+          "version": "1.28.2",
+          "buildDate": 1752592320000
+        },
+        {
+          "id": "gui",
+          "version": "1.28.2",
+          "buildDate": 1752595140000
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "itemDetails": {
+          "name": "arabic.pdf",
+          "size": 65435
+        },
+        "validationResult": [
+          {
+            "details": {
+              "passedRules": 144,
+              "failedRules": 0,
+              "passedChecks": 22395,
+              "failedChecks": 0,
+              "ruleSummaries": []
+            },
+            "jobEndStatus": "normal",
+            "profileName": "PDF/A-2B validation profile",
+            "statement": "PDF file is compliant with Validation Profile requirements.",
+            "compliant": true
+          }
+        ],
+        "processingTime": {
+          "start": 1798892096637,
+          "finish": 1798892097750,
+          "difference": 1113,
+          "duration": "00:00:01.113"
+        }
+      }
+    ],
+    "batchSummary": {
+      "duration": {
+        "start": 1798892096500,
+        "finish": 1798892097787,
+        "difference": 1287,
+        "duration": "00:00:01.287"
+      },
+      "totalJobs": 1,
+      "outOfMemory": 0,
+      "veraExceptions": 0,
+      "failedEncryptedJobs": 0,
+      "validationSummary": {
+        "nonCompliantPdfaCount": 0,
+        "failedJobCount": 0,
+        "totalJobCount": 1,
+        "compliantPdfaCount": 1,
+        "successfulJobCount": 1
+      },
+      "failedParsingJobs": 0,
+      "featuresSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "repairSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "multiJob": false
+    }
+  }
+}

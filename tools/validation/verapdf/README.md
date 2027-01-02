@@ -95,6 +95,20 @@ Notes on the font substitution:
   `SHA256SUMS.fixtures-pre-outputintent.txt`: claimed 2B 334 passed / 10
   failed; unclaimed 2B 323/11; claimed-less 1B 307/11.
 
+## Wider corpus
+
+The same preparation was also run on three richer repository test PDFs and
+**all three passed PDF/A-2B** on 2 January 2027:
+
+- `arabic-test.pdf` (69.8 KB, embedded Arabic subset fonts): **22,395/22,395** checks.
+- `mixed-sizes.pdf` (mixed page geometry): **214/214**.
+- `link-test.pdf` (external link annotation + unembedded Helvetica): **700/700**.
+
+Prepared PDFs, reports, source provenance and hashes are in
+[`corpus/2027-01-02/`](corpus/2027-01-02/README.md). The link case also
+required the PDF/A annotation `/F` (Print flag) normalization that
+`preparePdfA` now applies.
+
 ## Reproduce the validation
 
 Install veraPDF (`verapdf-greenfield-*-installer.zip` from

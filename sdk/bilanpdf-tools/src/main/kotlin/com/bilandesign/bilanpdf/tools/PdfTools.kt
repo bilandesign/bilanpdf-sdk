@@ -198,6 +198,7 @@ class PdfTools @JvmOverloads constructor(
             sanitizeDocument(document)
             addDefaultSrgbOutputIntent(document)
             embedNonEmbeddedType1Fonts(document)
+            ensureAnnotationPrintFlags(document)
             document.documentCatalog.cosObject.setItem(COSName.METADATA, metadata.cosObject)
             document.documentCatalog.cosObject.isNeedToBeUpdated = true
             write(document, destination)
@@ -273,6 +274,24 @@ class PdfTools @JvmOverloads constructor(
             val xObject = runCatching { resources.getXObject(xObjectName) }.getOrNull() ?: continue
             if (xObject is PDFormXObject) {
                 xObject.resources?.let { replaceNonEmbeddedType1Fonts(it, fallback) }
+            }
+        }
+    }
+
+    /**
+     * PDF/A requires every annotation dictionary to contain the `/F` flags
+     * entry and expects rendered annotations to carry the Print flag so they
+     * survive archival printing. We OR the Print bit into every remaining page
+     * annotation (links and markup; widgets/file attachments were already
+     * removed by [sanitizeDocument]) without clearing existing bits.
+     */
+    private fun ensureAnnotationPrintFlags(document: PDDocument) {
+        for (page in document.pages) {
+            for (annotation in page.annotations) {
+                val flags = annotation.annotationFlags
+                if (flags and ANNOTATION_FLAG_PRINT == 0) {
+                    annotation.annotationFlags = flags or ANNOTATION_FLAG_PRINT
+                }
             }
         }
     }
@@ -2653,6 +2672,7 @@ class PdfTools @JvmOverloads constructor(
         const val JPEG_QUALITY = 90
         const val WATERMARK_FONT_ASSET = "fonts/Amiri-Regular.ttf"
         const val SRGB_ICC_ASSET = "color/sRGB-IEC61966-2.1.icc"
+        private const val ANNOTATION_FLAG_PRINT = 4
     }
 }
 

@@ -368,6 +368,31 @@ class PdfToolsTest {
     }
 
     @Test
+    fun preparePdfAAddsPrintFlagToAnnotationsWithoutF(): Unit = runBlocking {
+        val sourceFile = File(outputDir, "annotation-without-f.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            val link = PDAnnotationLink()
+            link.rectangle = PDRectangle(72f, 700f, 200f, 24f)
+            page.annotations.add(link)
+            document.save(sourceFile)
+        }
+
+        val destination = output("prepared-annotation-flags.pdf")
+        tools.preparePdfA(Uri.fromFile(sourceFile), destination, PdfAProfile.PDF_A_2B, "Flags")
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val annotations = document.pages.single().annotations
+            assertEquals(1, annotations.size)
+            assertTrue(
+                "Print flag (bit 3, value 4) should be set: ${annotations.single().annotationFlags}",
+                annotations.single().annotationFlags and 4 != 0
+            )
+        }
+    }
+
+    @Test
     fun nUpComposesSourcePagesAndCompareTextFindsChanges(): Unit = runBlocking {
         val nupDestination = output("nup.pdf")
         tools.nUp(

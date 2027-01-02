@@ -20,6 +20,14 @@ All notable changes to BilanPDF SDK are documented here. The format follows
   PDF/A-1B** (the unclaimed variants only miss the intentionally omitted
   `pdfaid` identifier); the initial run had 10 failures. See
   `tools/validation/verapdf/README.md` for the three-stage evidence.
+- **PDF/A annotation flags and wider veraPDF corpus:** `preparePdfA` now
+  ORs the Print flag (`/F` bit 3, value 4) into every remaining page
+  annotation that lacks it, satisfying the PDF/A annotation-flags rule for
+  link annotations. Three richer repository PDFs (an Arabic embedded-font
+  document, mixed page sizes and a link fixture) were then prepared and all
+  passed external veraPDF `1.28.2` PDF/A-2B validation (22,395/22,395,
+  214/214 and 700/700 checks); prepared files, reports, source provenance and
+  hashes are committed under `tools/validation/verapdf/corpus/2027-01-02/`.
 
 ### Added
 
