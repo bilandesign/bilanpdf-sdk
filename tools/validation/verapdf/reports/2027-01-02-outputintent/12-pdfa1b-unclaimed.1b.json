@@ -1,0 +1,122 @@
+{
+  "report": {
+    "buildInformation": {
+      "releaseDetails": [
+        {
+          "id": "core",
+          "version": "1.28.2",
+          "buildDate": 1752592020000
+        },
+        {
+          "id": "validation-model",
+          "version": "1.28.2",
+          "buildDate": 1752592320000
+        },
+        {
+          "id": "gui",
+          "version": "1.28.2",
+          "buildDate": 1752595140000
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "itemDetails": {
+          "name": "fixtures/12-pdfa1b-unclaimed.pdf",
+          "size": 4881
+        },
+        "validationResult": [
+          {
+            "details": {
+              "passedRules": 127,
+              "failedRules": 2,
+              "passedChecks": 357,
+              "failedChecks": 2,
+              "ruleSummaries": [
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 19005-1:2005",
+                  "clause": "6.3.4",
+                  "testNumber": 1,
+                  "status": "failed",
+                  "failedChecks": 1,
+                  "description": "The font programs for all fonts used within a conforming file shall be embedded within that file, as defined in PDF Reference 5.8, except when the fonts are used exclusively with text rendering mode 3",
+                  "object": "PDFont",
+                  "test": "Subtype == \"Type3\" || Subtype == \"Type0\" || renderingMode == 3 || containsFontFile == true",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](6 0 obj PDPage)/contentStream[0](11 0 obj PDContentStream)/operators[3]/font[0](Helvetica)",
+                      "errorMessage": "The font program is not embedded",
+                      "errorArguments": []
+                    }
+                  ]
+                },
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 19005-1:2005",
+                  "clause": "6.7.11",
+                  "testNumber": 1,
+                  "status": "failed",
+                  "failedChecks": 1,
+                  "description": "The PDF/A version and conformance level of a file shall be specified using the PDF/A Identification extension schema",
+                  "object": "MainXMPPackage",
+                  "test": "containsPDFAIdentification == true",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/metadata[0](4 0 obj PDMetadata)/XMPPackage[0]",
+                      "errorMessage": "The document metadata stream doesn't contain PDF/A Identification Schema",
+                      "errorArguments": []
+                    }
+                  ]
+                }
+              ]
+            },
+            "jobEndStatus": "normal",
+            "profileName": "PDF/A-1B validation profile",
+            "statement": "PDF file is not compliant with Validation Profile requirements.",
+            "compliant": false
+          }
+        ],
+        "processingTime": {
+          "start": 1798888026805,
+          "finish": 1798888027460,
+          "difference": 655,
+          "duration": "00:00:00.655"
+        }
+      }
+    ],
+    "batchSummary": {
+      "duration": {
+        "start": 1798888026687,
+        "finish": 1798888027556,
+        "difference": 869,
+        "duration": "00:00:00.869"
+      },
+      "totalJobs": 1,
+      "outOfMemory": 0,
+      "veraExceptions": 0,
+      "failedEncryptedJobs": 0,
+      "failedParsingJobs": 0,
+      "validationSummary": {
+        "nonCompliantPdfaCount": 1,
+        "compliantPdfaCount": 0,
+        "failedJobCount": 0,
+        "totalJobCount": 1,
+        "successfulJobCount": 1
+      },
+      "multiJob": false,
+      "repairSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "featuresSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      }
+    }
+  }
+}

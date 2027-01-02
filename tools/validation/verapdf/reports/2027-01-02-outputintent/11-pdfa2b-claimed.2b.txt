@@ -1,0 +1,2 @@
+FAIL fixtures/11-pdfa2b-claimed.pdf 2b
+  FAIL 6.2.11.4.1-1

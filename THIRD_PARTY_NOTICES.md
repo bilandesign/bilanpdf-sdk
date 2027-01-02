@@ -67,6 +67,12 @@
 - الترخيص: SIL Open Font License 1.1 (نص الترخيص في `sdk/bilanpdf-ocr/src/main/assets/fonts/OFL.txt`).
 - الاستخدام: طبقة النص غير المرئية في `OcrPdfWriter` (تغطي العربية واللاتينية)، والعلامة المائية العربية في `bilanpdf-tools` (`PdfTools.addWatermark`).
 
+## ملف تعريف ألوان sRGB (ICC)
+
+- الأصل: ملف `sRGB Color Space Profile.icm` من Hewlett-Packard / Microsoft (1998)، النسخة `sRGB IEC61966-2.1`.
+- الترخيص: **sRGB Profile Licensing Agreement** — استخدام ونسخ وتوزيع الملف دون رسوم بشرط عدم تعديله وإبقاء إشعار حقوق HP داخله؛ يُمنع استخدام اسم HP في الدعاية دون إذن. النص الكامل بجانب الملف: `sdk/bilanpdf-tools/src/main/assets/color/sRGB-IEC61966-2.1.LICENSE.txt`.
+- الاستخدام: يُضمَّن دون تعديل (`sdk/bilanpdf-tools/src/main/assets/color/sRGB-IEC61966-2.1.icc`، SHA-256 `2b3aa1645779a9e634744faf9b01e9102b0c9b88fd6deced7934df86b949af7e`) كـOutputIntent افتراضي لـPDF/A في `PdfTools.preparePdfA` عند غياب OutputIntent في المصدر.
+
 ## نواة Rust (`native/bilanpdf-text`)
 
 - [unicode-bidi](https://github.com/servo/unicode-bidi) — MIT OR Apache-2.0؛ تنفيذ خوارزمية UAX #9 للترتيب المنطقي/البصري.

@@ -44,6 +44,7 @@ import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.graphics.color.PDOutputIntent
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
@@ -193,6 +194,7 @@ class PdfTools @JvmOverloads constructor(
             document.documentCatalog.cosObject.isNeedToBeUpdated = true
 
             sanitizeDocument(document)
+            addDefaultSrgbOutputIntent(document)
             document.documentCatalog.cosObject.setItem(COSName.METADATA, metadata.cosObject)
             document.documentCatalog.cosObject.isNeedToBeUpdated = true
             write(document, destination)
@@ -201,6 +203,27 @@ class PdfTools @JvmOverloads constructor(
                 xmpWritten = true,
                 conformanceClaimed = claimConformance
             )
+        }
+    }
+
+    /**
+     * Adds the bundled sRGB IEC 61966-2.1 OutputIntent when the source does not
+     * declare one. PDF/A validators reject uncalibrated DeviceGray/RGB content
+     * without an OutputIntent; sRGB is the correct default for mobile-generated
+     * documents. Existing OutputIntents (e.g. CMYK workflows) are preserved.
+     * The ICC profile is the unmodified redistributable HP/ICC file shipped in
+     * `assets/color`; see the adjacent license file and THIRD_PARTY_NOTICES.md.
+     */
+    private fun addDefaultSrgbOutputIntent(document: PDDocument) {
+        if (document.documentCatalog.outputIntents.isNotEmpty()) return
+        appContext.assets.open(SRGB_ICC_ASSET).use { iccStream ->
+            val intent = PDOutputIntent(document, iccStream).apply {
+                info = "sRGB IEC61966-2.1"
+                outputCondition = "sRGB IEC61966-2.1"
+                outputConditionIdentifier = "sRGB IEC61966-2.1"
+                registryName = "http://www.color.org"
+            }
+            document.documentCatalog.addOutputIntent(intent)
         }
     }
 
@@ -2579,6 +2602,7 @@ class PdfTools @JvmOverloads constructor(
         const val MAX_IMAGE_DIMENSION = 2048
         const val JPEG_QUALITY = 90
         const val WATERMARK_FONT_ASSET = "fonts/Amiri-Regular.ttf"
+        const val SRGB_ICC_ASSET = "color/sRGB-IEC61966-2.1.icc"
     }
 }
 

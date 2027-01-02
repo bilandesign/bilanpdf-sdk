@@ -293,6 +293,49 @@ class PdfToolsTest {
     }
 
     @Test
+    fun preparePdfAAddsBundledSrgbOutputIntentWhenSourceHasNone(): Unit = runBlocking {
+        val destination = output("prepared-outputintent.pdf")
+        tools.preparePdfA(
+            Uri.fromFile(source),
+            destination,
+            PdfAProfile.PDF_A_2B,
+            "OutputIntent probe"
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val intents = document.documentCatalog.outputIntents
+            assertEquals(1, intents.size)
+            val intent = intents.single()
+            assertEquals("sRGB IEC61966-2.1", intent.outputConditionIdentifier)
+            assertEquals("http://www.color.org", intent.registryName)
+            val profile = intent.destOutputIntent
+            assertNotNull(profile)
+            val profileBytes = profile.createInputStream().use { it.readBytes() }
+            // ICC profiles carry the 'acsp' signature at byte offset 36.
+            assertEquals("acsp", String(profileBytes, 36, 4, Charsets.US_ASCII))
+            assertTrue(profileBytes.size > 1000)
+        }
+    }
+
+    @Test
+    fun preparePdfAPreservesAnExistingOutputIntent(): Unit = runBlocking {
+        // First preparation adds the bundled intent; preparing the result again
+        // must not append a second one.
+        val first = output("prepared-first.pdf")
+        tools.preparePdfA(Uri.fromFile(source), first, PdfAProfile.PDF_A_2B, "First")
+        val second = output("prepared-second.pdf")
+        tools.preparePdfA(Uri.fromFile(File(first.path!!)), second, PdfAProfile.PDF_A_2B, "Second")
+
+        PDDocument.load(File(second.path!!)).use { document ->
+            assertEquals(1, document.documentCatalog.outputIntents.size)
+            assertEquals(
+                "sRGB IEC61966-2.1",
+                document.documentCatalog.outputIntents.single().outputConditionIdentifier
+            )
+        }
+    }
+
+    @Test
     fun nUpComposesSourcePagesAndCompareTextFindsChanges(): Unit = runBlocking {
         val nupDestination = output("nup.pdf")
         tools.nUp(
