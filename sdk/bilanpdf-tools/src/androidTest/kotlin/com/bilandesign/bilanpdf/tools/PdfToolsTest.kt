@@ -444,6 +444,59 @@ class PdfToolsTest {
     }
 
     @Test
+    fun preparePdfA3BClaimsPart3AndKeepsTransparency(): Unit = runBlocking {
+        val sourceFile = File(outputDir, "pdfa3-transparency-source.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            PDPageContentStream(document, page).use { stream ->
+                stream.setFont(PDType1Font.HELVETICA, 12f)
+                stream.beginText()
+                stream.newLineAtOffset(50f, 760f)
+                stream.showText("PDF/A-3B transparency")
+                stream.endText()
+                stream.setGraphicsStateParameters(
+                    PDExtendedGraphicsState().apply { setNonStrokingAlphaConstant(0.5f) }
+                )
+                stream.setNonStrokingColor(0.2f, 0.4f, 0.8f)
+                stream.addRect(50f, 500f, 120f, 40f)
+                stream.fill()
+            }
+            document.save(sourceFile)
+        }
+
+        val destination = output("prepared-pdfa3b-transparency.pdf")
+        val result = tools.preparePdfA(
+            Uri.fromFile(sourceFile),
+            destination,
+            PdfAProfile.PDF_A_3B,
+            "PDF/A-3B transparency probe",
+            claimConformance = true
+        )
+        assertEquals(PdfAProfile.PDF_A_3B, result.profile)
+        assertTrue(result.conformanceClaimed)
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val xmp = document.documentCatalog.metadata?.createInputStream()
+                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                .orEmpty()
+            assertTrue(xmp.contains("<pdfaid:part>3</pdfaid:part>"))
+            assertTrue(xmp.contains("<pdfaid:conformance>B</pdfaid:conformance>"))
+            val resources = document.pages.single().resources
+            val gsName = resources.extGStateNames.toList().single()
+            val gs = resources.getExtGState(gsName)
+            assertNotNull("transparency graphics state should survive preparation", gs)
+            assertTrue(gs.cosObject.getFloat(COSName.getPDFName("ca"), 1f) < 0.999f)
+            val text = PDFTextStripper().getText(document)
+            assertTrue("expected text preserved, got: $text", text.contains("PDF/A-3B transparency"))
+        }
+
+        val report = tools.preflight(destination)
+        assertEquals("PDF/A-3B", report.pdfAIdentification)
+        assertTrue(report.findings.any { it.code == "TRANSPARENCY" })
+    }
+
+    @Test
     fun preparePdfAAddsPrintFlagToAnnotationsWithoutF(): Unit = runBlocking {
         val sourceFile = File(outputDir, "annotation-without-f.pdf")
         PDDocument().use { document ->

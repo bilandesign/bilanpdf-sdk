@@ -131,6 +131,25 @@ claimed outputs were prepared on 2 January 2027 and validated with veraPDF
 Prepared files, reports, source provenance and hashes are in
 [`corpus/2027-01-02-styles/`](corpus/2027-01-02-styles/README.md).
 
+## PDF/A-3B and transparency corpus
+
+On 2 January 2027 the PDF/A-3B profile and transparency handling were also
+validated with veraPDF `1.28.2`:
+
+- `sample-3b-claimed.pdf` (minimal fixture, `PDF_A_3B`, claim): **667/667**,
+  PASS.
+- `transparency-3b-claimed.pdf` (Helvetica Bold text, image with SMask,
+  50% alpha rectangle, `PDF_A_3B`, claim): **603/603**, PASS.
+- `transparency-2b-claimed.pdf` (same source, `PDF_A_2B`, claim):
+  **603/603**, PASS.
+- `transparency-1b-claimed.pdf` (same source, `PDF_A_1B`, claim):
+  596/598, FAIL only on `6.4-6` and `6.4-2`. PDF/A-1B forbids transparency;
+  `preparePdfA` does not flatten it, so use PDF/A-2B/3B or flatten the source
+  before requesting PDF/A-1B.
+
+Prepared files, reports and hashes are in
+[`corpus/2027-01-02-pdfa3-transparency/`](corpus/2027-01-02-pdfa3-transparency/README.md).
+
 ## Reproduce the validation
 
 Install veraPDF (`verapdf-greenfield-*-installer.zip` from

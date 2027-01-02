@@ -1,0 +1,3 @@
+FAIL transparency-1b-claimed.pdf 1b
+  FAIL 6.4-6
+  FAIL 6.4-2

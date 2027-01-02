@@ -1,0 +1,83 @@
+{
+  "report": {
+    "buildInformation": {
+      "releaseDetails": [
+        {
+          "id": "core",
+          "version": "1.28.2",
+          "buildDate": 1752592020000
+        },
+        {
+          "id": "validation-model",
+          "version": "1.28.2",
+          "buildDate": 1752592320000
+        },
+        {
+          "id": "gui",
+          "version": "1.28.2",
+          "buildDate": 1752595140000
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "itemDetails": {
+          "name": "sample-3b-claimed.pdf",
+          "size": 217285
+        },
+        "validationResult": [
+          {
+            "details": {
+              "passedRules": 146,
+              "failedRules": 0,
+              "passedChecks": 667,
+              "failedChecks": 0,
+              "ruleSummaries": []
+            },
+            "jobEndStatus": "normal",
+            "profileName": "PDF/A-3B validation profile",
+            "statement": "PDF file is compliant with Validation Profile requirements.",
+            "compliant": true
+          }
+        ],
+        "processingTime": {
+          "start": 1798896604693,
+          "finish": 1798896606148,
+          "difference": 1455,
+          "duration": "00:00:01.455"
+        }
+      }
+    ],
+    "batchSummary": {
+      "duration": {
+        "start": 1798896604475,
+        "finish": 1798896606190,
+        "difference": 1715,
+        "duration": "00:00:01.715"
+      },
+      "totalJobs": 1,
+      "outOfMemory": 0,
+      "veraExceptions": 0,
+      "failedEncryptedJobs": 0,
+      "validationSummary": {
+        "compliantPdfaCount": 1,
+        "nonCompliantPdfaCount": 0,
+        "failedJobCount": 0,
+        "totalJobCount": 1,
+        "successfulJobCount": 1
+      },
+      "failedParsingJobs": 0,
+      "repairSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "featuresSummary": {
+        "failedJobCount": 0,
+        "totalJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "multiJob": false
+    }
+  }
+}

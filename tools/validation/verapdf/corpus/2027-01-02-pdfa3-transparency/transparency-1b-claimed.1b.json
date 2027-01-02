@@ -1,0 +1,124 @@
+{
+  "report": {
+    "buildInformation": {
+      "releaseDetails": [
+        {
+          "id": "core",
+          "version": "1.28.2",
+          "buildDate": 1752592020000
+        },
+        {
+          "id": "validation-model",
+          "version": "1.28.2",
+          "buildDate": 1752592320000
+        },
+        {
+          "id": "gui",
+          "version": "1.28.2",
+          "buildDate": 1752595140000
+        }
+      ]
+    },
+    "jobs": [
+      {
+        "itemDetails": {
+          "name": "transparency-1b-claimed.pdf",
+          "size": 218601
+        },
+        "validationResult": [
+          {
+            "details": {
+              "passedRules": 127,
+              "failedRules": 2,
+              "passedChecks": 596,
+              "failedChecks": 2,
+              "ruleSummaries": [
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 19005-1:2005",
+                  "clause": "6.4",
+                  "testNumber": 6,
+                  "status": "failed",
+                  "failedChecks": 1,
+                  "description": "If a ca key is present in an ExtGState object, its value shall be 1.0",
+                  "object": "PDExtGState",
+                  "test": "ca == null || ca - 1.0 < 0.000001 && ca - 1.0 > -0.000001",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](6 0 obj PDPage)/contentStream[0](8 0 obj PDContentStream)/operators[9]/extGState[0](15 0 obj PDExtGState)",
+                      "errorMessage": "An ExtGState dictionary contains the ca key (fill alpha) with value 0.5 other than 1.0",
+                      "errorArguments": [
+                        "0.5"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "ruleStatus": "FAILED",
+                  "specification": "ISO 19005-1:2005",
+                  "clause": "6.4",
+                  "testNumber": 2,
+                  "status": "failed",
+                  "failedChecks": 1,
+                  "description": "An XObject dictionary shall not contain the SMask key",
+                  "object": "PDXObject",
+                  "test": "containsSMask == false",
+                  "checks": [
+                    {
+                      "status": "failed",
+                      "context": "root/document[0]/pages[0](6 0 obj PDPage)/contentStream[0](8 0 obj PDContentStream)/operators[7]/xObject[0](11 0 obj PDXImage)",
+                      "errorMessage": "An XObject contains an SMask key",
+                      "errorArguments": []
+                    }
+                  ]
+                }
+              ]
+            },
+            "jobEndStatus": "normal",
+            "profileName": "PDF/A-1B validation profile",
+            "statement": "PDF file is not compliant with Validation Profile requirements.",
+            "compliant": false
+          }
+        ],
+        "processingTime": {
+          "start": 1798896631616,
+          "finish": 1798896632202,
+          "difference": 586,
+          "duration": "00:00:00.586"
+        }
+      }
+    ],
+    "batchSummary": {
+      "duration": {
+        "start": 1798896631511,
+        "finish": 1798896632267,
+        "difference": 756,
+        "duration": "00:00:00.756"
+      },
+      "totalJobs": 1,
+      "outOfMemory": 0,
+      "veraExceptions": 0,
+      "multiJob": false,
+      "failedParsingJobs": 0,
+      "failedEncryptedJobs": 0,
+      "validationSummary": {
+        "nonCompliantPdfaCount": 1,
+        "compliantPdfaCount": 0,
+        "totalJobCount": 1,
+        "failedJobCount": 0,
+        "successfulJobCount": 1
+      },
+      "repairSummary": {
+        "totalJobCount": 0,
+        "failedJobCount": 0,
+        "successfulJobCount": 0
+      },
+      "featuresSummary": {
+        "totalJobCount": 0,
+        "failedJobCount": 0,
+        "successfulJobCount": 0
+      }
+    }
+  }
+}

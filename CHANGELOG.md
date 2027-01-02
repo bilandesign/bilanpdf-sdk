@@ -8,6 +8,17 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Changed
 
+- **PDF/A-3B and transparency validation:** a new device test confirms
+  `preparePdfA(..., PDF_A_3B, claimConformance = true)` writes `pdfaid:part=3`
+  and preserves transparency (ExtGState `/ca=0.5`) and text, with preflight
+  reporting `PDF/A-3B` plus the `TRANSPARENCY` warning (`PdfToolsTest` now
+  69/69). External veraPDF `1.28.2` validation passed the PDF/A-3B sample
+  (667/667) and a transparency + image sample under both PDF/A-3B and
+  PDF/A-2B (603/603 each). The same transparency sample under PDF/A-1B fails
+  only the standard's transparency rules `6.4-6` and `6.4-2`; PDF/A-1B
+  forbids transparency and `preparePdfA` does not flatten it, so callers
+  should use 2B/3B or flatten the source first. Evidence is committed under
+  `tools/validation/verapdf/corpus/2027-01-02-pdfa3-transparency/`.
 - **Metric-compatible Standard-14 fallback fonts:** `preparePdfA` now
   substitutes non-embedded Standard-14 Type1 faces with the bundled OFL
   Liberation family (12 unmodified TTFs, 2.1.5, license and provenance under

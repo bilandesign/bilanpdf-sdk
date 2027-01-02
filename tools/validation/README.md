@@ -10,7 +10,10 @@ PDF/A-1B on the minimal fixture; wider corpus 22,395/22,395, 214/214 and
 700/700); unclaimed outputs only miss the intentionally omitted `pdfaid`
 identifier. Non-embedded Standard-14 fonts are now replaced with the bundled
 metric-compatible OFL Liberation family (styles preserved); the regenerated
-samples also pass PDF/A-2B (667/667 and 1,573/1,573). See
+samples also pass PDF/A-2B (667/667 and 1,573/1,573). PDF/A-3B passes on the
+minimal sample (667/667) and on a transparency/image sample (603/603), which
+also passes PDF/A-2B; PDF/A-1B rejects that transparent sample only via
+`6.4-6`/`6.4-2` as the standard requires. See
 [`verapdf/README.md`](verapdf/README.md) for rule-level reports, committed
 fixtures and reports, and [`run-verapdf.ps1`](run-verapdf.ps1) to reproduce.
 This covers PDF/A preparation only; the PAdES/LTV/redaction claims below stay
