@@ -336,6 +336,38 @@ class PdfToolsTest {
     }
 
     @Test
+    fun preparePdfAEmbedsStandard14FontsAndPreservesText(): Unit = runBlocking {
+        val destination = output("prepared-embedded-fonts.pdf")
+        tools.preparePdfA(
+            Uri.fromFile(source),
+            destination,
+            PdfAProfile.PDF_A_2B,
+            "Font embedding probe",
+            claimConformance = true
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            for (page in document.pages) {
+                val resources = page.resources ?: continue
+                for (fontName in resources.fontNames) {
+                    val font = resources.getFont(fontName)
+                    val descriptor = font.fontDescriptor
+                    val embedded = descriptor?.fontFile != null ||
+                        descriptor.fontFile2 != null ||
+                        descriptor.fontFile3 != null
+                    assertTrue(
+                        "font $fontName should be embedded after PDF/A preparation",
+                        embedded
+                    )
+                }
+            }
+            val text = PDFTextStripper().getText(document)
+            assertTrue("expected ASCII line preserved, got: $text", text.contains("Page 1 of 3"))
+            assertTrue("expected label preserved, got: $text", text.contains("BilanPDF validation"))
+        }
+    }
+
+    @Test
     fun nUpComposesSourcePagesAndCompareTextFindsChanges(): Unit = runBlocking {
         val nupDestination = output("nup.pdf")
         tools.nUp(

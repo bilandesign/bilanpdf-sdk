@@ -42,8 +42,10 @@ import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
+import com.tom_roush.pdfbox.pdmodel.font.PDTrueTypeFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.font.encoding.WinAnsiEncoding
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDOutputIntent
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
@@ -195,6 +197,7 @@ class PdfTools @JvmOverloads constructor(
 
             sanitizeDocument(document)
             addDefaultSrgbOutputIntent(document)
+            embedNonEmbeddedType1Fonts(document)
             document.documentCatalog.cosObject.setItem(COSName.METADATA, metadata.cosObject)
             document.documentCatalog.cosObject.isNeedToBeUpdated = true
             write(document, destination)
@@ -224,6 +227,53 @@ class PdfTools @JvmOverloads constructor(
                 registryName = "http://www.color.org"
             }
             document.documentCatalog.addOutputIntent(intent)
+        }
+    }
+
+    /**
+     * PDF/A requires every font used for rendering to be embedded. Source PDFs
+     * commonly reference the Standard-14 Type1 faces (Helvetica/Times/Courier)
+     * without a FontFile because viewers supply them. Any non-embedded Type1
+     * font is substituted in page and Form-XObject resources with the bundled
+     * OFL TrueType program using WinAnsi encoding; already embedded fonts
+     * (including Type0 Arabic subsets) are untouched. This is a best-effort
+     * archival substitution: the glyph design/metrics differ from the original
+     * Standard-14 face, but content streams use fixed positions, so layout is
+     * preserved for the common Latin case.
+     */
+    private fun embedNonEmbeddedType1Fonts(document: PDDocument) {
+        var fallback: PDTrueTypeFont? = null
+        fun fallbackFont(): PDTrueTypeFont {
+            fallback?.let { return it }
+            val loaded = appContext.assets.open(WATERMARK_FONT_ASSET).use { stream ->
+                PDTrueTypeFont.load(document, stream, WinAnsiEncoding.INSTANCE)
+            }
+            fallback = loaded
+            return loaded
+        }
+
+        for (page in document.pages) {
+            page.resources?.let { resources ->
+                replaceNonEmbeddedType1Fonts(resources) { fallbackFont() }
+            }
+        }
+    }
+
+    private fun replaceNonEmbeddedType1Fonts(
+        resources: PDResources,
+        fallback: () -> PDTrueTypeFont
+    ) {
+        for (fontName in resources.fontNames) {
+            val font = runCatching { resources.getFont(fontName) }.getOrNull() ?: continue
+            if (font is PDType1Font && !font.isEmbedded) {
+                resources.put(fontName, fallback())
+            }
+        }
+        for (xObjectName in resources.xObjectNames) {
+            val xObject = runCatching { resources.getXObject(xObjectName) }.getOrNull() ?: continue
+            if (xObject is PDFormXObject) {
+                xObject.resources?.let { replaceNonEmbeddedType1Fonts(it, fallback) }
+            }
         }
     }
 

@@ -8,15 +8,18 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Changed
 
-- **`preparePdfA` adds a default sRGB OutputIntent:** when the source document
-  has no OutputIntent, the preparation now embeds the unmodified redistributable
-  sRGB IEC 61966-2.1 ICC profile (`tools` module `assets/color`, with its
-  license notice) and registers it as the catalog OutputIntent, preserving an
-  existing intent when present. A real veraPDF `1.28.2` run on the minimal
-  test fixture dropped the claimed PDF/A-2B result from 10 failed checks to a
-  single remaining failure: the unembedded Standard-14 font. Font
-  embedding/substitution for such fixtures remains a separate gap; see
-  `tools/validation/verapdf/README.md`.
+- **`preparePdfA` now produces veraPDF-compliant claimed PDF/A fixtures:**
+  when the source has no OutputIntent, preparation embeds the unmodified
+  redistributable sRGB IEC 61966-2.1 ICC profile (`tools` module
+  `assets/color`, with its license notice) as the catalog OutputIntent while
+  preserving an existing intent. Non-embedded Type1/Standard-14 fonts in page
+  and Form-XObject resources are substituted with the bundled OFL Amiri
+  TrueType program under `WinAnsiEncoding`; already embedded and Type0 fonts
+  are untouched. A real veraPDF `1.28.2` run on the minimal test fixture now
+  reports **667/667 checks passed for claimed PDF/A-2B and 645/645 for claimed
+  PDF/A-1B** (the unclaimed variants only miss the intentionally omitted
+  `pdfaid` identifier); the initial run had 10 failures. See
+  `tools/validation/verapdf/README.md` for the three-stage evidence.
 
 ### Added
 

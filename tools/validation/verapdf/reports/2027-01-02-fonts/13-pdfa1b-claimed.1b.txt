@@ -1,0 +1,1 @@
+PASS fixtures/13-pdfa1b-claimed.pdf 1b

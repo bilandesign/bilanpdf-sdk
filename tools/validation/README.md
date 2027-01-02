@@ -2,10 +2,12 @@
 
 This directory prepares reproducible evidence for external PDF validators.
 
-**First real external run (2 January 2027):** veraPDF `1.28.2` validated the
-`preparePdfA` fixtures; all four files remain PDF/A non-conformant (missing
-OutputIntent/font embedding after preparation). See
-[`verapdf/README.md`](verapdf/README.md) for the rule-level report, committed
+**Real external runs (2 January 2027):** veraPDF `1.28.2` validated the
+`preparePdfA` fixtures across three iterations. After adding the sRGB
+OutputIntent and Standard-14 font substitution, the **claimed** outputs pass
+veraPDF completely (667/667 PDF/A-2B and 645/645 PDF/A-1B); unclaimed outputs
+only miss the intentionally omitted `pdfaid` identifier. See
+[`verapdf/README.md`](verapdf/README.md) for rule-level reports, committed
 fixtures and reports, and [`run-verapdf.ps1`](run-verapdf.ps1) to reproduce.
 This covers PDF/A preparation only; the PAdES/LTV/redaction claims below stay
 `not-run`.

@@ -4,32 +4,31 @@ This directory contains **real external validator runs** against BilanPDF
 output, executed with [veraPDF](https://verapdf.org/) Greenfield `1.28.2` on
 2 January 2027.
 
-Two same-day runs are preserved:
+Three same-day iterations are preserved:
 
-- [`reports/2027-01-02-pre-outputintent/`](reports/2027-01-02-pre-outputintent/)
-  — initial measurement against `preparePdfA` at `2a7b1f3`.
-- [`reports/2027-01-02-outputintent/`](reports/2027-01-02-outputintent/)
-  — current run after `preparePdfA` started embedding the bundled sRGB
-  OutputIntent (commit from batch 282). The `fixtures/` binaries match this
-  second run; their hashes are in [`fixtures/SHA256SUMS.txt`](fixtures/SHA256SUMS.txt).
+1. [`reports/2027-01-02-pre-outputintent/`](reports/2027-01-02-pre-outputintent/)
+   — initial measurement against `preparePdfA` at `2a7b1f3`.
+2. [`reports/2027-01-02-outputintent/`](reports/2027-01-02-outputintent/)
+   — after the bundled sRGB OutputIntent was added.
+3. [`reports/2027-01-02-fonts/`](reports/2027-01-02-fonts/) — current: after
+   non-embedded Standard-14 fonts are substituted with the bundled OFL TrueType
+   program. The `fixtures/` binaries match this run; hashes are in
+   [`fixtures/SHA256SUMS.txt`](fixtures/SHA256SUMS.txt) and a copy is in the
+   report folder.
 
 ## Scope — read this first
 
 veraPDF validates **PDF/A and PDF/UA conformance rules only**. It does **not**
-validate:
-
-- PAdES/CAdES signatures, ESS, timestamps or DSS/VRI/LTV;
-- redaction completeness or content removal;
-- Adobe Acrobat behaviour.
-
-Therefore the `externalLtv`, `externalLta` and `externalRedaction` claims in
-the validation manifest remain `not-run`. This evidence covers the
-`preparePdfA` archival-preparation path (audit item `T17` / `P15`, PDF/A part).
+validate PAdES/CAdES signatures, ESS, timestamps, DSS/VRI/LTV, redaction
+completeness or Adobe Acrobat behaviour. Therefore the `externalLtv`,
+`externalLta` and `externalRedaction` claims in the validation manifest remain
+`not-run`. This evidence covers the `preparePdfA` archival-preparation path
+(audit items `T17` / `P15`, PDF/A part).
 
 ## Inputs
 
-The four fixtures in [`fixtures/`](fixtures/) come from the instrumented test
-asset `sdk/bilanpdf-tools/src/androidTest/assets/sample.pdf`
+The fixtures come from the instrumented test asset
+`sdk/bilanpdf-tools/src/androidTest/assets/sample.pdf`
 (SHA-256 `1c89e7eb7a9fa1c760fc41c5f0f01f633cb5f9a5c100a66c2bdd2bb6efba846c`,
 a 3-page minimal PDF using the unembedded standard Helvetica font and
 DeviceGray drawing):
@@ -37,75 +36,64 @@ DeviceGray drawing):
 | Fixture | How produced |
 |---|---|
 | `00-source.pdf` | Copy of the test asset |
-| `10-pdfa2b-unclaimed.pdf` | `PdfTools.preparePdfA(..., PDF_A_2B, claimConformance = false)` (default) |
-| `11-pdfa2b-claimed.pdf` | Same with `claimConformance = true` (writes `pdfaid:part=2`, `pdfaid:conformance=B`) |
-| `12-pdfa1b-unclaimed.pdf` | `preparePdfA(..., PDF_A_1B)` default (unclaimed) |
+| `10-pdfa2b-unclaimed.pdf` | `preparePdfA(PDF_A_2B, claimConformance = false)` |
+| `11-pdfa2b-claimed.pdf` | `preparePdfA(PDF_A_2B, claimConformance = true)` |
+| `12-pdfa1b-unclaimed.pdf` | `preparePdfA(PDF_A_1B, claimConformance = false)` |
+| `13-pdfa1b-claimed.pdf` | `preparePdfA(PDF_A_1B, claimConformance = true)` |
 
-The prepared files were generated on an x86_64 Android 36 emulator. The
-current prepared files embed the 3144-byte sRGB ICC profile, so they are
-~4.9 KB vs ~1.9 KB before OutputIntent support. The source fixture is unchanged
-between runs.
+Prepared files are generated on an x86_64 Android 36 emulator. Current
+prepared files embed both the 3,144-byte sRGB ICC profile and the subset of
+the 431 KB Amiri TrueType font, so they are ~216 KB.
 
-## Current results (with bundled sRGB OutputIntent)
+## Current results — claimed files are fully PDF/A compliant
 
-Reports: [`reports/2027-01-02-outputintent/`](reports/2027-01-02-outputintent/).
+Reports: [`reports/2027-01-02-fonts/`](reports/2027-01-02-fonts/).
 
-| File | Profile | Passed checks | Failed rules / checks | veraPDF verdict |
-|---|---|---:|---:|---|
-| `00-source.pdf` | PDF/A-2B | 285 | 5 / 13 | Not compliant |
-| `10-pdfa2b-unclaimed.pdf` | PDF/A-2B | 370 | 2 / 2 | Not compliant |
-| `11-pdfa2b-claimed.pdf` | PDF/A-2B | 381 | 1 / 1 | Not compliant |
-| `12-pdfa1b-unclaimed.pdf` | PDF/A-1B | 357 | 2 / 2 | Not compliant |
+| File | Profile | Passed / total checks | veraPDF verdict |
+|---|---|---:|---|
+| `00-source.pdf` | PDF/A-2B | 285 / 298 | Not compliant (13 failures) |
+| `10-pdfa2b-unclaimed.pdf` | PDF/A-2B | 656 / 657 | Not compliant — only `6.6.4-1` (`pdfaid` deliberately omitted) |
+| `11-pdfa2b-claimed.pdf` | PDF/A-2B | **667 / 667** | **PASS — PDF/A-2B** |
+| `12-pdfa1b-unclaimed.pdf` | PDF/A-1B | 635 / 636 | Not compliant — only `6.7.11-1` (`pdfaid` deliberately omitted) |
+| `13-pdfa1b-claimed.pdf` | PDF/A-1B | **645 / 645** | **PASS — PDF/A-1B** |
 
-Remaining failed rules:
+Exit code `0` for the two claimed fixtures. The unclaimed variants are
+technically compliant except for the identification schema, which the
+opt-in `claimConformance = false` path intentionally omits (the `pdfaid`
+marker is the formal conformance claim).
 
-| Rule (`clause-test`) | Meaning | Source | 2B unclaimed | 2B claimed | 1B unclaimed |
-|---|---|---:|---:|---:|---:|
-| `6.1.2-2` | Binary-header marker bytes | 1 | – | – | – |
-| `6.1.3-1` | Trailer `/ID` required | 1 | – | – | – |
-| `6.6.2.1-1` | Catalog XMP `/Metadata` stream required | 1 | – | – | – |
-| `6.2.4.3-4` / `6.2.3.3-3` | DeviceGray/uncalibrated colour without OutputIntent (×9 uses) | 9 | – | – | – |
-| `6.6.4-1` / `6.7.11-1` | PDF/A identification (`pdfaid`) missing | – | 1 | – | 1 |
-| `6.2.11.4.1-1` / `6.3.4-1` | Rendering font program not embedded (Helvetica) | 1 | 1 | 1 | 1 |
+## What each preparation stage fixed
 
-### What the OutputIntent change fixed
+| Stage | veraPDF failures on claimed 2B | Root cause and fix |
+|---|---:|---|
+| Initial (`2a7b1f3`) | 10 | Trailer `/ID`, binary header, XMP metadata (fixed by existing prep), nine DeviceGray/OutputIntent checks and one unembedded font |
+| + OutputIntent | 1 | Added bundled unmodified `sRGB IEC61966-2.1` ICC profile as catalog OutputIntent → the nine colour checks pass; only the font remains |
+| + Standard-14 substitution | **0** | Non-embedded Type1 fonts in page/Form-XObject resources are replaced with the bundled OFL Amiri TrueType program loaded with `WinAnsiEncoding`, embedding the font |
 
-The nine DeviceGray/colour failures (`6.2.4.3-4` / `6.2.3.3-3`) disappeared in
-every prepared file after `preparePdfA` added the bundled, unmodified
-`sRGB IEC61966-2.1` ICC profile as the catalog OutputIntent. On the claimed
-2B fixture this reduced failures from **10 checks to 1**.
+Notes on the font substitution:
 
-`preparePdfA` also fixes the source's trailer `/ID`, binary header marker and
-XMP metadata, which is why those rules fail only on `00-source.pdf`.
+- Only non-embedded `PDType1Font` instances are replaced; embedded fonts and
+  Type0/Arabic subsets are untouched.
+- The fallback is the same Amiri Regular asset already bundled for the Arabic
+  watermark (SIL OFL 1.1, notice in `THIRD_PARTY_NOTICES.md`). Its Basic Latin
+  coverage is complete.
+- This is a best-effort archival substitution: glyph design/metrics differ
+  slightly from Helvetica, but PDF content streams use fixed positions, so the
+  common Latin layout is preserved. Documents that already embed their fonts
+  (most real-world PDFs) take this path unchanged.
+- A dedicated metric-compatible Helvetica/Times/Courier family could improve
+  visual fidelity later; it is not required for veraPDF conformance.
 
-### What still fails and why
+## Earlier runs
 
-- **Font embedding (the only failure left on the claimed 2B fixture):** the
-  minimal test asset references the standard Type1 font `/Helvetica` without a
-  FontFile. Making this class of inputs conformant requires font substitution
-  plus content-stream/encoding rewriting or embedding a replacement font; it
-  is tracked as a separate PDF/A hardening gap. Real documents that already
-  embed their fonts are unaffected.
-- **`pdfaid` identifier:** absent on purpose when
-  `claimConformance = false`; the claimed run writes it and the rule passes.
-  The marker remains an assertion, not certification.
-
-## Initial results (before OutputIntent)
-
-Archived reports:
-[`reports/2027-01-02-pre-outputintent/`](reports/2027-01-02-pre-outputintent/),
-including the fixture hashes from that run in
-`SHA256SUMS.fixtures-pre-outputintent.txt`.
-
-| File | Profile | Passed checks | Failed rules / checks |
-|---|---|---:|---:|
-| `00-source.pdf` | PDF/A-2B | 285 | 5 / 13 |
-| `10-pdfa2b-unclaimed.pdf` | PDF/A-2B | 323 | 3 / 11 |
-| `11-pdfa2b-claimed.pdf` | PDF/A-2B | 334 | 2 / 10 |
-| `12-pdfa1b-unclaimed.pdf` | PDF/A-1B | 307 | 3 / 11 |
-
-The extra failures versus the current run were the nine colour/OutputIntent
-checks; all other numbers match.
+- OutputIntent run (before font substitution):
+  [`reports/2027-01-02-outputintent/`](reports/2027-01-02-outputintent/):
+  claimed 2B 381 passed / 1 failed (font); unclaimed 2B 370/2; 1B 357/2.
+- Initial run:
+  [`reports/2027-01-02-pre-outputintent/`](reports/2027-01-02-pre-outputintent/)
+  with that run's fixture hashes in
+  `SHA256SUMS.fixtures-pre-outputintent.txt`: claimed 2B 334 passed / 10
+  failed; unclaimed 2B 323/11; claimed-less 1B 307/11.
 
 ## Reproduce the validation
 
@@ -114,28 +102,26 @@ Install veraPDF (`verapdf-greenfield-*-installer.zip` from
 `java -jar verapdf-izpack-installer-*.jar -options <response-file>`), then:
 
 ```powershell
-# from the repository root
+# from the repository root: one file
 ./tools/validation/run-verapdf.ps1 `
   -VeraPdfHome C:\path\to\verapdf `
   -Pdf ./tools/validation/verapdf/fixtures/11-pdfa2b-claimed.pdf `
   -Flavour 2b `
   -OutputDir ./build/validation/verapdf
 
-# all fixtures
+# all fixtures (mixed profiles: run 2b for 00/10/11 and 1b for 12/13)
 ./tools/validation/run-verapdf.ps1 `
   -VeraPdfHome C:\path\to\verapdf `
-  -Pdf (Get-ChildItem ./tools/validation/verapdf/fixtures/*.pdf) `
+  -Pdf (Get-ChildItem ./tools/validation/verapdf/fixtures/1*.pdf) `
   -Flavour 2b `
   -OutputDir ./build/validation/verapdf
 ```
 
-`-Flavour 0` asks veraPDF to auto-detect the profile from metadata (the
-claimed fixture carries the 2B identifier). A veraPDF exit code of `1` means
-“not compliant” and is recorded as a result; pass `-RequireCompliant` to turn
-that into a script failure for a release gate.
+`-Flavour 0` auto-detects the profile from metadata. A veraPDF exit code of
+`1` means “not compliant” and is recorded as a result; pass
+`-RequireCompliant` to turn that into a script failure for a release gate.
 
 The committed JSON/text reports were produced with veraPDF JSON
-(`--format json`) and verbose text (`--format text -v`) output, with absolute
-machine paths normalised to `fixtures/`. Raw reports from the generating
-machine are kept in the private BilanPDFProject repository under
-`docs/validation/`.
+(`--format json`) and verbose text (`--format text -v`), with absolute machine
+paths normalised to `fixtures/`. Raw reports from the generating machine are
+kept in the private BilanPDFProject repository under `docs/validation/`.
