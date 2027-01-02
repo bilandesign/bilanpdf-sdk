@@ -79,6 +79,7 @@ import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.util.Collections
 import java.util.IdentityHashMap
+import java.util.Locale
 
 /**
  * Document processing operations built on PDFBox-Android.
@@ -235,39 +236,70 @@ class PdfTools @JvmOverloads constructor(
      * PDF/A requires every font used for rendering to be embedded. Source PDFs
      * commonly reference the Standard-14 Type1 faces (Helvetica/Times/Courier)
      * without a FontFile because viewers supply them. Any non-embedded Type1
-     * font is substituted in page and Form-XObject resources with the bundled
-     * OFL TrueType program using WinAnsi encoding; already embedded fonts
-     * (including Type0 Arabic subsets) are untouched. This is a best-effort
-     * archival substitution: the glyph design/metrics differ from the original
-     * Standard-14 face, but content streams use fixed positions, so layout is
-     * preserved for the common Latin case.
+     * font is substituted in page and Form-XObject resources with a bundled
+     * OFL Liberation TrueType program using WinAnsi encoding; already embedded
+     * fonts (including Type0 Arabic subsets) are untouched. Liberation
+     * Sans/Serif/Mono are metric-compatible with Arial/Helvetica,
+     * Times New Roman/Times and Courier New/Courier respectively, and the
+     * Regular/Bold/Italic/BoldItalic style is selected from the original font
+     * name and descriptor. This is a best-effort archival substitution: glyph
+     * designs can differ slightly, and Symbol/ZapfDingbats (non-WinAnsi) are
+     * approximated by the sans face.
      */
     private fun embedNonEmbeddedType1Fonts(document: PDDocument) {
-        var fallback: PDTrueTypeFont? = null
-        fun fallbackFont(): PDTrueTypeFont {
-            fallback?.let { return it }
-            val loaded = appContext.assets.open(WATERMARK_FONT_ASSET).use { stream ->
-                PDTrueTypeFont.load(document, stream, WinAnsiEncoding.INSTANCE)
+        val fallbacks = HashMap<String, PDTrueTypeFont>()
+        fun fallbackFont(font: PDType1Font): PDTrueTypeFont {
+            val asset = standard14FallbackAsset(font)
+            return fallbacks.getOrPut(asset) {
+                appContext.assets.open(asset).use { stream ->
+                    PDTrueTypeFont.load(document, stream, WinAnsiEncoding.INSTANCE)
+                }
             }
-            fallback = loaded
-            return loaded
         }
 
         for (page in document.pages) {
             page.resources?.let { resources ->
-                replaceNonEmbeddedType1Fonts(resources) { fallbackFont() }
+                replaceNonEmbeddedType1Fonts(resources, ::fallbackFont)
             }
         }
     }
 
+    private fun standard14FallbackAsset(font: PDType1Font): String {
+        val descriptor = font.fontDescriptor
+        val lookupName = listOfNotNull(font.name, descriptor?.fontName)
+            .joinToString(" ")
+            .lowercase(Locale.US)
+        val family = when {
+            "courier" in lookupName || "mono" in lookupName -> "LiberationMono"
+            "times" in lookupName || "serif" in lookupName -> "LiberationSerif"
+            else -> "LiberationSans"
+        }
+        val flags = descriptor?.flags ?: 0
+        val bold = "bold" in lookupName ||
+            (descriptor?.fontWeight ?: 0f) >= 600f ||
+            descriptor?.isForceBold == true ||
+            (flags and FONT_FLAG_FORCE_BOLD) != 0
+        val italic = "italic" in lookupName ||
+            "oblique" in lookupName ||
+            (descriptor?.italicAngle ?: 0f) != 0f ||
+            (flags and FONT_FLAG_ITALIC) != 0
+        val style = when {
+            bold && italic -> "BoldItalic"
+            bold -> "Bold"
+            italic -> "Italic"
+            else -> "Regular"
+        }
+        return "$STANDARD14_FONT_DIR/$family-$style.ttf"
+    }
+
     private fun replaceNonEmbeddedType1Fonts(
         resources: PDResources,
-        fallback: () -> PDTrueTypeFont
+        fallback: (PDType1Font) -> PDTrueTypeFont
     ) {
         for (fontName in resources.fontNames) {
             val font = runCatching { resources.getFont(fontName) }.getOrNull() ?: continue
             if (font is PDType1Font && !font.isEmbedded) {
-                resources.put(fontName, fallback())
+                resources.put(fontName, fallback(font))
             }
         }
         for (xObjectName in resources.xObjectNames) {
@@ -2672,7 +2704,10 @@ class PdfTools @JvmOverloads constructor(
         const val JPEG_QUALITY = 90
         const val WATERMARK_FONT_ASSET = "fonts/Amiri-Regular.ttf"
         const val SRGB_ICC_ASSET = "color/sRGB-IEC61966-2.1.icc"
+        private const val STANDARD14_FONT_DIR = "fonts/liberation"
         private const val ANNOTATION_FLAG_PRINT = 4
+        private const val FONT_FLAG_ITALIC = 1 shl 6
+        private const val FONT_FLAG_FORCE_BOLD = 1 shl 18
     }
 }
 

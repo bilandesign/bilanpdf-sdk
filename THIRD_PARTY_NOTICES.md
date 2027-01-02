@@ -67,6 +67,12 @@
 - الترخيص: SIL Open Font License 1.1 (نص الترخيص في `sdk/bilanpdf-ocr/src/main/assets/fonts/OFL.txt`).
 - الاستخدام: طبقة النص غير المرئية في `OcrPdfWriter` (تغطي العربية واللاتينية)، والعلامة المائية العربية في `bilanpdf-tools` (`PdfTools.addWatermark`).
 
+## خطوط Liberation
+
+- المصدر: <https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5> (الحزمة `liberation-fonts-ttf-2.1.5.tar.gz`، SHA-256 `7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0`).
+- الترخيص: SIL Open Font License 1.1 (نص الترخيص في `sdk/bilanpdf-tools/src/main/assets/fonts/liberation/LICENSE.txt`).
+- الاستخدام: 12 ملفًا غير معدّل (Sans/Serif/Mono بأساليب Regular/Bold/Italic/BoldItalic) كبديل متوافق المقاييس لخطوط Standard-14 غير المضمّنة (Helvetica/Times/Courier) في `PdfTools.preparePdfA`.
+
 ## ملف تعريف ألوان sRGB (ICC)
 
 - الأصل: ملف `sRGB Color Space Profile.icm` من Hewlett-Packard / Microsoft (1998)، النسخة `sRGB IEC61966-2.1`.

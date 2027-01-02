@@ -11,6 +11,9 @@ This product includes software developed by:
 - Hewlett-Packard / Microsoft for the unmodified sRGB IEC61966-2.1 ICC colour
   profile (1998), distributed under the sRGB Profile Licensing Agreement;
   see sdk/bilanpdf-tools/src/main/assets/color/
+- The Liberation Fonts project for the unmodified Liberation Sans/Serif/Mono
+  fonts (2.1.5), distributed under the SIL Open Font License 1.1;
+  see sdk/bilanpdf-tools/src/main/assets/fonts/liberation/
 
 Third-party components keep their own licenses. See LICENSE and
 THIRD_PARTY_NOTICES.md.

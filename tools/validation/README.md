@@ -4,9 +4,13 @@ This directory prepares reproducible evidence for external PDF validators.
 
 **Real external runs (2 January 2027):** veraPDF `1.28.2` validated the
 `preparePdfA` fixtures across three iterations. After adding the sRGB
-OutputIntent and Standard-14 font substitution, the **claimed** outputs pass
-veraPDF completely (667/667 PDF/A-2B and 645/645 PDF/A-1B); unclaimed outputs
-only miss the intentionally omitted `pdfaid` identifier. See
+OutputIntent, Standard-14 font substitution and annotation Print flags, the
+**claimed** outputs pass veraPDF completely (667/667 PDF/A-2B and 645/645
+PDF/A-1B on the minimal fixture; wider corpus 22,395/22,395, 214/214 and
+700/700); unclaimed outputs only miss the intentionally omitted `pdfaid`
+identifier. Non-embedded Standard-14 fonts are now replaced with the bundled
+metric-compatible OFL Liberation family (styles preserved); the regenerated
+samples also pass PDF/A-2B (667/667 and 1,573/1,573). See
 [`verapdf/README.md`](verapdf/README.md) for rule-level reports, committed
 fixtures and reports, and [`run-verapdf.ps1`](run-verapdf.ps1) to reproduce.
 This covers PDF/A preparation only; the PAdES/LTV/redaction claims below stay

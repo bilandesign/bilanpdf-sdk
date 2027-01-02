@@ -8,6 +8,19 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Changed
 
+- **Metric-compatible Standard-14 fallback fonts:** `preparePdfA` now
+  substitutes non-embedded Standard-14 Type1 faces with the bundled OFL
+  Liberation family (12 unmodified TTFs, 2.1.5, license and provenance under
+  `sdk/bilanpdf-tools/src/main/assets/fonts/liberation/`): Helvetica →
+  Liberation Sans, Times → Liberation Serif, Courier → Liberation Mono, with
+  Regular/Bold/Italic/BoldItalic selected from the original name and font
+  descriptor. The mapping preserves the source text and text-width metrics;
+  already embedded fonts and Type0/Arabic subsets remain untouched. A new
+  device test covers six faces, distinct embedded programs, width parity for
+  Helvetica/Liberation Sans and preserved text (`PdfToolsTest` now 68/68).
+  Re-validated outputs pass external veraPDF `1.28.2` PDF/A-2B
+  (`sample-liberation.pdf` 667/667, four-face styles sample 1,573/1,573;
+  evidence in `tools/validation/verapdf/corpus/2027-01-02-styles/`).
 - **`preparePdfA` now produces veraPDF-compliant claimed PDF/A fixtures:**
   when the source has no OutputIntent, preparation embeds the unmodified
   redistributable sRGB IEC 61966-2.1 ICC profile (`tools` module

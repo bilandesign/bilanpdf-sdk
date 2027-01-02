@@ -368,6 +368,82 @@ class PdfToolsTest {
     }
 
     @Test
+    fun preparePdfASubstitutesStandard14WithMetricCompatibleStyles(): Unit = runBlocking {
+        val sourceFile = File(outputDir, "standard14-styles.pdf")
+        val faces = listOf(
+            PDType1Font.HELVETICA to "Sans regular",
+            PDType1Font.HELVETICA_BOLD to "Sans bold",
+            PDType1Font.HELVETICA_OBLIQUE to "Sans italic",
+            PDType1Font.TIMES_ROMAN to "Serif regular",
+            PDType1Font.TIMES_BOLD_ITALIC to "Serif bold italic",
+            PDType1Font.COURIER to "Mono regular"
+        )
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            PDPageContentStream(document, page).use { stream ->
+                var y = 760f
+                for ((face, label) in faces) {
+                    stream.beginText()
+                    stream.setFont(face, 12f)
+                    stream.newLineAtOffset(50f, y)
+                    stream.showText(label)
+                    stream.endText()
+                    y -= 24f
+                }
+            }
+            document.save(sourceFile)
+        }
+
+        val destination = output("prepared-standard14-styles.pdf")
+        tools.preparePdfA(
+            Uri.fromFile(sourceFile),
+            destination,
+            PdfAProfile.PDF_A_2B,
+            "Metric-compatible substitution",
+            claimConformance = true
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val resources = document.pages.single().resources
+            val fonts = resources.fontNames.map { name ->
+                resources.getFont(name).also { font ->
+                    val descriptor = font.fontDescriptor
+                    val embedded = descriptor?.fontFile != null ||
+                        descriptor?.fontFile2 != null ||
+                        descriptor?.fontFile3 != null
+                    assertTrue("font $name should be embedded", embedded)
+                }
+            }
+            val names = fonts.map { it.name.lowercase() }.toSet()
+            assertEquals("expected six distinct substituted faces: $names", 6, names.size)
+            for (expected in listOf(
+                "liberationsans",
+                "liberationsans-bold",
+                "liberationsans-italic",
+                "liberationserif",
+                "liberationserif-bolditalic",
+                "liberationmono"
+            )) {
+                assertTrue("expected $expected among $names", expected in names)
+            }
+
+            val sansRegular = fonts.first { it.name.equals("LiberationSans", ignoreCase = true) }
+            val sample = "Metric parity 123"
+            assertEquals(
+                PDType1Font.HELVETICA.getStringWidth(sample),
+                sansRegular.getStringWidth(sample),
+                0.01f
+            )
+
+            val text = PDFTextStripper().getText(document)
+            for ((_, label) in faces) {
+                assertTrue("expected '$label' preserved, got: $text", text.contains(label))
+            }
+        }
+    }
+
+    @Test
     fun preparePdfAAddsPrintFlagToAnnotationsWithoutF(): Unit = runBlocking {
         val sourceFile = File(outputDir, "annotation-without-f.pdf")
         PDDocument().use { document ->

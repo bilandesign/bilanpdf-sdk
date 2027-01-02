@@ -41,9 +41,12 @@ DeviceGray drawing):
 | `12-pdfa1b-unclaimed.pdf` | `preparePdfA(PDF_A_1B, claimConformance = false)` |
 | `13-pdfa1b-claimed.pdf` | `preparePdfA(PDF_A_1B, claimConformance = true)` |
 
-Prepared files are generated on an x86_64 Android 36 emulator. Current
-prepared files embed both the 3,144-byte sRGB ICC profile and the subset of
-the 431 KB Amiri TrueType font, so they are ~216 KB.
+Prepared files were generated on an x86_64 Android 36 emulator. These
+committed fixtures embed both the 3,144-byte sRGB ICC profile and the full
+431 KB Amiri TrueType font (the fallback used at that stage), so they are
+~216 KB. The current implementation substitutes Standard-14 faces with the
+metric-compatible Liberation family instead; the regenerated outputs were
+validated separately in [`corpus/2027-01-02-styles/`](corpus/2027-01-02-styles/README.md).
 
 ## Current results — claimed files are fully PDF/A compliant
 
@@ -70,19 +73,24 @@ marker is the formal conformance claim).
 | + OutputIntent | 1 | Added bundled unmodified `sRGB IEC61966-2.1` ICC profile as catalog OutputIntent → the nine colour checks pass; only the font remains |
 | + Standard-14 substitution | **0** | Non-embedded Type1 fonts in page/Form-XObject resources are replaced with the bundled OFL Amiri TrueType program loaded with `WinAnsiEncoding`, embedding the font |
 
-Notes on the font substitution:
+Notes on the font substitution (current behavior):
 
 - Only non-embedded `PDType1Font` instances are replaced; embedded fonts and
   Type0/Arabic subsets are untouched.
-- The fallback is the same Amiri Regular asset already bundled for the Arabic
-  watermark (SIL OFL 1.1, notice in `THIRD_PARTY_NOTICES.md`). Its Basic Latin
-  coverage is complete.
-- This is a best-effort archival substitution: glyph design/metrics differ
-  slightly from Helvetica, but PDF content streams use fixed positions, so the
-  common Latin layout is preserved. Documents that already embed their fonts
-  (most real-world PDFs) take this path unchanged.
-- A dedicated metric-compatible Helvetica/Times/Courier family could improve
-  visual fidelity later; it is not required for veraPDF conformance.
+- The fallback family is the bundled SIL OFL Liberation 2.1.5 set (12
+  unmodified TTFs under `sdk/bilanpdf-tools/src/main/assets/fonts/liberation/`,
+  provenance and license included): Helvetica/Arial → Liberation Sans,
+  Times → Liberation Serif, Courier → Liberation Mono, with
+  Regular/Bold/Italic/BoldItalic chosen from the original font name and
+  descriptor. Their advance widths match Arial/Times New Roman/Courier New
+  (metric-compatible with the Standard-14 targets), preserving fixed-position
+  Latin layout. Symbol/ZapfDingbats are approximated by the sans face.
+- This is still a best-effort archival substitution; glyph designs can differ
+  slightly from the original Standard-14 face. Documents that already embed
+  their fonts (most real-world PDFs) take this path unchanged.
+- The fixtures and reports in this folder were generated at the earlier stage
+  when the fallback was the Amiri TrueType font; the current Liberation output
+  is validated separately in the styles corpus below.
 
 ## Earlier runs
 
@@ -108,6 +116,20 @@ Prepared PDFs, reports, source provenance and hashes are in
 [`corpus/2027-01-02/`](corpus/2027-01-02/README.md). The link case also
 required the PDF/A annotation `/F` (Print flag) normalization that
 `preparePdfA` now applies.
+
+## Metric-compatible Liberation fallback corpus
+
+After switching the Standard-14 fallback to Liberation, two more PDF/A-2B
+claimed outputs were prepared on 2 January 2027 and validated with veraPDF
+`1.28.2`:
+
+- `sample-liberation.pdf` (the minimal 3-page fixture prepared with the
+  current code): **667/667** checks, PASS.
+- `standard14-styles.pdf` (Helvetica regular/bold, Times italic and Courier
+  bold): **1,573/1,573** checks, PASS.
+
+Prepared files, reports, source provenance and hashes are in
+[`corpus/2027-01-02-styles/`](corpus/2027-01-02-styles/README.md).
 
 ## Reproduce the validation
 
