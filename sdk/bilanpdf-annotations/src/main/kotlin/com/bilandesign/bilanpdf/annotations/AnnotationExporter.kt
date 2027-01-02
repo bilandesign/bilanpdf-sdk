@@ -70,7 +70,7 @@ class AnnotationExporter(context: Context) {
                         }
                     }
 
-                    val output = contentResolver.openOutputStream(destination, "w")
+                    val output = contentResolver.openOutputStream(destination, "wt")
                         ?: throw BilanPdfException("Cannot open output $destination")
                     output.use { document.save(it) }
                 }

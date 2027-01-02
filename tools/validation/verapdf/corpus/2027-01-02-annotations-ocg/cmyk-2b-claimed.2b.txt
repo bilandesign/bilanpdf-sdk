@@ -1,0 +1,2 @@
+FAIL cmyk-2b-claimed.pdf 2b
+  FAIL 6.2.4.3-3

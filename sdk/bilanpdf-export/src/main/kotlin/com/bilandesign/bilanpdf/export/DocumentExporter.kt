@@ -55,7 +55,7 @@ class DocumentExporter(context: Context) {
         val rendered = document.renderPage(pageIndex, RenderOptions(width, height))
             as BitmapRenderResult
         try {
-            resolver.openOutputStream(destination, "w")?.use { output ->
+            resolver.openOutputStream(destination, "wt")?.use { output ->
                 if (!rendered.bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
                     throw BilanPdfException("Cannot encode the page image")
                 }
@@ -145,7 +145,7 @@ class DocumentExporter(context: Context) {
             }
 
             val docx = DocxBuilder.build(paragraphs)
-            resolver.openOutputStream(destination, "w")?.use { it.write(docx) }
+            resolver.openOutputStream(destination, "wt")?.use { it.write(docx) }
                 ?: throw BilanPdfException("Cannot open output $destination")
             paragraphs.size
         }
@@ -159,7 +159,7 @@ class DocumentExporter(context: Context) {
 
     private suspend fun writeText(destination: Uri, text: String) {
         withContext(Dispatchers.IO) {
-            resolver.openOutputStream(destination, "w")?.use {
+            resolver.openOutputStream(destination, "wt")?.use {
                 it.write(text.toByteArray(Charsets.UTF_8))
             } ?: throw BilanPdfException("Cannot open output $destination")
         }

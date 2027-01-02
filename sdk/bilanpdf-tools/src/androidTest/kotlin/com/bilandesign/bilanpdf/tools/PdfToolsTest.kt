@@ -14,6 +14,8 @@ import com.bilandesign.bilanpdf.DocumentPasswordException
 import com.bilandesign.bilanpdf.PageIndexOutOfBoundsException
 import com.bilandesign.bilanpdf.ResourceLimitExceededException
 import com.bilandesign.bilanpdf.nativebridge.NativeRedaction
+import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
@@ -38,7 +40,9 @@ import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionJavaScript
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquareCircle
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationTextMarkup
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
@@ -518,6 +522,174 @@ class PdfToolsTest {
                 "Print flag (bit 3, value 4) should be set: ${annotations.single().annotationFlags}",
                 annotations.single().annotationFlags and 4 != 0
             )
+        }
+    }
+
+    @Test
+    fun preparePdfAAddsMissingAnnotationAppearances(): Unit = runBlocking {
+        val input = File(outputDir, "annotation-appearance-source.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            PDPageContentStream(document, page).use { stream ->
+                stream.setFont(PDType1Font.HELVETICA, 12f)
+                stream.beginText()
+                stream.newLineAtOffset(50f, 760f)
+                stream.showText("Annotated PDF/A")
+                stream.endText()
+            }
+            val square = PDAnnotationSquareCircle(PDAnnotationSquareCircle.SUB_TYPE_SQUARE).apply {
+                rectangle = PDRectangle(50f, 600f, 100f, 60f)
+            }
+            val sticky = PDAnnotationText().apply {
+                rectangle = PDRectangle(400f, 700f, 20f, 20f)
+            }
+            val highlight = PDAnnotationTextMarkup(PDAnnotationTextMarkup.SUB_TYPE_HIGHLIGHT).apply {
+                rectangle = PDRectangle(50f, 755f, 120f, 20f)
+                quadPoints = floatArrayOf(50f, 775f, 170f, 775f, 50f, 755f, 170f, 755f)
+            }
+            page.annotations = listOf(square, sticky, highlight)
+            document.save(input)
+        }
+
+        val destination = output("prepared-annotation-appearances.pdf")
+        tools.preparePdfA(
+            Uri.fromFile(input),
+            destination,
+            PdfAProfile.PDF_A_2B,
+            "Annotation appearances",
+            claimConformance = true
+        )
+
+        PDDocument.load(File(destination.path!!)).use { document ->
+            val annotations = document.pages.single().annotations
+            assertEquals(3, annotations.size)
+            for (annotation in annotations) {
+                val appearance = annotation.cosObject.getCOSDictionary(COSName.getPDFName("AP"))
+                assertNotNull("annotation ${annotation.subtype} should have /AP", appearance)
+                val normal = appearance!!.getDictionaryObject(COSName.getPDFName("N"))
+                assertTrue("annotation ${annotation.subtype} should have /N stream", normal is COSStream)
+            }
+            val text = PDFTextStripper().getText(document)
+            assertTrue("expected text preserved, got: $text", text.contains("Annotated PDF/A"))
+        }
+    }
+
+    @Test
+    fun preparePdfANormalizesOptionalContentByProfile(): Unit = runBlocking {
+        val input = File(outputDir, "optional-content-source.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            PDPageContentStream(document, page).use { stream ->
+                stream.setFont(PDType1Font.HELVETICA, 12f)
+                stream.beginText()
+                stream.newLineAtOffset(50f, 760f)
+                stream.showText("Optional content PDF/A")
+                stream.endText()
+            }
+            val ocg = COSDictionary().apply {
+                setItem(COSName.TYPE, COSName.getPDFName("OCG"))
+                setString(COSName.NAME, "Layer 1")
+            }
+            val ocgs = COSArray().apply { add(ocg) }
+            val d = COSDictionary().apply {
+                setItem(COSName.getPDFName("OCGs"), ocgs)
+                setItem(COSName.getPDFName("Order"), COSArray().apply { add(ocg) })
+            }
+            document.documentCatalog.cosObject.setItem(
+                COSName.getPDFName("OCProperties"),
+                COSDictionary().apply {
+                    setItem(COSName.getPDFName("OCGs"), ocgs)
+                    setItem(COSName.getPDFName("D"), d)
+                }
+            )
+            document.save(input)
+        }
+
+        val destination2b = output("prepared-ocg-2b.pdf")
+        tools.preparePdfA(
+            Uri.fromFile(input),
+            destination2b,
+            PdfAProfile.PDF_A_2B,
+            "Optional content",
+            claimConformance = true
+        )
+        PDDocument.load(File(destination2b.path!!)).use { document ->
+            val properties = document.documentCatalog.cosObject
+                .getCOSDictionary(COSName.getPDFName("OCProperties"))
+            assertNotNull("PDF/A-2B may keep optional content", properties)
+            val config = properties!!.getCOSDictionary(COSName.getPDFName("D"))
+            assertNotNull(config)
+            assertEquals(
+                "Default",
+                config!!.getString(COSName.getPDFName("Name"))
+            )
+        }
+
+        val destination1b = output("prepared-ocg-1b.pdf")
+        tools.preparePdfA(
+            Uri.fromFile(input),
+            destination1b,
+            PdfAProfile.PDF_A_1B,
+            "Optional content",
+            claimConformance = true
+        )
+        PDDocument.load(File(destination1b.path!!)).use { document ->
+            assertFalse(
+                "PDF/A-1B forbids OCProperties",
+                document.documentCatalog.cosObject
+                    .containsKey(COSName.getPDFName("OCProperties"))
+            )
+            val text = PDFTextStripper().getText(document)
+            assertTrue("expected text preserved, got: $text", text.contains("Optional content PDF/A"))
+        }
+    }
+
+    @Test
+    fun operationsTruncateExistingDestination(): Unit = runBlocking {
+        val large = File(outputDir, "truncate-large-source.pdf")
+        PDDocument().use { document ->
+            repeat(3) { index ->
+                val page = PDPage(PDRectangle.A4)
+                document.addPage(page)
+                PDPageContentStream(document, page).use { stream ->
+                    stream.setFont(PDType1Font.HELVETICA, 12f)
+                    stream.beginText()
+                    stream.newLineAtOffset(50f, 760f)
+                    stream.showText("Large destination truncation source page $index")
+                    stream.endText()
+                }
+            }
+            document.save(large)
+        }
+        val small = File(outputDir, "truncate-small-source.pdf")
+        PDDocument().use { document ->
+            val page = PDPage(PDRectangle.A4)
+            document.addPage(page)
+            PDPageContentStream(document, page).use { stream ->
+                stream.setFont(PDType1Font.HELVETICA, 12f)
+                stream.beginText()
+                stream.newLineAtOffset(50f, 760f)
+                stream.showText("Small destination truncation source")
+                stream.endText()
+            }
+            document.save(small)
+        }
+
+        val destination = output("truncate-destination.pdf")
+        tools.merge(listOf(Uri.fromFile(large)), destination)
+        val firstLength = File(destination.path!!).length()
+        tools.merge(listOf(Uri.fromFile(small)), destination)
+        val secondLength = File(destination.path!!).length()
+        assertTrue(
+            "replacing an existing destination must truncate it ($firstLength -> $secondLength)",
+            secondLength < firstLength
+        )
+        PDDocument.load(File(destination.path!!)).use { document ->
+            assertEquals(1, document.numberOfPages)
+            val text = PDFTextStripper().getText(document)
+            assertTrue("expected small document text, got: $text", text.contains("Small destination truncation source"))
         }
     }
 

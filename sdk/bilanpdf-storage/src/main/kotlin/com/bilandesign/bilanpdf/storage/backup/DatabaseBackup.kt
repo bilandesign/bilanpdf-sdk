@@ -41,7 +41,7 @@ class DatabaseBackup(context: Context) {
                         statement.step()
                     }
                 }
-                appContext.contentResolver.openOutputStream(destination, "w")?.use { output ->
+                appContext.contentResolver.openOutputStream(destination, "wt")?.use { output ->
                     temp.inputStream().use { it.copyTo(output) }
                 } ?: throw IOException("Cannot open output $destination")
                 temp.length()

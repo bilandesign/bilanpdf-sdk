@@ -22,8 +22,10 @@ import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSNumber
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSObjectKey
+import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.io.RandomAccessRead
 import com.tom_roush.pdfbox.io.ScratchFile
@@ -80,6 +82,7 @@ import java.io.OutputStreamWriter
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Document processing operations built on PDFBox-Android.
@@ -146,6 +149,13 @@ class PdfTools @JvmOverloads constructor(
      * only when [claimConformance] is true. Leave it false unless the caller has
      * independently validated or explicitly accepted responsibility for the
      * conformance claim; the SDK itself does not certify PDF/A.
+     *
+     * Remaining annotations without a normal appearance stream receive a
+     * synthesized vector appearance (except links, popups and zero-area
+     * annotations). Optional content is removed for PDF/A-1B (which forbids
+     * it) and its configuration dictionaries receive a `/Name` entry for
+     * PDF/A-2B/3B. DeviceCMYK content is not converted and still requires a
+     * CMYK OutputIntent or DefaultCMYK colour space to pass PDF/A validation.
      */
     suspend fun preparePdfA(
         source: Uri,
@@ -197,9 +207,11 @@ class PdfTools @JvmOverloads constructor(
             document.documentCatalog.cosObject.isNeedToBeUpdated = true
 
             sanitizeDocument(document)
+            normalizeOptionalContent(document, profile)
             addDefaultSrgbOutputIntent(document)
             embedNonEmbeddedType1Fonts(document)
             ensureAnnotationPrintFlags(document)
+            ensureAnnotationAppearances(document)
             document.documentCatalog.cosObject.setItem(COSName.METADATA, metadata.cosObject)
             document.documentCatalog.cosObject.isNeedToBeUpdated = true
             write(document, destination)
@@ -326,6 +338,445 @@ class PdfTools @JvmOverloads constructor(
                 }
             }
         }
+    }
+
+    /**
+     * PDF/A-2/3 clause 6.3.3 requires a normal appearance stream on every
+     * annotation except links, popups and zero-size annotations. PDFBox can
+     * preserve annotations imported without `/AP`; we synthesize a simple
+     * vector appearance for the common markup and geometric subtypes so the
+     * annotation still renders and validates. Existing appearances are kept.
+     * PDF/A-1B forbids optional content entirely, so `OCProperties` is removed
+     * for that profile; for PDF/A-2B/3B each optional-content configuration
+     * receives the `/Name` entry required by clause 6.9.
+     */
+    private fun ensureAnnotationAppearances(document: PDDocument) {
+        for (page in document.pages) {
+            val annotations = try {
+                page.annotations
+            } catch (_: Exception) {
+                continue
+            }
+            for (annotation in annotations) {
+                val rect = annotation.rectangle ?: continue
+                val width = rect.width
+                val height = rect.height
+                if (width <= 0f || height <= 0f) continue
+                val subtype = annotation.subtype.orEmpty()
+                if (subtype == "Popup" || subtype == "Link") continue
+                val dict = annotation.cosObject
+                val existing = dict.getCOSDictionary(COSName.getPDFName("AP"))
+                    ?.getDictionaryObject(COSName.getPDFName("N"))
+                if (existing != null) continue
+                val stream = runCatching {
+                    buildAnnotationAppearance(document, dict, subtype, rect, width, height)
+                }.getOrElse {
+                    buildFallbackBoxAppearance(document, width, height)
+                }
+                val appearance = annotation.appearance ?: PDAppearanceDictionary()
+                appearance.setNormalAppearance(stream)
+                annotation.appearance = appearance
+            }
+        }
+    }
+
+    private fun buildFallbackBoxAppearance(
+        document: PDDocument,
+        width: Float,
+        height: Float
+    ): PDAppearanceStream {
+        val stream = PDAppearanceStream(document)
+        stream.bBox = PDRectangle(0f, 0f, width, height)
+        stream.resources = PDResources()
+        PDPageContentStream(document, stream).use { cs ->
+            val lineWidth = 1f
+            cs.setStrokingColor(0f, 0f, 0f)
+            cs.setLineWidth(lineWidth)
+            cs.addRect(0.5f, 0.5f, (width - 1f).coerceAtLeast(0f), (height - 1f).coerceAtLeast(0f))
+            cs.stroke()
+        }
+        return stream
+    }
+
+    private fun buildAnnotationAppearance(
+        document: PDDocument,
+        dict: COSDictionary,
+        subtype: String,
+        rect: PDRectangle,
+        width: Float,
+        height: Float
+    ): PDAppearanceStream {
+        val stream = PDAppearanceStream(document)
+        stream.bBox = PDRectangle(0f, 0f, width, height)
+        stream.resources = PDResources()
+        val originX = rect.lowerLeftX
+        val originY = rect.lowerLeftY
+        val color = annotationColor(dict, "C") ?: defaultAnnotationColor(subtype)
+        val interior = annotationColor(dict, "IC")
+        PDPageContentStream(document, stream).use { cs ->
+            when (subtype) {
+                "Highlight", "Underline", "Squiggly", "StrikeOut" ->
+                    drawTextMarkupAppearance(cs, subtype, dict, color, originX, originY, width, height)
+                "Square", "Circle" ->
+                    drawSquareCircleAppearance(cs, subtype, dict, color, interior, width, height)
+                "Line" ->
+                    drawLineAppearance(cs, dict, color, originX, originY, width, height)
+                "Ink" ->
+                    drawInkAppearance(cs, dict, color, originX, originY, width, height)
+                "Polygon", "PolyLine" ->
+                    drawPolyAppearance(cs, subtype, dict, color, interior, originX, originY, width, height)
+                "Text" ->
+                    drawStickyNoteAppearance(cs, color, width, height)
+                "FreeText" ->
+                    drawBoxAppearance(cs, color, interior ?: floatArrayOf(1f, 1f, 1f), width, height, 1f)
+                else ->
+                    drawBoxAppearance(cs, color, interior, width, height, 1f)
+            }
+        }
+        return stream
+    }
+
+    private fun annotationColor(dict: COSDictionary, key: String): FloatArray? {
+        val values = cosNumbers(dict.getCOSArray(COSName.getPDFName(key))) ?: return null
+        return when (values.size) {
+            1 -> floatArrayOf(values[0], values[0], values[0])
+            3 -> floatArrayOf(values[0], values[1], values[2])
+            4 -> floatArrayOf(
+                (1f - values[0]) * (1f - values[3]),
+                (1f - values[1]) * (1f - values[3]),
+                (1f - values[2]) * (1f - values[3])
+            )
+            else -> null
+        }
+    }
+
+    private fun defaultAnnotationColor(subtype: String): FloatArray = when (subtype) {
+        "Highlight" -> floatArrayOf(1f, 1f, 0f)
+        "Underline", "Squiggly", "StrikeOut" -> floatArrayOf(1f, 0f, 0f)
+        "Text" -> floatArrayOf(1f, 0.9f, 0.3f)
+        else -> floatArrayOf(0f, 0f, 0f)
+    }
+
+    private fun cosNumbers(array: COSArray?): FloatArray? {
+        if (array == null) return null
+        val values = FloatArray(array.size())
+        for (i in 0 until array.size()) {
+            val item = array.getObject(i)
+            if (item !is COSNumber) return null
+            values[i] = item.floatValue()
+        }
+        return values
+    }
+
+    private fun annotationBorderWidth(dict: COSDictionary): Float {
+        val borderStyle = dict.getCOSDictionary(COSName.getPDFName("BS"))
+        val raw = borderStyle?.getFloat(COSName.getPDFName("W"), 1f) ?: 1f
+        return raw.takeIf { it.isFinite() && it > 0f }?.coerceAtMost(12f) ?: 1f
+    }
+
+    private fun drawBoxAppearance(
+        cs: PDPageContentStream,
+        color: FloatArray,
+        interior: FloatArray?,
+        width: Float,
+        height: Float,
+        lineWidth: Float
+    ) {
+        if (interior != null) {
+            cs.setNonStrokingColor(interior[0], interior[1], interior[2])
+            cs.addRect(0f, 0f, width, height)
+            cs.fill()
+        }
+        val inset = lineWidth / 2f
+        cs.setStrokingColor(color[0], color[1], color[2])
+        cs.setLineWidth(lineWidth)
+        cs.addRect(
+            inset,
+            inset,
+            (width - lineWidth).coerceAtLeast(0f),
+            (height - lineWidth).coerceAtLeast(0f)
+        )
+        cs.stroke()
+    }
+
+    private fun drawSquareCircleAppearance(
+        cs: PDPageContentStream,
+        subtype: String,
+        dict: COSDictionary,
+        color: FloatArray,
+        interior: FloatArray?,
+        width: Float,
+        height: Float
+    ) {
+        val lineWidth = annotationBorderWidth(dict)
+        val inset = lineWidth / 2f
+        val boxWidth = (width - lineWidth).coerceAtLeast(0f)
+        val boxHeight = (height - lineWidth).coerceAtLeast(0f)
+        if (interior != null) {
+            cs.setNonStrokingColor(interior[0], interior[1], interior[2])
+            if (subtype == "Circle") {
+                val radius = minOf(boxWidth, boxHeight) / 2f
+                circlePath(cs, width / 2f, height / 2f, radius)
+            } else {
+                cs.addRect(inset, inset, boxWidth, boxHeight)
+            }
+            cs.fill()
+        }
+        cs.setStrokingColor(color[0], color[1], color[2])
+        cs.setLineWidth(lineWidth)
+        if (subtype == "Circle") {
+            val radius = minOf(boxWidth, boxHeight) / 2f
+            circlePath(cs, width / 2f, height / 2f, radius)
+        } else {
+            cs.addRect(inset, inset, boxWidth, boxHeight)
+        }
+        cs.stroke()
+    }
+
+    private fun circlePath(cs: PDPageContentStream, cx: Float, cy: Float, radius: Float) {
+        if (radius <= 0f) return
+        val kappa = 0.5522848f * radius
+        cs.moveTo(cx + radius, cy)
+        cs.curveTo(cx + radius, cy + kappa, cx + kappa, cy + radius, cx, cy + radius)
+        cs.curveTo(cx - kappa, cy + radius, cx - radius, cy + kappa, cx - radius, cy)
+        cs.curveTo(cx - radius, cy - kappa, cx - kappa, cy - radius, cx, cy - radius)
+        cs.curveTo(cx + kappa, cy - radius, cx + radius, cy - kappa, cx + radius, cy)
+        cs.closePath()
+    }
+
+    private fun drawLineAppearance(
+        cs: PDPageContentStream,
+        dict: COSDictionary,
+        color: FloatArray,
+        originX: Float,
+        originY: Float,
+        width: Float,
+        height: Float
+    ) {
+        val points = cosNumbers(dict.getCOSArray(COSName.getPDFName("L")))
+        val x1: Float
+        val y1: Float
+        val x2: Float
+        val y2: Float
+        if (points != null && points.size >= 4) {
+            x1 = points[0] - originX
+            y1 = points[1] - originY
+            x2 = points[2] - originX
+            y2 = points[3] - originY
+        } else {
+            x1 = 0f
+            y1 = 0f
+            x2 = width
+            y2 = height
+        }
+        cs.setStrokingColor(color[0], color[1], color[2])
+        cs.setLineWidth(annotationBorderWidth(dict))
+        cs.moveTo(x1, y1)
+        cs.lineTo(x2, y2)
+        cs.stroke()
+    }
+
+    private fun drawInkAppearance(
+        cs: PDPageContentStream,
+        dict: COSDictionary,
+        color: FloatArray,
+        originX: Float,
+        originY: Float,
+        width: Float,
+        height: Float
+    ) {
+        val inkList = dict.getCOSArray(COSName.getPDFName("InkList"))
+        val strokes = ArrayList<FloatArray>()
+        if (inkList != null) {
+            for (i in 0 until inkList.size()) {
+                val stroke = cosNumbers(inkList.getObject(i) as? COSArray)
+                if (stroke != null && stroke.size >= 4) strokes.add(stroke)
+            }
+        }
+        if (strokes.isEmpty()) {
+            drawLineAppearance(cs, dict, color, originX, originY, width, height)
+            return
+        }
+        val lineWidth = annotationBorderWidth(dict)
+        cs.setStrokingColor(color[0], color[1], color[2])
+        cs.setLineWidth(lineWidth)
+        cs.setLineCapStyle(1)
+        cs.setLineJoinStyle(1)
+        for (stroke in strokes) {
+            cs.moveTo(stroke[0] - originX, stroke[1] - originY)
+            var i = 2
+            while (i + 1 < stroke.size) {
+                cs.lineTo(stroke[i] - originX, stroke[i + 1] - originY)
+                i += 2
+            }
+            cs.stroke()
+        }
+    }
+
+    private fun drawPolyAppearance(
+        cs: PDPageContentStream,
+        subtype: String,
+        dict: COSDictionary,
+        color: FloatArray,
+        interior: FloatArray?,
+        originX: Float,
+        originY: Float,
+        width: Float,
+        height: Float
+    ) {
+        val vertices = cosNumbers(dict.getCOSArray(COSName.getPDFName("Vertices")))
+        if (vertices == null || vertices.size < 4) {
+            drawBoxAppearance(cs, color, interior, width, height, 1f)
+            return
+        }
+        val lineWidth = annotationBorderWidth(dict)
+        fun trace() {
+            cs.moveTo(vertices[0] - originX, vertices[1] - originY)
+            var i = 2
+            while (i + 1 < vertices.size) {
+                cs.lineTo(vertices[i] - originX, vertices[i + 1] - originY)
+                i += 2
+            }
+            cs.closePath()
+        }
+        if (subtype == "Polygon" && interior != null) {
+            cs.setNonStrokingColor(interior[0], interior[1], interior[2])
+            trace()
+            cs.fill()
+        }
+        cs.setStrokingColor(color[0], color[1], color[2])
+        cs.setLineWidth(lineWidth)
+        if (subtype == "Polygon") {
+            trace()
+        } else {
+            cs.moveTo(vertices[0] - originX, vertices[1] - originY)
+            var i = 2
+            while (i + 1 < vertices.size) {
+                cs.lineTo(vertices[i] - originX, vertices[i + 1] - originY)
+                i += 2
+            }
+        }
+        cs.stroke()
+    }
+
+    private fun drawTextMarkupAppearance(
+        cs: PDPageContentStream,
+        subtype: String,
+        dict: COSDictionary,
+        color: FloatArray,
+        originX: Float,
+        originY: Float,
+        width: Float,
+        height: Float
+    ) {
+        val quadPoints = cosNumbers(dict.getCOSArray(COSName.getPDFName("QuadPoints")))
+        val quads = ArrayList<FloatArray>()
+        if (quadPoints != null && quadPoints.size >= 8) {
+            var offset = 0
+            while (offset + 7 < quadPoints.size) {
+                quads.add(
+                    floatArrayOf(
+                        quadPoints[offset] - originX,
+                        quadPoints[offset + 1] - originY,
+                        quadPoints[offset + 2] - originX,
+                        quadPoints[offset + 3] - originY,
+                        quadPoints[offset + 4] - originX,
+                        quadPoints[offset + 5] - originY,
+                        quadPoints[offset + 6] - originX,
+                        quadPoints[offset + 7] - originY
+                    )
+                )
+                offset += 8
+            }
+        }
+        if (quads.isEmpty()) {
+            quads.add(floatArrayOf(0f, height, width, height, 0f, 0f, width, 0f))
+        }
+        cs.setNonStrokingColor(color[0], color[1], color[2])
+        cs.setStrokingColor(color[0], color[1], color[2])
+        cs.setLineWidth(1.5f)
+        for (q in quads) {
+            // QuadPoints order: upper-left, upper-right, lower-left, lower-right.
+            val ulx = q[0]; val uly = q[1]
+            val urx = q[2]; val ury = q[3]
+            val llx = q[4]; val lly = q[5]
+            val lrx = q[6]; val lry = q[7]
+            when (subtype) {
+                "Highlight" -> {
+                    cs.moveTo(ulx, uly)
+                    cs.lineTo(urx, ury)
+                    cs.lineTo(lrx, lry)
+                    cs.lineTo(llx, lly)
+                    cs.closePath()
+                    cs.fill()
+                }
+                "Underline" -> {
+                    cs.moveTo(llx, lly)
+                    cs.lineTo(lrx, lry)
+                    cs.stroke()
+                }
+                "StrikeOut" -> {
+                    cs.moveTo((ulx + llx) / 2f, (uly + lly) / 2f)
+                    cs.lineTo((urx + lrx) / 2f, (ury + lry) / 2f)
+                    cs.stroke()
+                }
+                "Squiggly" -> {
+                    val steps = 8
+                    val amplitude = ((uly + lly) / 2f - lly).let { abs(it) }.coerceIn(1f, 3f)
+                    cs.moveTo(llx, lly)
+                    for (step in 1..steps) {
+                        val t = step.toFloat() / steps
+                        val x = llx + (lrx - llx) * t
+                        val y = lly + (lry - lly) * t + if (step % 2 == 0) amplitude else -amplitude
+                        cs.lineTo(x, y)
+                    }
+                    cs.stroke()
+                }
+            }
+        }
+    }
+
+    private fun drawStickyNoteAppearance(
+        cs: PDPageContentStream,
+        color: FloatArray,
+        width: Float,
+        height: Float
+    ) {
+        drawBoxAppearance(cs, floatArrayOf(0.35f, 0.35f, 0.35f), color, width, height, 1f)
+        cs.setStrokingColor(0.35f, 0.35f, 0.35f)
+        cs.setLineWidth(0.8f)
+        val left = width * 0.2f
+        val right = width * 0.8f
+        for (line in 1..3) {
+            val y = height * (0.25f + line * 0.16f)
+            cs.moveTo(left, y)
+            cs.lineTo(right, y)
+            cs.stroke()
+        }
+    }
+
+    private fun normalizeOptionalContent(document: PDDocument, profile: PdfAProfile) {
+        val catalog = document.documentCatalog.cosObject
+        val key = COSName.getPDFName("OCProperties")
+        if (profile == PdfAProfile.PDF_A_1B) {
+            catalog.removeItem(key)
+            return
+        }
+        val properties = catalog.getCOSDictionary(key) ?: return
+        ensureOptionalContentConfigName(properties.getCOSDictionary(COSName.getPDFName("D")))
+        val configs = properties.getCOSArray(COSName.getPDFName("Configs"))
+        if (configs != null) {
+            for (i in 0 until configs.size()) {
+                ensureOptionalContentConfigName(configs.getObject(i) as? COSDictionary)
+            }
+        }
+    }
+
+    private fun ensureOptionalContentConfigName(config: COSDictionary?) {
+        if (config == null) return
+        val nameKey = COSName.getPDFName("Name")
+        if (config.getDictionaryObject(nameKey) is COSString) return
+        config.setString(nameKey, "Default")
     }
 
     /**
@@ -1100,7 +1551,7 @@ class PdfTools @JvmOverloads constructor(
                 ?: throw BilanPdfException("Attachment not found: $name")
             val embedded = spec.embeddedFile
                 ?: throw BilanPdfException("Attachment has no embedded data: $name")
-            val output = contentResolver.openOutputStream(destination, "w")
+            val output = contentResolver.openOutputStream(destination, "wt")
                 ?: throw BilanPdfException("Cannot open output $destination")
             embedded.createInputStream().use { input -> output.use { input.copyTo(it) } }
         }
@@ -1342,7 +1793,7 @@ class PdfTools @JvmOverloads constructor(
                 ?: throw BilanPdfException("The document has no form")
             val fdf = form.exportFDF()
             try {
-                val output = contentResolver.openOutputStream(destination, "w")
+                val output = contentResolver.openOutputStream(destination, "wt")
                     ?: throw BilanPdfException(
                         "Cannot open output $destination",
                         null,
@@ -1471,7 +1922,7 @@ class PdfTools @JvmOverloads constructor(
                                 } else {
                                     Bitmap.CompressFormat.JPEG
                                 }
-                                contentResolver.openOutputStream(target, "w")?.use { output ->
+                                contentResolver.openOutputStream(target, "wt")?.use { output ->
                                     if (!bitmap.compress(compressionFormat, JPEG_QUALITY, output)) {
                                         throw BilanPdfException(
                                             "Cannot encode image ${slot.name} to $target"
@@ -2016,7 +2467,7 @@ class PdfTools @JvmOverloads constructor(
                 sanitized.size.toLong()
             )
         }
-        val outputStream = contentResolver.openOutputStream(destination, "w")
+        val outputStream = contentResolver.openOutputStream(destination, "wt")
             ?: throw BilanPdfException(
                 "Cannot open output $destination",
                 null,
@@ -2628,7 +3079,7 @@ class PdfTools @JvmOverloads constructor(
                 document.numberOfPages.toLong()
             )
         }
-        val output = contentResolver.openOutputStream(destination, "w")
+        val output = contentResolver.openOutputStream(destination, "wt")
             ?: throw BilanPdfException(
                 "Cannot open output $destination",
                 null,
@@ -2668,7 +3119,7 @@ class PdfTools @JvmOverloads constructor(
 
     /** Copies a saved temporary file to a destination URI with the output limit enforced. */
     internal fun copyFileToUri(file: File, destination: Uri) {
-        val output = contentResolver.openOutputStream(destination, "w")
+        val output = contentResolver.openOutputStream(destination, "wt")
             ?: throw BilanPdfException(
                 "Cannot open output $destination",
                 null,

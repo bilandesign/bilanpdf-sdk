@@ -93,7 +93,7 @@ class OcrPdfWriter @JvmOverloads constructor(
                                 }
                             }
 
-                            val output = appContext.contentResolver.openOutputStream(destination, "w")
+                            val output = appContext.contentResolver.openOutputStream(destination, "wt")
                                 ?: throw BilanPdfException("Cannot open output $destination")
                             output.use { document.save(it) }
                             ocrPages

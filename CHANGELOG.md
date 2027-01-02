@@ -8,6 +8,25 @@ All notable changes to BilanPDF SDK are documented here. The format follows
 
 ### Changed
 
+- **PDF/A annotation appearances, optional content and output truncation:**
+  `preparePdfA` now synthesizes simple vector appearance streams for
+  remaining annotations that lack `/AP` (Square/Circle, Line, Ink,
+  Polygon/PolyLine, TextMarkup, Text and a box fallback; links, popups and
+  zero-area annotations are skipped), removes catalog `OCProperties` under
+  PDF/A-1B, and adds the configuration `/Name` required by PDF/A-2B/3B.
+  All destination writes in tools, export, annotations, OCR and database
+  backup now open the URI with `"wt"` so replacing an existing destination
+  with a shorter output truncates it instead of leaving trailing bytes (a
+  truncated overwrite had produced a PDF that strict parsers rejected).
+  `PdfToolsTest` now runs 72/72 device tests, including missing annotation
+  appearances, optional-content normalization by profile, and destination
+  truncation. External veraPDF `1.28.2` passed the annotated samples in 2B
+  and 3B (770/770 each), the encrypted source (517/517), optional-content
+  samples in 2B/3B (545/545, 571/571) and 1B (507/507, 540/540); the
+  DeviceCMYK sample fails only `6.2.4.3-3` because `preparePdfA` adds an
+  sRGB OutputIntent and does not convert CMYK content (documented). Evidence
+  is under
+  `tools/validation/verapdf/corpus/2027-01-02-annotations-ocg/`.
 - **PDF/A-3B and transparency validation:** a new device test confirms
   `preparePdfA(..., PDF_A_3B, claimConformance = true)` writes `pdfaid:part=3`
   and preserves transparency (ExtGState `/ca=0.5`) and text, with preflight

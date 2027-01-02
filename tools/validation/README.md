@@ -13,7 +13,13 @@ metric-compatible OFL Liberation family (styles preserved); the regenerated
 samples also pass PDF/A-2B (667/667 and 1,573/1,573). PDF/A-3B passes on the
 minimal sample (667/667) and on a transparency/image sample (603/603), which
 also passes PDF/A-2B; PDF/A-1B rejects that transparent sample only via
-`6.4-6`/`6.4-2` as the standard requires. See
+`6.4-6`/`6.4-2` as the standard requires. Annotated samples without `/AP`
+(2B/3B 770/770), an encrypted source (517/517) and optional-content samples
+with/without marked content (2B 545/545 and 571/571, 1B 507/507 and 540/540)
+also pass after annotation appearance synthesis and optional-content
+normalization; the DeviceCMYK sample intentionally fails only `6.2.4.3-3`
+because `preparePdfA` ships an sRGB OutputIntent and does not convert CMYK.
+See
 [`verapdf/README.md`](verapdf/README.md) for rule-level reports, committed
 fixtures and reports, and [`run-verapdf.ps1`](run-verapdf.ps1) to reproduce.
 This covers PDF/A preparation only; the PAdES/LTV/redaction claims below stay

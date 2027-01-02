@@ -150,6 +150,30 @@ validated with veraPDF `1.28.2`:
 Prepared files, reports and hashes are in
 [`corpus/2027-01-02-pdfa3-transparency/`](corpus/2027-01-02-pdfa3-transparency/README.md).
 
+## Annotation, optional-content, encryption and CMYK corpus
+
+The same day, `preparePdfA` was extended to synthesize missing annotation
+appearances (clause 6.3.3) and normalize optional content by profile (remove
+`OCProperties` for PDF/A-1B, add configuration `/Name` for PDF/A-2B/3B). The
+following prepared samples were validated with veraPDF `1.28.2`:
+
+- Annotated source (Square + Text + Highlight without `/AP`): **770/770**
+  PASS in PDF/A-2B and **770/770** PASS in PDF/A-3B (previously failed
+  `6.3.3-1` three times).
+- Password-protected source prepared with its password: **517/517** PASS
+  in PDF/A-2B.
+- Optional-content source with a configuration missing `/Name`: **545/545**
+  PASS in PDF/A-2B (previously failed `6.9-1`), **507/507** PASS in
+  PDF/A-1B (previously failed `6.1.13-1`).
+- Optional-content source actually used by `/OC /MC0 BDC ... EMC` marked
+  content: **571/571** PASS in PDF/A-2B, **540/540** PASS in PDF/A-1B.
+- DeviceCMYK fill: 540/542, FAIL only `6.2.4.3-3` as expected. DeviceCMYK
+  needs a CMYK OutputIntent or DefaultCMYK; `preparePdfA` adds the sRGB
+  OutputIntent and does not convert CMYK content.
+
+Prepared files, reports and hashes are in
+[`corpus/2027-01-02-annotations-ocg/`](corpus/2027-01-02-annotations-ocg/README.md).
+
 ## Reproduce the validation
 
 Install veraPDF (`verapdf-greenfield-*-installer.zip` from
